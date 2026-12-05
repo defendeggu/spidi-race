@@ -8,10 +8,10 @@
   },
   "dependencies": {
     "@spidi/shared": "*",
-    "ws": "^8.18.0"
+    "ws": "^8.23.1"
   },
   "devDependencies": {
-    "@types/node": "^22.20.5",
+    "@types/node": "^22.20.7",
     "@types/ws": "^8.5.0",
     "esbuild": "^0.28.2",
     "tsx": "^4.19.0"
