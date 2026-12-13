@@ -6,8 +6,10 @@ const panels = new WeakMap<HTMLElement, HTMLElement>();
 /** Keep the launch key and cooldown visible in each local player's viewport. */
 export function updateRocketHud(root: HTMLElement, spec: CarSpec, state: CarState, keys: KeyMap, primary: boolean) {
   if (primary) input.touch?.setRocketEnabled(!!spec.rocket);
-  if (!spec.rocket) return;
   let panel = panels.get(root);
+  // hidden while the rocket is not available (towing the caravan)
+  if (panel) panel.style.display = spec.rocket ? '' : 'none';
+  if (!spec.rocket) return;
   if (!panel) {
     panel = document.createElement('div');
     panel.style.cssText = 'position:absolute;bottom:18px;left:50%;transform:translateX(-50%);padding:8px 12px;border-radius:8px;background:#101d2de0;color:#c5efff;font:bold 13px system-ui;white-space:nowrap;pointer-events:none';

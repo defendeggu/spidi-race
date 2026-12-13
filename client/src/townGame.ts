@@ -2,15 +2,16 @@ import * as THREE from 'three';
 import { updateRocketHud } from './rocketHud';
 import {
   collideCars, createTownCar, formatTime, forwardSpeed, getCar, HARBOR, idleCar, lerp, lerpAngle, NO_INPUT, PARKING_BAY,
-  collideMoving, FoulWatch, PEOPLE_STRIKES, planeBoxes, planesAt, trainBoxes, stepCarTown, TownSession, Traffic, trainsAt,
+  CARAVAN, canTow, collideMoving, FoulWatch, towingSpec, Trailer, PEOPLE_STRIKES, planeBoxes, planesAt, trainBoxes, stepCarTown, TownSession, Traffic, trainsAt,
   type OutReason,
   type CarInput, type CarSpec, type CarState, type TaskTracker, type TownMap, type TownResult, type TownTask, type TrafficCar,
 } from '@spidi/shared';
 import { audio, EngineVoice } from './audio';
 import { townSpec } from './cheats';
 import { input, padKindAt, type KeyMap } from './input';
-import { ChaseCamera, TOPDOWN_MODE, viewForSpec } from './render/cameras';
+import { ChaseCamera, TOPDOWN_MODE, viewForCar, viewForSpec, type ChaseView } from './render/cameras';
 import { Particles } from './render/particles';
+import { CaravanVisual, towBar } from './render/caravan';
 import { carColor, CarVisual } from './render/carModel';
 import { getTownWorld, type TownWorld } from './render/townWorld';
 import { renderViewports, type Viewport } from './renderer';
@@ -73,6 +74,10 @@ interface TownPlayer {
   goal: THREE.Group;
   lastInput: CarInput;
   impactCooldown: number;
+  /** the caravan hint was shown */
+  caravanHint: boolean;
+  /** the chase view of the car alone (the camera moves further back while towing) */
+  view: Partial<ChaseView>;
 }
 
 interface TrafficVisual {
@@ -132,6 +137,10 @@ export class TownGame {
   private players: TownPlayer[] = [];
   private traffic: Traffic;
   private trafficVisuals: TrafficVisual[] = [];
+  /** the caravan at the airport parking, towed by Roki, the pickup or the camper van */
+  private trailer: Trailer;
+  private caravan = new CaravanVisual();
+  private trailerPrev: Prev = { x: 0, y: 0, z: 0, heading: 0 };
   private acc = 0;
   private last = 0;
   private raf = 0;
@@ -172,6 +181,7 @@ export class TownGame {
       if (spec !== getCar(cfg.carId)) this.cheated = true;
       const state = createTownCar(`p${k + 1}`, this.session.spawn(k));
       const visual = new CarVisual(spec);
+      if (canTow(spec)) visual.group.add(towBar(spec.shape.length));
       this.world.dynamic.add(visual.group);
       const holder = document.createElement('div');
       holder.className = 'hud-view';
@@ -186,18 +196,22 @@ export class TownGame {
       goal.userData.hidden = duel && k > 0;
       this.world.dynamic.add(goal);
       const pitch = spec.id === 'feuerwehr' ? 0.8 : 1;
+      const view = viewForSpec(spec, visual.height, true);
       this.players.push({
         cfg, spec, state, visual, color: carColor(spec), renderHeading: state.heading,
         prev: { x: state.x, y: state.y, z: state.z, heading: state.heading },
-        cam: new ChaseCamera(0, viewForSpec(spec, visual.height, true)),
+        cam: new ChaseCamera(0, view), view,
         hud: new TownHud(holder, town, opts.task, duel, cfg.keymap, split),
         voice: audio.ctx ? new EngineVoice(split ? (k === 0 ? -0.45 : 0.45) : 0, split ? 0.75 : 1, pitch) : null,
         tasks: this.session.trackers[k],
-        goal, lastInput: NO_INPUT, impactCooldown: 0,
+        goal, lastInput: NO_INPUT, impactCooldown: 0, caravanHint: false,
       });
       this.fouls.push(new FoulWatch());
     });
     this.world.dynamic.add(this.particles.points);
+    this.trailer = new Trailer(town);
+    this.saveTrailerPrev();
+    this.world.dynamic.add(this.caravan.group);
     this.session.begin(this.players.map((p) => p.state));
     this.showGoals();
 
@@ -231,6 +245,23 @@ export class TownGame {
       Object.assign(p.state, s);
       p.prev = { x: s.x, y: s.y, z: s.z, heading: s.heading };
     });
+    // the caravan goes back to its bay at the airport
+    this.trailer.park();
+    this.saveTrailerPrev();
+    for (const p of this.players) p.cam.setView(p.view);
+  }
+
+  private saveTrailerPrev() {
+    const t = this.trailer;
+    this.trailerPrev.x = t.x;
+    this.trailerPrev.z = t.z;
+    this.trailerPrev.heading = t.heading;
+  }
+
+  /** The spec the car drives with: slower and without rocket hop while towing the caravan. */
+  private driveSpec(k: number) {
+    const spec = this.players[k].spec;
+    return this.trailer.hitched === k ? towingSpec(spec) : spec;
   }
 
   /** Move the goal markers to the current targets. */
@@ -274,6 +305,7 @@ export class TownGame {
   private fixedStep(dt: number) {
     const town = this.world.town;
     this.time += dt;
+    this.saveTrailerPrev();
     for (const [k, p] of this.players.entries()) {
       const s = p.state;
       p.prev.x = s.x;
@@ -284,7 +316,7 @@ export class TownGame {
       const phase = this.session.phase;
       // engines can be revved during the countdown; after the end the cars roll to a stop
       if (phase === 'countdown') idleCar(s, p.lastInput, dt);
-      else stepCarTown(s, p.spec, phase === 'finished' || !this.session.playing(k) ? { ...NO_INPUT, handbrake: true } : p.lastInput, town, dt);
+      else stepCarTown(s, this.driveSpec(k), phase === 'finished' || !this.session.playing(k) ? { ...NO_INPUT, handbrake: true } : p.lastInput, town, dt);
     }
     this.players.forEach((p, k) => {
       if (p.state.y > HARBOR.waterY || this.sunk.has(k)) return;
@@ -301,6 +333,7 @@ export class TownGame {
         if (this.fouls[k].step(town.inCemetery(p.state.x, p.state.z), dt)) this.knockOut(k, 'cemetery');
       });
     }
+    this.stepTrailer();
     for (const t of this.trafficVisuals) {
       t.prev.x = t.car.state.x;
       t.prev.z = t.car.state.z;
@@ -337,6 +370,35 @@ export class TownGame {
     if (this.finishTimer > 0) {
       this.finishTimer -= dt;
       if (this.finishTimer <= 0) this.onFinish?.(this.session.result());
+    }
+  }
+
+  /** Couple and uncouple the caravan, pull it along and let the cars bump into it. */
+  private stepTrailer() {
+    const cars = this.players.map((p, k) => ({ state: p.state, spec: this.driveSpec(k) }));
+    for (const e of this.trailer.step(cars)) {
+      const p = this.players[e.car];
+      // with the caravan the camera moves back and up so it looks over it
+      const { bumperAhead: _, ...rig } = viewForCar(p.spec.shape.length + CARAVAN.coupler - CARAVAN.rear, CARAVAN.height + 0.9);
+      p.cam.setView(e.kind === 'hitched' ? { ...p.view, ...rig } : p.view);
+      if (e.kind === 'hitched') {
+        p.hud.flash('Wohnwagen angekuppelt – gute Fahrt!', 2.5);
+        audio.beep(520, 0.1);
+        setTimeout(() => audio.beep(780, 0.15), 110);
+      } else {
+        p.hud.flash('Wohnwagen abgekuppelt', 2.5);
+        audio.beep(780, 0.1);
+        setTimeout(() => audio.beep(520, 0.15), 110);
+      }
+    }
+    this.trailer.collide(cars);
+    // a car with a tow bar near the caravan: how to couple it
+    const cp = this.trailer.coupler();
+    for (const p of this.players) {
+      if (p.caravanHint || this.trailer.hitched >= 0 || !canTow(p.spec)) continue;
+      if (Math.hypot(p.state.x - cp.x, p.state.z - cp.z) > 15) continue;
+      p.caravanHint = true;
+      p.hud.flash('Wohnwagen: rückwärts an die Deichsel fahren zum Ankuppeln', 3.5);
     }
   }
 
@@ -438,12 +500,16 @@ export class TownGame {
       const pulse = p.goal.getObjectByName('pulse') as THREE.Mesh | undefined;
       if (pulse) (pulse.material as THREE.MeshBasicMaterial).opacity = 0.12 + 0.1 * Math.sin(this.time * 5) + 0.4 * p.tasks.parkProgress;
     }
+    const tr = this.trailer, tp = this.trailerPrev;
+    const tx = lerp(tp.x, tr.x, alpha), tz = lerp(tp.z, tr.z, alpha);
+    this.caravan.update(tx, town.heightAt(tx, tz), tz, lerpAngle(tp.heading, tr.heading, alpha), tr.rolled, groundNormal(town, tx, tz), dt);
     for (const t of this.trafficVisuals) {
       const s = t.car.state;
       t.visual.update(lerp(t.prev.x, s.x, alpha), 0, lerp(t.prev.z, s.z, alpha), lerpAngle(t.prev.heading, s.heading, alpha), s, dt, UP, 0);
     }
 
     const trafficDots: TownDot[] = this.trafficVisuals.map((t) => ({ x: t.car.state.x, z: t.car.state.z, color: '#555', kind: 'traffic' }));
+    trafficDots.push({ x: tr.x, z: tr.z, color: '#f1ede2', kind: 'traffic' });
     const views: Viewport[] = [];
     this.players.forEach((p, k) => {
       const s = p.state;
@@ -470,7 +536,7 @@ export class TownGame {
       }
       if (this.session.phase === 'finished' || !this.session.playing(k)) arrow = null;
       p.hud.update(v, s.gear, this.status(k), arrow, dist, p.tasks.parkProgress, p.lastInput, padKindAt(p.cfg.pad), myDots, dt);
-      updateRocketHud(p.hud.root, p.spec, s, p.cfg.keymap, k === 0);
+      updateRocketHud(p.hud.root, this.driveSpec(k), s, p.cfg.keymap, k === 0);
 
       // the engine sound rumbles on rough ground like on the offroad tracks (tracks, grass, offroad park)
       const rough = s.airborne ? 0 : this.world.town.roughAt(s.x, s.z);
@@ -498,6 +564,7 @@ export class TownGame {
       p.goal.removeFromParent();
     }
     this.particles.dispose();
+    this.caravan.dispose();
     for (const t of this.trafficVisuals) t.visual.dispose();
     // only our own HUD: a new game may already have added its HUD (restart, "again")
     for (const h of this.holders) h.remove();

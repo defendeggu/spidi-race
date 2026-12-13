@@ -171,6 +171,8 @@ export interface ParkingBay {
   heading: number;
   /** a parked car stands here (index into TRAFFIC_MODELS for the client), -1 = free */
   parked: number;
+  /** home of the caravan (see townTrailer): never a parking goal */
+  caravan?: boolean;
 }
 
 export interface Spot {
@@ -1018,6 +1020,9 @@ export class TownMap {
       this.bays.push({ x: 476, z, heading: Math.PI / 2, parked });
       if (parked >= 0) this.boxes.push({ minX: 473.7, maxX: 478.3, minZ: z - 1.2, maxZ: z + 1.2, solid: false, top: PARKED_CAR_TOP });
     }
+    // the caravan waits in the free bay nearest the tower access lane (see townTrailer)
+    const free = this.bays.filter((b) => b.x === 476 && b.parked < 0);
+    free.reduce((a, b) => (Math.abs(b.z - 150) < Math.abs(a.z - 150) ? b : a)).caravan = true;
     this.starSpots.push(
       { x: A.runway.x, z: -150, heading: 0 }, { x: A.runway.x, z: 300, heading: 0 }, { x: A.taxiway.x, z: -200, heading: 0 },
       { x: 610, z: -100, heading: 0 }, { x: 600, z: -300, heading: 0 }, { x: 490, z: 120, heading: Math.PI / 2 },

@@ -4,6 +4,9 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+### Neu
+- Wohnwagen in der Stadt: Auf dem Parkplatz beim Flughafen steht ein Wohnwagen. Roki, der weisse Pickup (Steinbock DC) und der Camper (Weltenbummler) haben eine Anhängerkupplung. Rückwärts an die Deichsel fahren, und der Wohnwagen kuppelt an. Mit ihm fährt das Auto etwas gemächlicher und ohne Raketensprung; die Kamera geht höher und weiter nach hinten. Wer wieder auf dasselbe Parkfeld fährt (mit dem Wohnwagen oder dem Auto) und anhält, kuppelt ihn dort ab. Andere Autos prallen am Wohnwagen ab, und beim Zurücksetzen der Autos steht er wieder an seinem Platz
+
 ## [1.9.2] – 2026-10-31
 
 ### Behoben

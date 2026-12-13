@@ -55,7 +55,7 @@ export class TaskTracker {
       this.target = { x: pick.s.x, z: pick.s.z, heading: pick.s.heading, bay: -1 };
       return;
     }
-    const free = this.town.bays.map((b, i) => ({ b, i })).filter(({ b }) => b.parked < 0 && !busy(b.x, b.z));
+    const free = this.town.bays.map((b, i) => ({ b, i })).filter(({ b }) => b.parked < 0 && !b.caravan && !busy(b.x, b.z));
     // usually on another parking lot, so the drive there is part of the exercise
     const here = this.town.blockAt(c.x, c.z);
     const elsewhere = free.filter(({ b }) => this.town.blockAt(b.x, b.z) !== here);
@@ -196,7 +196,7 @@ export class TownSession {
     const [a, b] = cars;
     const cands = this.task === 'stars'
       ? this.town.starSpots.map((s) => ({ x: s.x, z: s.z, heading: s.heading, bay: -1 }))
-      : this.town.bays.map((s, i) => ({ x: s.x, z: s.z, heading: s.heading, bay: i })).filter((s) => this.town.bays[s.bay].parked < 0);
+      : this.town.bays.map((s, i) => ({ x: s.x, z: s.z, heading: s.heading, bay: i })).filter((s) => this.town.bays[s.bay].parked < 0 && !this.town.bays[s.bay].caravan);
     const prev = this.trackers[0].target;
     const scored = cands
       .filter((c) => !prev || c.x !== prev.x || c.z !== prev.z)

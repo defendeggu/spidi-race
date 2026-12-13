@@ -52,6 +52,11 @@ export class ChaseCamera {
     this.mode = mode;
   }
 
+  /** Change the view (e.g. further back while towing the caravan); the camera glides there. */
+  setView(view: Partial<ChaseView>) {
+    this.view = { ...DEFAULT_VIEW, ...view };
+  }
+
   cycle() {
     this.mode = (this.mode + 1) % CAMERA_MODES.length;
     this.first = true;

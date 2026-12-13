@@ -18,3 +18,4 @@ export * from './items';
 export * from './kartAi';
 export * from './battle';
 export * from './airport';
+export * from './townTrailer';
