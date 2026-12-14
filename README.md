@@ -209,6 +209,7 @@ Hauptmenü → **Übungsfahrt in der Stadt**. Gedacht für Kinder und alle, die 
 | Allein | Bei Sterne sammeln und Einparken wählt man **5, 10 oder 20 Ziele**. Nach einem Countdown läuft die Zeit, bis alle geschafft sind. Die Zeit kommt in die **Rangliste** („Stadt: Sterne“ bzw. „Stadt: Einparken“, getrennt nach Anzahl) |
 | Duell | Zu zweit im Splitscreen mit Sternen oder Einparken: Start in **entgegengesetzten Ecken** der Stadt, beide jagen **dasselbe Ziel**, das ungefähr gleich weit (Strassenweg) von beiden entfernt erscheint. Wer zuerst dort ist, bekommt den Punkt. Nach **3 Minuten** gewinnt, wer mehr Punkte hat (kein Eintrag in der Rangliste). Scheidet einer aus, fährt der andere weiter und gewinnt |
 | Frei fahren | allein oder zu zweit ohne Ziel und ohne Zeit |
+| Wohnwagen | Auf dem Parkplatz beim Flughafen steht ein Wohnwagen. **Roki**, der weisse Pickup und der Camper kuppeln ihn an, wenn sie **rückwärts an die Deichsel** fahren. Mit Wohnwagen geht es etwas gemächlicher und ohne Raketensprung. Auf **demselben Parkfeld** anhalten, und er ist wieder abgekuppelt |
 | Aufgaben | **Frei fahren** · **Sterne sammeln**: ein Stern auf einer Lichtsäule, oben zeigt ein Pfeil die Richtung; der nächste Stern erscheint mindestens rund 220 m entfernt · **Einparken**: ein Parkfeld leuchtet mit derselben hohen Lichtsäule, meist auf einem anderen der 5 Parkplätze; gerade hineinfahren (vorwärts oder rückwärts) und kurz stehen bleiben |
 | Verkehr | aus, wenig (10 Autos) oder mehr (22 Autos), höchstens 30 km/h; die Autos warten an Kreuzungen und halten hinter den Spielern an |
 | Hilfe | Unten links leuchten die gedrückten Tasten (bzw. Gamepad-Knöpfe) auf, `H` blendet die Hilfe aus. Rechts oben zeigt die Stadtkarte Ziel, Spieler und Verkehr |
@@ -219,8 +220,8 @@ Hauptmenü → **Übungsfahrt in der Stadt**. Gedacht für Kinder und alle, die 
 | Supermarkt | Altstadt | Industrie |
 |---|---|---|
 | ![Supermarkt](docs/stadt-supermarkt.jpg) | ![Altstadt](docs/stadt-altstadt.jpg) | ![Industrie](docs/stadt-industrie.jpg) |
-| **Skaterpark** | **Hafen** | |
-| ![Skaterpark](docs/stadt-skaterpark.jpg) | ![Hafen](docs/stadt-hafen.jpg) | |
+| **Skaterpark** | **Hafen** | **Wohnwagen** |
+| ![Skaterpark](docs/stadt-skaterpark.jpg) | ![Hafen](docs/stadt-hafen.jpg) | ![Roki mit Wohnwagen am Flughafen](docs/stadt-wohnwagen.jpg) |
 
 ## Netzwerkspiel
 
