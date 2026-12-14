@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+## [1.9.5] – 2026-12-14
+
+### Sicherheit
+- Server: `ws` auf 8.23 aktualisiert (behebt Speicher-Überlauf durch massenhaft Ping-Nachrichten)
+- Windows-App: Electron auf 44.12.2 aktualisiert (behebt u. a. kompromittierte eMudhra-Zwischenzertifikate)
+- Windows-App, Bauwerkzeuge: `tar`, `cross-spawn`, `minimatch` und `glob` per `overrides` auf behobene Versionen gezwungen, weil `electron-builder` noch die alten mitbringt; `npm audit` meldet nichts mehr
+
 ## [1.9.4] – 2026-12-14
 
 ### Neu

@@ -1,7 +1,7 @@
 {
   "name": "spidi-race-desktop",
   "productName": "Spidi Race",
-  "version": "1.9.4",
+  "version": "1.9.5",
   "private": true,
   "description": "Spidi Race als Windows-App (Electron): Spiel und Server in einem Fenster",
   "author": "Adi S.",
@@ -14,10 +14,16 @@
     "dist": "npm run build && electron-builder --win --x64 --publish never"
   },
   "devDependencies": {
-    "electron": "44.8.0",
+    "electron": "44.12.2",
     "electron-builder": "26.17.0",
     "esbuild": "0.25.12",
     "typescript": "5.9.3"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.1",
+    "tar": "^8.0.2",
+    "minimatch@>=7": "^11.0.8",
+    "glob": "^14.0.6"
   },
   "build": {
     "appId": "io.github.defendeggu.spidirace",

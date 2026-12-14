@@ -1,6 +1,6 @@
 {
   "name": "spidi-race",
-  "version": "1.9.4",
+  "version": "1.9.5",
   "private": true,
   "description": "Arcade-Rennspiel im Browser, inspiriert von Need for Speed II SE",
   "engines": {
