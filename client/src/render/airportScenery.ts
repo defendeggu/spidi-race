@@ -378,6 +378,9 @@ function swept(g: THREE.BufferGeometry, perX: number, perY = 0, yFrom = 0) {
   return g;
 }
 
+/** engine nacelles: side offset, height of the axis and centre along the plane (nose = 0, −z = back) */
+const ENGINE_X = [-6.5, 6.5], ENGINE_Y = 1.35, ENGINE_Z = -16.4;
+
 /** A stylised airliner, nose at the origin pointing +z, ~37 m long, 34 m span. body = neutral parts, livery = tinted per instance. */
 export function planeGeometries() {
   const body = mergeGeometries([
@@ -386,7 +389,13 @@ export function planeGeometries() {
     colored(new THREE.ConeGeometry(2, 6, 12).rotateX(-Math.PI / 2).translate(0, 3.6, -34), '#f2f4f6'),
     colored(swept(new THREE.BoxGeometry(34, 0.45, 5).translate(0, 2.4, -16), 0.35), '#c8ccd2'),
     colored(swept(new THREE.BoxGeometry(12, 0.3, 3).translate(0, 4.2, -33), 0.4), '#c8ccd2'),
-    ...[-6.5, 6.5].map((x) => colored(new THREE.CylinderGeometry(1.1, 1.1, 4.2, 10).rotateX(Math.PI / 2).translate(x, 1.7, -12.5), '#d4d8dc')),
+    // engines under the wings: the wing is swept back 0.35 m per metre out, so at x = ±6.5 its leading
+    // edge is at z = −15.8; the nacelle sticks out in front of it and hangs on a pylon
+    ...ENGINE_X.flatMap((x) => [
+      colored(new THREE.CylinderGeometry(1, 0.9, 4.2, 12).rotateX(Math.PI / 2).translate(x, ENGINE_Y, ENGINE_Z), '#d4d8dc'),
+      colored(new THREE.CylinderGeometry(0.78, 0.78, 0.1, 12).rotateX(Math.PI / 2).translate(x, ENGINE_Y, ENGINE_Z + 2.12), '#3a3f45'),
+      colored(new THREE.BoxGeometry(0.35, 0.7, 2.8).translate(x, ENGINE_Y + 1.05, ENGINE_Z - 0.4), '#c8ccd2'),
+    ]),
     colored(new THREE.BoxGeometry(0.4, 1.4, 0.4).translate(0, 0.7, -4.5), '#333333'),
     ...[-3, 3].map((x) => colored(new THREE.BoxGeometry(0.6, 1.4, 1.2).translate(x, 0.7, -18), '#333333')),
     // cockpit windows

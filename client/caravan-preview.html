@@ -27,7 +27,7 @@ const carZ = CARAVAN.coupler + spec.shape.length / 2 + 0.1;
 car.update(0, 0, carZ, 0, newCarState('p', 0, 0, carZ, 0), 0, { x: 0, y: 1, z: 0 }, 0);
 scene.add(car.group);
 const caravan = new CaravanVisual();
-caravan.update(0, 0, 0, 0, 0, { x: 0, y: 1, z: 0 }, 1);
+caravan.update(0, 0, 0, 0, 0, 0, { x: 0, y: 1, z: 0 }, 1);
 scene.add(caravan.group);
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshLambertMaterial({color:'#c1c8ce'}));
 floor.rotation.x = -Math.PI / 2; floor.position.y = -0.015; scene.add(floor);

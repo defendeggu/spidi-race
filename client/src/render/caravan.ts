@@ -107,16 +107,21 @@ export class CaravanVisual {
     this.group.add(shadow);
   }
 
-  /** Axle position on the ground, heading and ground normal; `rolled` turns the wheels. */
-  update(x: number, y: number, z: number, heading: number, rolled: number, up: { x: number; y: number; z: number }, dt: number) {
+  /**
+   * Axle position, heading, drawbar tilt (positive = coupler up) and ground normal; `rolled` turns the
+   * wheels. The tilt turns the caravan about its axle, so the coupler stays on the tow ball.
+   */
+  update(x: number, y: number, z: number, heading: number, pitch: number, rolled: number, up: { x: number; y: number; z: number }, dt: number) {
     this.group.position.set(x, y, z);
     const k = 1 - Math.exp(-dt * 10);
     this.up.x += (up.x - this.up.x) * k;
     this.up.y += (up.y - this.up.y) * k;
     this.up.z += (up.z - this.up.z) * k;
     this.up.normalize();
-    const f = this.f3.set(Math.sin(heading), 0, Math.cos(heading));
-    f.addScaledVector(this.up, -f.dot(this.up)).normalize();
+    const c = Math.cos(pitch);
+    const f = this.f3.set(Math.sin(heading) * c, Math.sin(pitch), Math.cos(heading) * c);
+    // the drawbar sets the tilt along the caravan; the ground only tilts it sideways
+    this.up.addScaledVector(f, -f.dot(this.up)).normalize();
     this.basis.makeBasis(this.x3.crossVectors(this.up, f), this.up, f);
     this.group.quaternion.setFromRotationMatrix(this.basis);
     for (const w of this.wheels) w.rotation.x = rolled / CARAVAN.wheelRadius;

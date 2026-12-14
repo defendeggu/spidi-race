@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hospitalDecor } from './hospital';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   BLOCK_HALF, BLOCK_INNER, getTown, HARBOR, LINE_COUNT, LINES, mulberry32, PARKING_BAY, RAIL, rampHeight, ROAD_HW, SIDEWALK,
@@ -469,6 +470,7 @@ export function getTownWorld(): TownWorld {
   addVariants(city, parkedVariants, parked);
   scene.add(city);
 
+  scene.add(hospitalDecor(town));
   const dynamic = new THREE.Group();
   scene.add(dynamic);
   const life = new TownLife();

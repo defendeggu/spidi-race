@@ -19,3 +19,4 @@ export * from './kartAi';
 export * from './battle';
 export * from './airport';
 export * from './townTrailer';
+export * from './townHospital';

@@ -1,5 +1,6 @@
 import { mulberry32 } from './math';
 import { BLOCK_HALF, BLOCK_INNER, GRID, ROAD_HW, SIDEWALK, type Block, type TownMap } from './town';
+import { hospitalLayout } from './townHospital';
 import { TOWN_RAIL } from './townRail';
 
 /**
@@ -10,7 +11,7 @@ import { TOWN_RAIL } from './townRail';
  * stored or sent. They are scenery: cars do not hit them – the client lets them step aside.
  */
 
-export type PersonKind = 'adult' | 'child' | 'dog' | 'pram' | 'sitter' | 'police';
+export type PersonKind = 'adult' | 'child' | 'dog' | 'pram' | 'sitter' | 'police' | 'firefighter' | 'doctor';
 
 export interface PersonRoute {
   kind: PersonKind;
@@ -247,6 +248,45 @@ export function townPeople(town: TownMap, seed = 4242): PersonRoute[] {
     }
     const middle = [{ x: b.cx + 1, z: b.cz - 44 }, { x: b.cx + 1, z: b.cz - 5 }];
     for (let k = 0; k < 2; k++) if (clear(middle, false)) add('adult', middle, false, { pause: 6 + rnd() * 10 });
+  }
+  // firefighters at the fire station (added last, so all other routes stay as they were): out of the
+  // doors between the fire engines, round the engines on the apron, round the hall, along the sidewalk
+  for (const f of town.buildings.filter((b) => b.model === 'firestation')) {
+    const front = f.z + f.d / 2, side = f.w / 2;
+    const routes: { pts: { x: number; z: number }[]; loop: boolean; pause: number; slim?: boolean }[] = [
+      // through the gaps between the three engines to the street and back
+      { pts: [{ x: f.x - 4.5, z: front + 1.5 }, { x: f.x - 4.5, z: front + 11 }], loop: false, pause: 6 },
+      { pts: [{ x: f.x + 4.5, z: front + 1.5 }, { x: f.x + 4.5, z: front + 10 }], loop: false, pause: 9 },
+      // a check round the outer engine
+      { pts: [{ x: f.x + 5.5, z: front + 1.3 }, { x: f.x + 12.5, z: front + 1.3 }, { x: f.x + 12.5, z: front + 11 }, { x: f.x + 5.5, z: front + 11 }], loop: true, pause: 0, slim: true },
+      // in front of the doors, between the hall and the engines (only a narrow strip)
+      { pts: [{ x: f.x - 12, z: front + 1.3 }, { x: f.x + 12, z: front + 1.3 }], loop: false, pause: 5, slim: true },
+      // along the side of the hall to the back and back again
+      { pts: [{ x: f.x - side - 2.5, z: front + 2.2 }, { x: f.x - side - 2.5, z: f.z - f.d / 2 + 1 }], loop: false, pause: 7 },
+      // on the sidewalk in front of the station
+      { pts: [{ x: f.x - 20, z: front + 12.5 }, { x: f.x + 20, z: front + 12.5 }], loop: false, pause: 4 },
+    ];
+    for (const r of routes) if (clear(r.pts, r.loop, r.slim)) add('firefighter', r.pts, r.loop, { speed: 1.2, pause: r.pause + rnd() * 4 });
+  }
+  // the hospital: visitors from the sidewalk round the side to the entrance at the back, doctors in
+  // white at the ambulance bay and in front of the house (model units, see townHospital)
+  const h = hospitalLayout(town);
+  if (h) {
+    const w = (pts: number[][]) => pts.map(([x, z]) => h.toWorld(x, z));
+    // behind the posts of the small entrance canopy, then straight to the door between them
+    const visits = w([[1.3, 1.03], [1.3, -1.12], [0.35, -1.12], [0.35, -0.8]]);
+    const doctors: { pts: { x: number; z: number }[]; slim: boolean; loop: boolean }[] = [
+      // along the wall next to the ambulance bay, under the canopy
+      { pts: w([[-0.56, -0.3], [-0.56, 0.6]]), slim: true, loop: false },
+      // on the sidewalk in front of the hospital
+      { pts: w([[-0.3, 1.03], [1.2, 1.03]]), slim: false, loop: false },
+      // a round of the visitors' way
+      { pts: visits, slim: true, loop: false },
+    ];
+    for (const d of doctors) if (clear(d.pts, d.loop, d.slim)) add('doctor', d.pts, d.loop, { speed: 1.1, pause: 5 + rnd() * 8 });
+    if (clear(visits, false, true)) for (let k = 0; k < 5; k++) add(k === 2 ? 'child' : 'adult', visits, false, { pause: 4 + rnd() * 12 });
+    const front = w([[-0.2, 1.03], [1.9, 1.03]]);
+    if (clear(front, false)) for (let k = 0; k < 3; k++) add('adult', front, false, { pause: 2 + rnd() * 6 });
   }
   return out;
 }

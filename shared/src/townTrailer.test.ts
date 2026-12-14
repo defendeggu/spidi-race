@@ -24,7 +24,7 @@ function drive(trailer: Trailer, car: ReturnType<typeof behindCaravan>, seconds:
   for (let t = 0; t < seconds; t += DT) {
     const spec = trailer.hitched === 0 ? towingSpec(car.spec) : car.spec;
     stepCarTown(car.state, spec, inp(t), town, DT);
-    events.push(...trailer.step([{ state: car.state, spec }]));
+    events.push(...trailer.step([{ state: car.state, spec }], DT));
     trailer.collide([{ state: car.state, spec }]);
   }
   return events;
@@ -118,5 +118,113 @@ describe('caravan', () => {
     drive(trailer, car, 3, () => ({ ...NO_INPUT, brake: 0.5, steer: 1 }));
     const rel = Math.abs(Math.atan2(Math.sin(trailer.heading - car.state.heading), Math.cos(trailer.heading - car.state.heading)));
     expect(rel).toBeLessThanOrEqual(1.36);
+  });
+});
+
+describe('caravan in the air', () => {
+  /** a rig standing on the open apron, coupled and lined up */
+  function rig() {
+    const trailer = new Trailer(getTown());
+    const car = behindCaravan(trailer, 'roki-town', 1.5);
+    drive(trailer, car, 3, () => (trailer.hitched === 0 ? STOP : REVERSE));
+    expect(trailer.hitched).toBe(0);
+    drive(trailer, car, 1, () => STOP);
+    return { trailer, car };
+  }
+
+  it('the rocket hop works with the caravan, and the caravan flies along', () => {
+    const { trailer, car } = rig();
+    expect(towingSpec(car.spec).rocket).toBe(true);
+    let top = 0, carTop = 0;
+    drive(trailer, car, 3, (t) => {
+      top = Math.max(top, trailer.y);
+      carTop = Math.max(carTop, car.state.y);
+      // the coupler stays on the tow ball, the drawbar never tilts beyond its limit
+      const b = ball(car.state, car.spec), cp = trailer.coupler();
+      expect(Math.hypot(b.x - cp.x, b.z - cp.z)).toBeLessThan(0.05);
+      expect(Math.abs(trailer.pitch)).toBeLessThanOrEqual(0.61);
+      return { ...NO_INPUT, rocket: t < 0.1 };
+    });
+    expect(carTop).toBeGreaterThan(3);
+    // not left on the ground: it is lifted almost as high as the car
+    expect(top).toBeGreaterThan(carTop - 2.3);
+    expect(top).toBeGreaterThan(2);
+    // both back on the ground, still coupled
+    expect(car.state.airborne).toBe(false);
+    expect(trailer.airborne).toBe(false);
+    expect(trailer.y).toBe(0);
+    expect(trailer.hitched).toBe(0);
+  });
+
+  it('jumping off a ramp, the caravan follows through the air instead of waiting at the landing', () => {
+    const { trailer, car } = rig();
+    // the car is thrown up and forward like off a kicker
+    car.state.airborne = true;
+    car.state.vy = 7;
+    car.state.vx = Math.sin(car.state.heading) * 12;
+    car.state.vz = Math.cos(car.state.heading) * 12;
+    let inAir = 0;
+    drive(trailer, car, 0.8, () => {
+      if (trailer.airborne && trailer.y > 0.5) inAir++;
+      return NO_INPUT;
+    });
+    expect(inAir).toBeGreaterThan(10);
+  });
+});
+
+describe('flat roofs', () => {
+  const town = getTown();
+  const spec = getCar('familie');
+  /** a car dropped from above (x, z) */
+  const drop = (x: number, z: number, y: number) => {
+    const c = createTownCar('p', { x, z, heading: 0 });
+    c.y = y;
+    c.airborne = true;
+    for (let t = 0; t < 3; t += DT) stepCarTown(c, spec, NO_INPUT, town, DT);
+    return c;
+  };
+
+  it('a car lands on the flat roof of the supermarket and the fire station and can drive off the edge', () => {
+    const market = town.buildings.find((b) => b.model === 'supermarket')!;
+    const c = drop(market.x, market.z, 12);
+    expect(c.airborne).toBe(false);
+    expect(c.y).toBeCloseTo(8.45, 2);
+    // drive along the roof until it drops back to the street
+    let maxFall = 0;
+    for (let t = 0; t < 8 && c.y > 0; t += DT) {
+      stepCarTown(c, spec, { ...NO_INPUT, throttle: 1 }, town, DT);
+      maxFall = Math.max(maxFall, 8.45 - c.y);
+    }
+    expect(c.y).toBe(0);
+    expect(maxFall).toBeCloseTo(8.45, 2);
+
+    const fire = town.buildings.find((b) => b.model === 'firestation')!;
+    expect(drop(fire.x - 5, fire.z, 12).y).toBeCloseTo(8.4, 2);
+  });
+
+  it('flat roofs of shops, towers and brick houses are landable; pitched roofs of houses are not', () => {
+    const roofed = (model: string) => town.buildings.filter((b) => b.model.startsWith(model));
+    for (const prefix of ['building-a', 'tpl-retro']) {
+      const b = roofed(prefix)[0];
+      const c = drop(b.x, b.z, b.h + 4);
+      expect(c.airborne).toBe(false);
+      expect(c.y).toBeGreaterThan(b.h * 0.6);
+      expect(c.y).toBeLessThanOrEqual(b.h);
+    }
+    // a gabled house: the car slides off and ends up on the ground beside it
+    const house = roofed('building-type-a')[0];
+    const c = drop(house.x, house.z, house.h + 3);
+    expect(c.y).toBe(0);
+  });
+
+  it('the hose tower stands on the fire station roof like a wall', () => {
+    const fire = town.buildings.find((b) => b.model === 'firestation')!;
+    const c = drop(fire.x, fire.z - 5, 12);
+    expect(c.y).toBeCloseTo(8.4, 2);
+    // drive east along the roof towards the tower (12 m east of the centre)
+    c.heading = Math.PI / 2;
+    for (let t = 0; t < 2; t += DT) stepCarTown(c, spec, { ...NO_INPUT, throttle: 0.5 }, town, DT);
+    expect(c.x).toBeLessThan(fire.x + 12 - 2.25);
+    expect(c.y).toBeCloseTo(8.4, 2);
   });
 });

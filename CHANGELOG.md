@@ -4,6 +4,20 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+## [1.9.4] – 2026-12-14
+
+### Neu
+- Stadt: Ein **Spital** in der Hochhauszone. Das Haus mit dem grünen Kreuz trägt jetzt „SPITAL“-Schilder an der Fassade und auf dem Dach, hat einen Helikopterlandeplatz, ein „NOTFALL“-Schild über der Liegendanfahrt und ein blaues H-Schild am Trottoir. Zwei Krankenwagen fahren um den Block, mit Blaulicht vor, warten unter dem Vordach, setzen zurück und fahren weiter; sie halten für Spieler und Verkehr, der Verkehr hält für sie. Besucher laufen zum Eingang, Ärztinnen und Ärzte in Weiss sind unterwegs. Die anderen sechs Häuser mit dem gleichen Modell sind jetzt gewöhnliche Bürohochhäuser
+- Stadt: Auf **Flachdächern** landen und darauf herumfahren (Supermarkt, Feuerwache, Polizeistation, Geschäfts-, Backstein- und Hochhäuser); über die Kante geht es wieder hinunter. Welche Dächer flach sind und wie hoch, misst das Skript `scripts/footprints.mjs` an den Modellen
+- Stadt: **Feuerwehrleute** mit rotem Helm, dunkler Einsatzkleidung und Leuchtstreifen laufen an der Feuerwache herum
+
+### Geändert
+- Der Raketensprung funktioniert auch mit angekuppeltem Wohnwagen
+
+### Behoben
+- Mit Wohnwagen über eine Rampe springen: Der Wohnwagen fliegt jetzt mit, statt am Boden zu bleiben und am Landeort wieder aufzutauchen. Er hat eine eigene Höhe, die Deichsel neigt sich
+- Die Triebwerke der Flugzeuge hingen vor den Flügeln in der Luft; sie sitzen jetzt an Pylonen unter den (gepfeilten) Flügeln
+
 ## [1.9.3] – 2026-12-13
 
 ### Neu

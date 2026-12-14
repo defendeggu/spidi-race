@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { updateRocketHud } from './rocketHud';
 import {
   collideCars, createTownCar, formatTime, forwardSpeed, getCar, HARBOR, idleCar, lerp, lerpAngle, NO_INPUT, PARKING_BAY,
-  CARAVAN, canTow, collideMoving, FoulWatch, towingSpec, Trailer, PEOPLE_STRIKES, planeBoxes, planesAt, trainBoxes, stepCarTown, TownSession, Traffic, trainsAt,
+  Ambulances, CARAVAN, canTow, collideMoving, FoulWatch, towingSpec, Trailer, PEOPLE_STRIKES, planeBoxes, planesAt, trainBoxes, stepCarTown, TownSession, Traffic, trainsAt,
   type OutReason,
   type CarInput, type CarSpec, type CarState, type TaskTracker, type TownMap, type TownResult, type TownTask, type TrafficCar,
 } from '@spidi/shared';
@@ -12,6 +12,7 @@ import { input, padKindAt, type KeyMap } from './input';
 import { ChaseCamera, TOPDOWN_MODE, viewForCar, viewForSpec, type ChaseView } from './render/cameras';
 import { Particles } from './render/particles';
 import { CaravanVisual, towBar } from './render/caravan';
+import { AmbulanceVisual } from './render/hospital';
 import { carColor, CarVisual } from './render/carModel';
 import { getTownWorld, type TownWorld } from './render/townWorld';
 import { renderViewports, type Viewport } from './renderer';
@@ -137,10 +138,13 @@ export class TownGame {
   private players: TownPlayer[] = [];
   private traffic: Traffic;
   private trafficVisuals: TrafficVisual[] = [];
+  /** the two ambulances of the hospital */
+  private ambulances: Ambulances;
+  private ambulanceVisuals: { visual: AmbulanceVisual; prev: Prev }[] = [];
   /** the caravan at the airport parking, towed by Roki, the pickup or the camper van */
   private trailer: Trailer;
   private caravan = new CaravanVisual();
-  private trailerPrev: Prev = { x: 0, y: 0, z: 0, heading: 0 };
+  private trailerPrev = { x: 0, y: 0, z: 0, heading: 0, pitch: 0 };
   private acc = 0;
   private last = 0;
   private raf = 0;
@@ -223,6 +227,12 @@ export class TownGame {
       this.world.dynamic.add(visual.group);
       this.trafficVisuals.push({ car, visual, prev: { x: car.state.x, y: 0, z: car.state.z, heading: car.state.heading } });
     }
+    this.ambulances = new Ambulances(town);
+    for (const a of this.ambulances.cars) {
+      const visual = new AmbulanceVisual();
+      this.world.dynamic.add(visual.car.group);
+      this.ambulanceVisuals.push({ visual, prev: { x: a.state.x, y: 0, z: a.state.z, heading: a.state.heading } });
+    }
   }
 
   start() {
@@ -254,7 +264,9 @@ export class TownGame {
   private saveTrailerPrev() {
     const t = this.trailer;
     this.trailerPrev.x = t.x;
+    this.trailerPrev.y = t.y;
     this.trailerPrev.z = t.z;
+    this.trailerPrev.pitch = t.pitch;
     this.trailerPrev.heading = t.heading;
   }
 
@@ -333,18 +345,28 @@ export class TownGame {
         if (this.fouls[k].step(town.inCemetery(p.state.x, p.state.z), dt)) this.knockOut(k, 'cemetery');
       });
     }
-    this.stepTrailer();
+    this.stepTrailer(dt);
     for (const t of this.trafficVisuals) {
       t.prev.x = t.car.state.x;
       t.prev.z = t.car.state.z;
       t.prev.heading = t.car.state.heading;
     }
-    this.traffic.step(dt, this.players.map((p) => p.state));
-    // players bounce off each other and off the traffic, which never gets pushed
+    this.ambulances.cars.forEach((a, k) => {
+      const prev = this.ambulanceVisuals[k].prev;
+      prev.x = a.state.x;
+      prev.z = a.state.z;
+      prev.heading = a.state.heading;
+    });
+    // the traffic stops behind the ambulances, the ambulances wait for the traffic and the players
+    const playerStates = this.players.map((p) => p.state);
+    this.traffic.step(dt, [...playerStates, ...this.ambulances.cars.map((a) => a.state)]);
+    this.ambulances.step(dt, playerStates, this.traffic.cars.map((t) => t.state));
+    // players bounce off each other and off the traffic and the ambulances, which never get pushed
     for (let i = 0; i < this.players.length; i++) {
       const a = this.players[i];
       for (let j = i + 1; j < this.players.length; j++) collideCars(a.state, this.players[j].state, a.spec.mass, this.players[j].spec.mass);
       for (const t of this.traffic.cars) collideCars(a.state, t.state, a.spec.mass, Infinity);
+      for (const t of this.ambulances.cars) if (!a.state.airborne || a.state.y < 2) collideCars(a.state, t.state, a.spec.mass, Infinity);
     }
     // the trains run on open tracks, the departing aircraft rolls along the runway: they push cars aside
     const movers = [...trainBoxes(trainsAt(this.clock)), ...planesAt(this.clock).flatMap(planeBoxes)];
@@ -374,9 +396,9 @@ export class TownGame {
   }
 
   /** Couple and uncouple the caravan, pull it along and let the cars bump into it. */
-  private stepTrailer() {
+  private stepTrailer(dt: number) {
     const cars = this.players.map((p, k) => ({ state: p.state, spec: this.driveSpec(k) }));
-    for (const e of this.trailer.step(cars)) {
+    for (const e of this.trailer.step(cars, dt)) {
       const p = this.players[e.car];
       // with the caravan the camera moves back and up so it looks over it
       const { bumperAhead: _, ...rig } = viewForCar(p.spec.shape.length + CARAVAN.coupler - CARAVAN.rear, CARAVAN.height + 0.9);
@@ -502,13 +524,19 @@ export class TownGame {
     }
     const tr = this.trailer, tp = this.trailerPrev;
     const tx = lerp(tp.x, tr.x, alpha), tz = lerp(tp.z, tr.z, alpha);
-    this.caravan.update(tx, town.heightAt(tx, tz), tz, lerpAngle(tp.heading, tr.heading, alpha), tr.rolled, groundNormal(town, tx, tz), dt);
+    this.caravan.update(tx, lerp(tp.y, tr.y, alpha), tz, lerpAngle(tp.heading, tr.heading, alpha), lerp(tp.pitch, tr.pitch, alpha), tr.rolled,
+      tr.airborne ? UP : groundNormal(town, tx, tz), dt);
     for (const t of this.trafficVisuals) {
       const s = t.car.state;
       t.visual.update(lerp(t.prev.x, s.x, alpha), 0, lerp(t.prev.z, s.z, alpha), lerpAngle(t.prev.heading, s.heading, alpha), s, dt, UP, 0);
     }
 
+    this.ambulances.cars.forEach((a, k) => {
+      const { visual, prev } = this.ambulanceVisuals[k];
+      visual.update(lerp(prev.x, a.state.x, alpha), lerp(prev.z, a.state.z, alpha), lerpAngle(prev.heading, a.state.heading, alpha), a, this.clock, dt);
+    });
     const trafficDots: TownDot[] = this.trafficVisuals.map((t) => ({ x: t.car.state.x, z: t.car.state.z, color: '#555', kind: 'traffic' }));
+    for (const a of this.ambulances.cars) trafficDots.push({ x: a.state.x, z: a.state.z, color: '#f6f6f2', kind: 'traffic' });
     trafficDots.push({ x: tr.x, z: tr.z, color: '#f1ede2', kind: 'traffic' });
     const views: Viewport[] = [];
     this.players.forEach((p, k) => {
@@ -566,6 +594,7 @@ export class TownGame {
     this.particles.dispose();
     this.caravan.dispose();
     for (const t of this.trafficVisuals) t.visual.dispose();
+    for (const a of this.ambulanceVisuals) a.visual.dispose();
     // only our own HUD: a new game may already have added its HUD (restart, "again")
     for (const h of this.holders) h.remove();
   }

@@ -93,7 +93,7 @@ export const TOWN_AIRPORT = {
 
 /** Plane collision parts in the plane's frame (x = left, z = forward from the nose): boxes [x0, x1, z0, z1, top] and circles [x, z, r]. */
 const PLANE_BOXES: [number, number, number, number, number][] = [[-2.1, 2.1, -37, 0, 6.5]];
-const PLANE_CIRCLES: [number, number, number][] = [[-6.5, -12.5, 1.3], [6.5, -12.5, 1.3]];
+const PLANE_CIRCLES: [number, number, number][] = [[-6.5, -16.4, 1.3], [6.5, -16.4, 1.3]];
 
 /**
  * A drivable ramp (skate park). The profile runs along +u = (sin rot, cos rot) from (x, z):
@@ -152,6 +152,8 @@ export interface BoxObstacle {
   solid: boolean;
   /** height of the obstacle (rail, bench, parked car, building): a car flying higher passes over it */
   top?: number;
+  /** a flat roof at height `top`: cars can land and drive on it */
+  roof?: boolean;
 }
 
 export interface CircleObstacle {
@@ -180,6 +182,16 @@ export interface Spot {
   z: number;
   heading: number;
 }
+
+/** a car up to this far below a flat roof is lifted onto it (landing on the edge, small steps) */
+const ROOF_STEP = 0.5;
+/**
+ * Flat roofs of the buildings the town builds itself (m above the ground); for the Kenney models the
+ * height comes from TOWN_FOOTPRINTS. The retro brick houses get theirs from their floor count.
+ */
+const ROOF_HEIGHTS: Record<string, number> = { supermarket: 8.45, firestation: 8.4, policestation: 9.35 };
+/** fire station: the hose tower at its back corner stands on the roof (centre in the model frame, size, height) */
+const HOSE_TOWER = { x: 12, z: -5, size: 4.5, top: 15.5 };
 
 /** a car flying higher than this passes over a parked car */
 const PARKED_CAR_TOP = 2;
@@ -221,6 +233,9 @@ const SHOP_MODELS: ModelSize[] = [
   ['building-g', 0.97, 0.92, 1.69], ['building-h', 0.88, 1.01, 1.29], ['building-i', 1.24, 1.3, 1.68],
   ['building-j', 2.08, 1.34, 1.69], ['building-k', 2.08, 0.94, 1.47],
 ];
+/** the Kenney tower with a green cross and a canopy for ambulances: the town's hospital (Spital) */
+export const HOSPITAL_MODEL = 'building-n';
+const OFFICE_TOWER: ModelSize = ['building-l', 1.37, 1.4, 2.27];
 const TOWER_MODELS: ModelSize[] = [
   ['building-skyscraper-a', 1.36, 1.36, 2.88], ['building-skyscraper-b', 1.36, 1.36, 4.48],
   ['building-skyscraper-c', 1.28, 1.39, 4.08], ['building-skyscraper-d', 1.28, 1.39, 5.47],
@@ -384,6 +399,12 @@ export class TownMap {
     this.railway(xr);
     this.offroadPark(mulberry32(seed + 131));
     this.airfield(mulberry32(seed + 99));
+    // the blue H road sign in front of the hospital (drawn by the client): a post cars bump into
+    const hb = this.hospital;
+    if (hb) {
+      const c = Math.cos(hb.rot), sn = Math.sin(hb.rot), mx = -1.3, mz = 1.1;
+      this.circles.push({ x: hb.x + (mx * c + mz * sn) * hb.scale, z: hb.z + (-mx * sn + mz * c) * hb.scale, r: 0.15, kind: 'prop', top: 3.2 });
+    }
 
     for (const o of this.boxes) this.insert(o.minX, o.maxX, o.minZ, o.maxZ, (c) => c.boxes.push(o));
     for (const o of this.circles) this.insert(o.x - o.r, o.x + o.r, o.z - o.r, o.z + o.r, (c) => c.circles.push(o));
@@ -525,14 +546,25 @@ export class TownMap {
   }
 
   private addBuilding(m: ModelSize, scale: number, x: number, z: number, rot: number) {
+    // the tower with the green cross is the hospital: there is only one, later ones become office towers
+    // that fit into the same space (so the rest of the town stays as it was)
+    if (m[0] === HOSPITAL_MODEL && this.buildings.some((b) => b.model === HOSPITAL_MODEL)) {
+      scale = Math.min((m[1] * scale) / OFFICE_TOWER[1], (m[2] * scale) / OFFICE_TOWER[2]);
+      m = OFFICE_TOWER;
+    }
     const turned = Math.abs(Math.sin(rot)) > 0.5;
     const w = (turned ? m[2] : m[1]) * scale, d = (turned ? m[1] : m[2]) * scale, top = m[3] * scale;
     this.buildings.push({ model: m[0], scale, x, z, rot, w, d, h: top, variant: Math.floor(this.vrnd() * BUILDING_VARIANTS) });
     const fp = TOWN_FOOTPRINTS[m[0]];
+    const tpl = templateCells(m[0]);
+    const roof = fp ? (fp.roof !== undefined ? fp.roof * scale : undefined)
+      : tpl?.kit === 'retro' ? (tpl.floors + 0.12) * scale : ROOF_HEIGHTS[m[0]];
+    // a flat roof is the top of the collision box: above it the car stands on the roof
+    const roofed = roof !== undefined ? { top: roof, roof: true } : { top };
     if (!fp) {
       // the collision box is a little smaller than the model (roofs and balconies stick out)
       const ix = Math.max(0.5, w / 2 - 0.3), iz = Math.max(0.5, d / 2 - 0.3);
-      this.boxes.push({ minX: x - ix, maxX: x + ix, minZ: z - iz, maxZ: z + iz, solid: true, top });
+      this.boxes.push({ minX: x - ix, maxX: x + ix, minZ: z - iz, maxZ: z + iz, solid: true, ...roofed });
       return;
     }
     // measured walls only: cars can drive under canopies and eaves; their posts are small obstacles
@@ -542,7 +574,7 @@ export class TownMap {
     const corners = [toWorld(x0, z0), toWorld(x1, z0), toWorld(x0, z1), toWorld(x1, z1)];
     const xs = corners.map((c) => c[0]), zs = corners.map((c) => c[1]);
     const inset = 0.1;
-    this.boxes.push({ minX: Math.min(...xs) + inset, maxX: Math.max(...xs) - inset, minZ: Math.min(...zs) + inset, maxZ: Math.max(...zs) - inset, solid: true, top });
+    this.boxes.push({ minX: Math.min(...xs) + inset, maxX: Math.max(...xs) - inset, minZ: Math.min(...zs) + inset, maxZ: Math.max(...zs) - inset, solid: true, ...roofed });
     for (const [px, pz, r] of fp.posts ?? []) {
       const [wx, wz] = toWorld(px, pz);
       if (!this.circles.some((c) => Math.hypot(c.x - wx, c.z - wz) < 0.3)) this.circles.push({ x: wx, z: wz, r: Math.max(0.25, r * scale), kind: 'prop', top });
@@ -687,6 +719,20 @@ export class TownMap {
     return z < HARBOR.quayZ - 0.2 && x > TOWN_BOUNDS.minX - 400 && x < TOWN_BOUNDS.maxX + 400;
   }
 
+  /**
+   * What a car at height y stands on at (x, z): the ground, or a flat roof it is above (or only a little
+   * below, so it is lifted onto the edge).
+   */
+  groundAt(x: number, z: number, y: number) {
+    let g = this.heightAt(x, z);
+    const cl = this.cell(x, z);
+    if (!cl) return g;
+    for (const o of cl.boxes) {
+      if (o.roof && o.top! > g && y >= o.top! - ROOF_STEP && x > o.minX && x < o.maxX && z > o.minZ && z < o.maxZ) g = o.top!;
+    }
+    return g;
+  }
+
   /** Ground height at (x, z): 0 except on the ramps of the skate park. */
   heightAt(x: number, z: number) {
     const b = this.rampBox;
@@ -790,7 +836,11 @@ export class TownMap {
     };
     // fire station: hall with three doors towards the street (+z), fire engines on the apron
     const F = EMERGENCY.fire;
-    this.addBuilding(['firestation', F.w, F.d, F.h], 1, cx, cz + I - F.apron - F.d / 2, 0);
+    const fz = cz + I - F.apron - F.d / 2;
+    this.addBuilding(['firestation', F.w, F.d, F.h], 1, cx, fz, 0);
+    // the hose tower rises from the roof: a wall for cars up there
+    const T = HOSE_TOWER;
+    this.boxes.push({ minX: cx + T.x - T.size / 2, maxX: cx + T.x + T.size / 2, minZ: fz + T.z - T.size / 2, maxZ: fz + T.z + T.size / 2, solid: true, top: T.top });
     for (const dx of [-9, 0, 9]) park(cx + dx, cz + I - F.apron / 2, 0, PARKED_MODELS.indexOf('firetruck'), 1.3, 3.2);
     // police station towards the south street, patrol cars in front
     const P = EMERGENCY.police;
@@ -1066,6 +1116,11 @@ export class TownMap {
     return this.grid.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL));
   }
 
+  /** the hospital (Spital) in the business district */
+  get hospital(): Building | undefined {
+    return this.buildings.find((b) => b.model === HOSPITAL_MODEL);
+  }
+
   get practice() {
     return this.blocks.find((b) => b.kind === 'practice')!;
   }
@@ -1191,8 +1246,8 @@ export class TownMap {
         for (const cl of cells) {
           if (!cl) continue;
           for (const o of cl.boxes) {
-            // flying over a low obstacle: no contact
-            if (o.top !== undefined && c.y > o.top) continue;
+            // flying over a low obstacle (or standing on its flat roof): no contact
+            if (o.top !== undefined && c.y > o.top - (o.roof ? ROOF_STEP : 0)) continue;
             const cpx = c.x + fx * off * side, cpz = c.z + fz * off * side;
             let nx: number, nz: number, pen: number;
             if (cpx > o.minX && cpx < o.maxX && cpz > o.minZ && cpz < o.maxZ) {
@@ -1348,6 +1403,6 @@ export function stepCarTown(c: CarState, spec: CarSpec, inp: CarInput, map: Town
     }
   }
   // beyond the quay edge there is no ground: the car falls into the water
-  updateVertical(c, map.inWater(c.x, c.z) ? -100 : map.heightAt(c.x, c.z), dt, true);
+  updateVertical(c, map.inWater(c.x, c.z) ? -100 : map.groundAt(c.x, c.z, c.y), dt, true);
   updateGearbox(c, spec, vf, dt);
 }

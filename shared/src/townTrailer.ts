@@ -1,6 +1,6 @@
 import type { CarSpec } from './cars';
 import { clamp, wrapAngle } from './math';
-import { collideCars, forwardSpeed, newCarState, type CarState } from './physics';
+import { collideCars, forwardSpeed, newCarState, updateVertical, type CarState } from './physics';
 import type { ParkingBay, TownMap } from './town';
 
 /**
@@ -28,10 +28,14 @@ const BAY_ANGLE = 0.45;
 const BAY_SPEED = 1;
 /** farthest the caravan can swing against the car before the drawbar would hit the bumper */
 const JACKKNIFE = 1.35;
+/** steepest the drawbar can tilt up or down against the car (rad) */
+const MAX_PITCH = 0.6;
+/** how quickly a caravan in the air takes on the vertical speed of the car pulling it (1/s) */
+const LIFT = 5;
 
-/** Driving with the caravan: a bit slower and no rocket hop. */
+/** Driving with the caravan: a bit slower (the rocket hop works, the caravan flies along). */
 export function towingSpec(spec: CarSpec): CarSpec {
-  return { ...spec, rocket: false, accel: spec.accel * 0.8, topSpeed: spec.topSpeed * 0.9, mass: spec.mass + 1200 };
+  return { ...spec, accel: spec.accel * 0.8, topSpeed: spec.topSpeed * 0.9, mass: spec.mass + 1200 };
 }
 
 export type TrailerEvent = { kind: 'hitched' | 'unhitched'; car: number };
@@ -43,10 +47,13 @@ export interface TowCar {
 
 /** The caravan: waits in its bay at the airport, follows a car that backed up to it. */
 export class Trailer {
-  /** axle position on the ground and heading (forward = towards the coupler) */
+  /** axle position and heading (forward = towards the coupler); y = height of the axle's ground point */
   x = 0;
+  y = 0;
   z = 0;
   heading = 0;
+  /** tilt of the drawbar: positive = coupler higher than the axle (rad) */
+  pitch = 0;
   /** index of the towing car, -1 = parked */
   hitched = -1;
   /** distance rolled (for the wheels) */
@@ -58,6 +65,8 @@ export class Trailer {
   private leftBay = false;
   /** the car that just uncoupled has to drive away before it can couple again */
   private blocked = -1;
+  /** jumping and landing of the axle, with the same rules as a car */
+  private vert = newCarState('caravan-axle', 0, 0, 0, 0);
 
   constructor(private town: TownMap) {
     const bay = town.bays.find((b) => b.caravan);
@@ -75,6 +84,9 @@ export class Trailer {
     this.heading = wrapAngle(this.bay.heading + Math.PI);
     this.x = this.bay.x - Math.sin(this.heading) * BODY_CENTER;
     this.z = this.bay.z - Math.cos(this.heading) * BODY_CENTER;
+    this.vert = newCarState('caravan-axle', this.x, this.town.heightAt(this.x, this.z), this.z, this.heading);
+    this.y = this.vert.y;
+    this.pitch = 0;
     this.syncBody();
   }
 
@@ -89,8 +101,9 @@ export class Trailer {
   }
 
   /** One step after the cars have moved. Returns coupling and uncoupling. */
-  step(cars: TowCar[]): TrailerEvent[] {
+  step(cars: TowCar[], dt: number): TrailerEvent[] {
     const events: TrailerEvent[] = [];
+    this.fly(this.hitched >= 0 ? cars[this.hitched].state : null, dt);
     if (this.hitched >= 0) {
       const k = this.hitched;
       const car = cars[k];
@@ -110,7 +123,7 @@ export class Trailer {
           if (d > 3) this.blocked = -1;
           return;
         }
-        if (this.hitched >= 0 || !canTow(spec) || c.airborne) return;
+        if (this.hitched >= 0 || !canTow(spec) || c.airborne || Math.abs(c.y - this.y) > 0.5) return;
         const v = forwardSpeed(c);
         if (d < COUPLE_DIST && v < 0.3 && v > -COUPLE_SPEED && Math.abs(wrapAngle(c.heading - this.heading)) < COUPLE_ANGLE) {
           this.hitched = k;
@@ -124,6 +137,42 @@ export class Trailer {
     }
     this.syncBody();
     return events;
+  }
+
+  /**
+   * Up and down: the axle drives over ramps, jumps and lands like a car. In the air it takes on the
+   * car's vertical speed, and the drawbar keeps it within reach of the tow ball, so it flies along.
+   */
+  private fly(car: CarState | null, dt: number) {
+    const v = this.vert;
+    v.x = this.x;
+    v.z = this.z;
+    v.vx = car?.vx ?? 0;
+    v.vz = car?.vz ?? 0;
+    if (car?.airborne && (v.airborne || (car.vy > 0 && car.y - v.y > 0.3))) {
+      if (!v.airborne) v.airTime = 0;
+      v.airborne = true;
+      v.vy += (car.vy - v.vy) * Math.min(1, LIFT * dt);
+    }
+    updateVertical(v, this.town.inWater(this.x, this.z) ? -100 : this.town.groundAt(this.x, this.z, v.y), dt, true);
+    if (car) {
+      const reach = CARAVAN.coupler * Math.sin(MAX_PITCH);
+      if (v.y < car.y - reach) {
+        v.y = car.y - reach;
+        v.vy = Math.max(v.vy, car.vy);
+        v.airborne = true;
+      } else if (v.y > car.y + reach) {
+        v.y = car.y + reach;
+        v.vy = Math.min(v.vy, car.vy);
+      }
+      this.pitch = Math.asin(clamp((car.y - v.y) / CARAVAN.coupler, -1, 1));
+    } else this.pitch = 0;
+    this.y = v.y;
+  }
+
+  /** the caravan is in the air */
+  get airborne() {
+    return this.vert.airborne;
   }
 
   /** Cars bump into the parked caravan, and others into a towed one, which does not move. */
@@ -191,7 +240,7 @@ export class Trailer {
     const p = this.center();
     this.body.x = p.x;
     this.body.z = p.z;
-    this.body.y = this.town.heightAt(p.x, p.z);
+    this.body.y = this.y;
     this.body.heading = this.heading;
     this.body.vx = 0;
     this.body.vz = 0;

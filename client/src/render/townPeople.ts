@@ -55,6 +55,58 @@ function animated(name: string, height: number): Animated | null {
   return { obj: holder, mixer, walk: action('walk'), idle: action('idle') };
 }
 
+/** Firefighter outfit (model units of the Kenney Mini Characters): dark turnout gear, reflective band, red helmet. */
+const GEAR = new THREE.MeshLambertMaterial({ color: '#e8d21a', emissive: '#4a4200' });
+const HELMET = new THREE.MeshPhongMaterial({ color: '#c8202a', shininess: 90 });
+const VISOR = new THREE.MeshPhongMaterial({ color: '#f0c020', shininess: 120, transparent: true, opacity: 0.85 });
+
+/** Turn a passer-by into a firefighter: darker clothes (the face stays), a helmet on the head bone, a band on the torso. */
+function dressFirefighter(obj: THREE.Object3D) {
+  let head: THREE.Object3D | undefined, torso: THREE.Object3D | undefined;
+  obj.traverse((o) => {
+    if (o.name === 'head') head = o;
+    if (o.name === 'torso') torso = o;
+    if (o instanceof THREE.SkinnedMesh && o.name === 'body-mesh') {
+      // the clothes take the colour of dark turnout gear (the materials are shared between clones: copy)
+      const m = (o.material as THREE.MeshStandardMaterial).clone();
+      m.color.set('#3a3e48');
+      o.material = m;
+    }
+  });
+  if (head) {
+    // the head spans about x ±0.23, y 0 … 0.33, z −0.2 … 0.14 above its bone
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), HELMET);
+    dome.scale.set(0.26, 0.17, 0.22);
+    dome.position.set(0, 0.27, -0.03);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.025, 20), HELMET);
+    brim.scale.set(0.27, 1, 0.25);
+    brim.position.set(0, 0.275, -0.05);
+    const comb = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.36), HELMET);
+    comb.position.set(0, 0.44, -0.03);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 0.02), VISOR);
+    visor.position.set(0, 0.25, 0.17);
+    head.add(dome, brim, comb, visor);
+  }
+  if (torso) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.17), GEAR);
+    band.position.set(0, 0.07, 0);
+    torso.add(band);
+  }
+}
+
+/** Doctor: a white coat over the clothes (the face stays). */
+function dressDoctor(obj: THREE.Object3D) {
+  obj.traverse((o) => {
+    if (o instanceof THREE.SkinnedMesh && o.name === 'body-mesh') {
+      const m = (o.material as THREE.MeshStandardMaterial).clone();
+      // keep a trace of the texture (shoes, hands) under the white
+      m.color.set('#ffffff');
+      m.emissive.set('#b8bcc2');
+      o.material = m;
+    }
+  });
+}
+
 /** A pram: tub with a hood on four wheels and a push bar (procedural, no kit has one). */
 function pram(color: string): THREE.Object3D {
   const g = new THREE.Group();
@@ -98,6 +150,8 @@ export class TownPeople {
       const name = `pp-${PEOPLE_MODELS[route.model % PEOPLE_MODELS.length]}`;
       const body = animated(name, route.kind === 'child' ? CHILD_HEIGHT : ADULT_HEIGHT);
       if (!body) continue;
+      if (route.kind === 'firefighter') dressFirefighter(body.obj);
+      if (route.kind === 'doctor') dressDoctor(body.obj);
       const w: Walker = { route, body, offset: new THREE.Vector2(), moving: false, hitAt: [] };
       this.group.add(body.obj);
       if (route.kind === 'sitter') {
