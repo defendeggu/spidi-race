@@ -4,6 +4,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+## [1.9.6] – 2026-12-14
+
 ### Geändert
 - Abhängigkeiten aktualisiert: three.js 0.187, Vite 8.4, vitest 5.1, concurrently 10.1, fflate 0.8.4, @types/node 22.20.8
 
