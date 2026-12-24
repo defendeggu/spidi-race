@@ -74,6 +74,12 @@ describe('http server', () => {
     expect(plain.headers.etag).not.toBe(r.headers.etag);
   });
 
+  it('records all four players of a splitscreen race, but not more', async () => {
+    const entries = Array.from({ length: 5 }, (_, k) => ({ name: `Split${k}`, carId: 'falcone', trackId: 'alpenpass', laps: 2, time: 400 + k, bestLap: 195 + k, mode: 'split' }));
+    const { ranks } = await (await fetch(`${base}/api/leaderboard`, { method: 'POST', body: JSON.stringify({ entries }) })).json() as { ranks: number[] };
+    expect(ranks).toEqual([1, 2, 3, 4]);
+  });
+
   it('does not accept online races or floods over HTTP (S-2, S-6)', async () => {
     const post = (entries: unknown[]) => fetch(`${base}/api/leaderboard`, { method: 'POST', body: JSON.stringify({ entries }) });
     const fake = { name: 'Fake', carId: 'falcone', trackId: 'alpenpass', laps: 2, time: 100, bestLap: 45, mode: 'online' };

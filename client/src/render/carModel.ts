@@ -7,6 +7,8 @@ import { buildPickup } from './pickup';
 import { buildAventador } from './aventador';
 import { buildRoki } from './roki';
 import { rocketRollAngle } from './rocketRoll';
+import { lowGraphics } from './quality';
+import { applyShadows } from './shadows';
 
 interface Section {
   z: number;
@@ -271,7 +273,7 @@ export class CarVisual {
     this.height = spec.shape.roof;
     const color = carColor(spec, variant);
     const model = assetsReady() ? getModel(spec.model) : undefined;
-    const builder = { 'toyota-hilux': buildPickup, 'lamborghini-aventador': buildAventador, roki: buildRoki }[spec.model];
+    const builder = { 'toyota-hilux': buildPickup, 'lamborghini-aventador': buildAventador, roki: buildRoki, 'vw-t6-california': buildCamper }[spec.model];
     if (builder) {
       const pickup = builder(color, this.tailMat);
       this.body.add(pickup.body);
@@ -281,7 +283,6 @@ export class CarVisual {
       this.wheels.push(...pickup.wheels);
       this.group.add(...pickup.wheels);
     }
-    else if (spec.model === 'vw-t6-california') this.buildCalifornia(color);
     else if (model) this.buildFromModel(model, color);
     else this.buildProcedural(color);
     this.group.add(this.body);
@@ -299,13 +300,15 @@ export class CarVisual {
     const sh = spec.shape;
     const shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(sh.width + 0.7, sh.length + 0.6),
-      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
+      // with sun shadows only a faint contact shadow is left
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: lowGraphics ? 1 : 0.45 }),
     );
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.04;
     shadow.renderOrder = 1;
     this.group.add(shadow);
 
+    applyShadows(this.group);
     if (name) this.setLabel(name);
   }
 
@@ -333,7 +336,7 @@ export class CarVisual {
     const original = (srcBody?.material as THREE.MeshStandardMaterial | undefined)?.map ?? null;
     // taxi, police and fire engine keep their livery
     const map = this.spec.keepPaint && original ? original : paintTexture(this.spec.model, paint, color);
-    const mat = new THREE.MeshLambertMaterial({ map });
+    const mat = lowGraphics ? new THREE.MeshLambertMaterial({ map }) : new THREE.MeshStandardMaterial({ map, roughness: 0.38, metalness: 0.05 });
     this.ownedMaterials.push(mat);
     paint.traverse((o) => {
       if (o instanceof THREE.Mesh) o.material = mat;
@@ -434,47 +437,6 @@ export class CarVisual {
     }
   }
 
-  private buildCalifornia(color: string) {
-    const camper = buildCamper(color, this.tailMat);
-    this.body.add(camper.body);
-    this.ownedMaterials.push(...camper.materials);
-    this.height = camper.height;
-    const wb = this.spec.wheelbase / 2;
-    const tyreMaterial = new THREE.MeshPhongMaterial({ color: '#17191b', shininess: 12 });
-    const alloyMaterial = new THREE.MeshPhongMaterial({ color: '#bac0c5', shininess: 110 });
-    const brakeMaterial = new THREE.MeshPhongMaterial({ color: '#41464a', shininess: 40 });
-    this.ownedMaterials.push(tyreMaterial, alloyMaterial, brakeMaterial);
-    for (const [x, z] of [[0.86, wb], [-0.86, wb], [0.86, -wb], [-0.86, -wb]]) {
-      const holder = new THREE.Group();
-      holder.position.set(x, this.wheelRadius, z);
-      const wheel = new THREE.Group();
-      const tyre = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.085, 12, 40), tyreMaterial);
-      tyre.rotation.y = Math.PI / 2;
-      tyre.scale.z = 1.45;
-      wheel.add(tyre);
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.16, 32).rotateZ(Math.PI / 2), brakeMaterial);
-      wheel.add(disc);
-      const outside = Math.sign(x) * 0.125;
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.016, 8, 40), alloyMaterial);
-      rim.rotation.y = Math.PI / 2;
-      rim.position.x = outside;
-      wheel.add(rim);
-      for (let i = 0; i < 10; i++) {
-        const angle = i * Math.PI / 5;
-        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.155, 0.025), alloyMaterial);
-        spoke.rotation.x = angle;
-        spoke.position.set(outside, Math.cos(angle) * 0.12, Math.sin(angle) * 0.12);
-        wheel.add(spoke);
-      }
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.035, 24).rotateZ(Math.PI / 2), alloyMaterial);
-      hub.position.x = outside;
-      wheel.add(hub);
-      holder.add(wheel);
-      this.group.add(holder);
-      this.wheels.push(holder);
-    }
-  }
-
   private buildRocketJets() {
     const nozzle = new THREE.MeshPhongMaterial({ color: '#454e54', shininess: 100 });
     const gas = new THREE.MeshBasicMaterial({ color: '#d5f4ff', transparent: true, opacity: 0.42, depthWrite: false });
@@ -482,7 +444,7 @@ export class CarVisual {
     for (const x of [-0.79, 0.79]) for (const z of [-1.95, 1.95]) {
       const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.13, 0.14, 16, 1, true), nozzle);
       jet.position.set(x, 0.40, z);
-      this.body.add(jet);
+      this.rocketPlumes.add(jet);
       const plume = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.95, 16), gas);
       plume.position.set(x, -0.12, z);
       this.rocketPlumes.add(plume);

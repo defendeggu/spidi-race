@@ -3,6 +3,7 @@ import { ItemSlot } from './itemSlot';
 import { CAMERA_MODES } from './render/cameras';
 import { getPadThrottle, type KeyMap } from './input';
 import type { PadKind } from './padMapping';
+import { hudSize } from './splitLayout';
 import { html, setHtml } from './ui/html';
 
 export interface TownDot {
@@ -20,67 +21,30 @@ const label = (codes: string[]) => codes.map((c) => KEY_LABEL[c] ?? c).slice(0, 
 
 const TASK_TITLE: Record<TownTask, string> = { free: 'FREIE FAHRT', stars: 'STERNE', parking: 'EINPARKEN' };
 
-/** HTML overlay for one player in the practice town: speed, goal arrow, town map and a controls helper. */
-export class TownHud {
-  readonly root: HTMLDivElement;
-  private el: Record<string, HTMLElement> = {};
-  private map: HTMLCanvasElement;
-  private mapBg: HTMLCanvasElement;
-  private msgTimer = 0;
+/** Map of the town with cars and goals, square. */
+export class TownMapCanvas {
+  readonly canvas = document.createElement('canvas');
+  private bg = document.createElement('canvas');
   private scale = 1;
-  private help = true;
-  private padMode: PadKind | null | undefined = undefined;
-  private lastCenter = '';
 
-  private item: ItemSlot;
-
-  /** title: replaces the task title (kart battle) */
-  constructor(parent: HTMLElement, private town: TownMap, task: TownTask, duel: boolean, private keymap: KeyMap, compact: boolean, title?: string) {
-    this.root = document.createElement('div');
-    this.root.className = 'hud town-hud' + (compact ? ' compact' : '');
-    setHtml(this.root, html`
-      <div class="hud-tl">
-        <div class="town-task">${title ?? html`${duel ? 'DUELL · ' : ''}${TASK_TITLE[task]}`}</div>
-        <div class="town-count" data-k="count"></div>
-        <div class="town-time" data-k="time"></div>
-        <div class="town-standings" data-k="standings"></div>
-      </div>
-      <div class="hud-center" data-k="center"></div>
-      <div class="town-goal" data-k="goal">
-        <svg viewBox="-20 -20 40 40" data-k="arrow"><path d="M0,-17 L13,9 L0,3 L-13,9 Z" /></svg>
-        <div data-k="dist"></div>
-        <div class="town-park"><div data-k="park"></div></div>
-      </div>
-      <div class="hud-msg" data-k="msg"></div>
-      <div class="town-help" data-k="help"></div>
-      <div class="hud-br">
-        <div class="hud-speed"><span data-k="speed">0</span><small>km/h</small></div>
-        <div class="hud-gear">GANG <span data-k="gear">1</span></div>
-      </div>`);
-    this.root.querySelectorAll<HTMLElement>('[data-k]').forEach((e) => (this.el[e.dataset.k!] = e));
-    if (task === 'free') this.el.goal.style.display = 'none';
-    const size = compact ? 140 : 200;
-    this.mapBg = document.createElement('canvas');
-    this.map = document.createElement('canvas');
-    this.map.className = 'hud-map';
-    this.map.width = this.map.height = this.mapBg.width = this.mapBg.height = size;
-    this.root.appendChild(this.map);
-    this.item = new ItemSlot(this.root);
-    parent.appendChild(this.root);
-    this.drawMapBackground(size);
+  constructor(parent: HTMLElement, private town: TownMap, size: number) {
+    this.canvas.className = 'hud-map';
+    this.canvas.width = this.canvas.height = this.bg.width = this.bg.height = size;
+    parent.appendChild(this.canvas);
+    this.drawBackground(size);
   }
 
   private toMap(x: number, z: number): [number, number] {
     // same orientation as the race minimap: x flipped, +z up; centred on the town incl. harbour and railway
     const { minX, maxX, minZ, maxZ } = TOWN_BOUNDS;
-    const h = this.map.width / 2;
+    const h = this.canvas.width / 2;
     return [h - (x - (minX + maxX) / 2) * this.scale, h - (z - (minZ + maxZ) / 2) * this.scale];
   }
 
-  private drawMapBackground(size: number) {
+  private drawBackground(size: number) {
     const { minX, maxX, minZ, maxZ } = TOWN_BOUNDS;
     this.scale = (size - 8) / Math.max(maxX - minX, maxZ - minZ);
-    const g = this.mapBg.getContext('2d')!;
+    const g = this.bg.getContext('2d')!;
     const rect = (x0: number, z0: number, x1: number, z1: number, color: string) => {
       const [a, b] = this.toMap(x1, z1), [c, d] = this.toMap(x0, z0);
       g.fillStyle = color;
@@ -152,6 +116,74 @@ export class TownHud {
     g.stroke();
   }
 
+  draw(dots: TownDot[]) {
+    const g = this.canvas.getContext('2d')!;
+    g.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    g.drawImage(this.bg, 0, 0);
+    const order = { traffic: 0, player: 1, target: 2, self: 3 };
+    // bigger dots on the big map
+    const f = Math.max(1, this.canvas.width / 240);
+    for (const d of [...dots].sort((a, b) => order[a.kind] - order[b.kind])) {
+      const [x, y] = this.toMap(d.x, d.z);
+      g.beginPath();
+      if (d.kind === 'target') {
+        star(g, x, y, 7 * f, 3 * f);
+      } else {
+        g.arc(x, y, f * (d.kind === 'self' ? 5 : d.kind === 'player' ? 4 : 2.2), 0, Math.PI * 2);
+      }
+      g.fillStyle = d.color;
+      g.fill();
+      if (d.kind !== 'traffic') {
+        g.lineWidth = d.kind === 'self' ? 2 : 1;
+        g.strokeStyle = d.kind === 'self' ? '#fff' : '#000';
+        g.stroke();
+      }
+    }
+  }
+}
+
+/** HTML overlay for one player in the practice town: speed, goal arrow, town map and a controls helper. */
+export class TownHud {
+  readonly root: HTMLDivElement;
+  private el: Record<string, HTMLElement> = {};
+  private map: TownMapCanvas;
+  private msgTimer = 0;
+  private help = true;
+  private padMode: PadKind | null | undefined = undefined;
+  private lastCenter = '';
+
+  private item: ItemSlot;
+
+  /** title: replaces the task title (kart battle) */
+  constructor(parent: HTMLElement, town: TownMap, task: TownTask, duel: boolean, private keymap: KeyMap, views: number, title?: string) {
+    this.root = document.createElement('div');
+    this.root.className = 'hud town-hud' + hudSize(views);
+    setHtml(this.root, html`
+      <div class="hud-tl">
+        <div class="town-task">${title ?? html`${duel ? 'DUELL · ' : ''}${TASK_TITLE[task]}`}</div>
+        <div class="town-count" data-k="count"></div>
+        <div class="town-time" data-k="time"></div>
+        <div class="town-standings" data-k="standings"></div>
+      </div>
+      <div class="hud-center" data-k="center"></div>
+      <div class="town-goal" data-k="goal">
+        <svg viewBox="-20 -20 40 40" data-k="arrow"><path d="M0,-17 L13,9 L0,3 L-13,9 Z" /></svg>
+        <div data-k="dist"></div>
+        <div class="town-park"><div data-k="park"></div></div>
+      </div>
+      <div class="hud-msg" data-k="msg"></div>
+      <div class="town-help" data-k="help"></div>
+      <div class="hud-br">
+        <div class="hud-speed"><span data-k="speed">0</span><small>km/h</small></div>
+        <div class="hud-gear">GANG <span data-k="gear">1</span></div>
+      </div>`);
+    this.root.querySelectorAll<HTMLElement>('[data-k]').forEach((e) => (this.el[e.dataset.k!] = e));
+    if (task === 'free') this.el.goal.style.display = 'none';
+    this.map = new TownMapCanvas(this.root, town, views > 2 ? 120 : views > 1 ? 140 : 200);
+    this.item = new ItemSlot(this.root);
+    parent.appendChild(this.root);
+  }
+
   flash(text: string, seconds = 2) {
     this.el.msg.textContent = text;
     this.el.msg.classList.add('show');
@@ -162,6 +194,11 @@ export class TownHud {
   updateBattle(ks: KartState | undefined, rows: { name: string; color: string; balloons: number; me: boolean }[], dt: number) {
     this.item.update(ks, dt);
     setHtml(this.el.standings, html`${rows.map((r) => html`<div class="${r.me ? 'me' : ''} ${r.balloons ? '' : 'out'}"><i style="background:${r.color}"></i>${r.name} <b>${r.balloons ? '🎈'.repeat(r.balloons) : '✗'}</b></div>`)}`);
+  }
+
+  /** Duel with three or four players: everybody's points. */
+  updateScores(rows: { name: string; color: string; score: number; out: boolean; me: boolean }[]) {
+    setHtml(this.el.standings, html`${rows.map((r) => html`<div class="${r.me ? 'me' : ''} ${r.out ? 'out' : ''}"><i style="background:${r.color}"></i>${r.name} <b>${r.score}</b></div>`)}`);
   }
 
   toggleHelp() {
@@ -201,27 +238,7 @@ export class TownHud {
       if (this.msgTimer <= 0) this.el.msg.classList.remove('show');
     }
     this.updateHelp(inp, pad);
-
-    const g = this.map.getContext('2d')!;
-    g.clearRect(0, 0, this.map.width, this.map.height);
-    g.drawImage(this.mapBg, 0, 0);
-    const order = { traffic: 0, player: 1, target: 2, self: 3 };
-    for (const d of [...dots].sort((a, b) => order[a.kind] - order[b.kind])) {
-      const [x, y] = this.toMap(d.x, d.z);
-      g.beginPath();
-      if (d.kind === 'target') {
-        star(g, x, y, 7, 3);
-      } else {
-        g.arc(x, y, d.kind === 'self' ? 5 : d.kind === 'player' ? 4 : 2.2, 0, Math.PI * 2);
-      }
-      g.fillStyle = d.color;
-      g.fill();
-      if (d.kind !== 'traffic') {
-        g.lineWidth = d.kind === 'self' ? 2 : 1;
-        g.strokeStyle = d.kind === 'self' ? '#fff' : '#000';
-        g.stroke();
-      }
-    }
+    this.map.draw(dots);
   }
 
   /** Keys (or gamepad controls) light up while they are used. */

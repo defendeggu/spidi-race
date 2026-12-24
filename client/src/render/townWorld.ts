@@ -12,7 +12,9 @@ import { buildingMeshes, variantColors, type BuildingInstance } from './building
 import { colored, fallback, instanced, towerGeo, type Variant } from './scenery';
 import { buildTownAirport, TOWN_AIRPORT_MODELS } from './townAirport';
 import { TownLife } from './townLife';
-import { sky, THEMES } from './world';
+import { addLighting, THEMES } from './lighting';
+import { applyShadows } from './shadows';
+import { waterMaterial } from './water';
 
 export interface TownWorld {
   town: TownMap;
@@ -123,13 +125,7 @@ export function getTownWorld(): TownWorld {
   const town = getTown();
   const theme = THEMES.city;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(theme.horizon);
-  scene.fog = new THREE.Fog(theme.fog, 250, theme.fogFar);
-  scene.add(sky(theme.skyTop, theme.horizon));
-  scene.add(new THREE.HemisphereLight('#dfefff', theme.ground, 1.4));
-  const sun = new THREE.DirectionalLight(theme.sun, 2.2);
-  sun.position.set(-300, 500, -200);
-  scene.add(sun);
+  addLighting(scene, theme, 250);
   const rnd = mulberry32(town.seed + 11);
 
   // ---------------------------------------------------------------- ground: streets, sidewalks, block interiors
@@ -185,12 +181,12 @@ export function getTownWorld(): TownWorld {
   scene.add(walk.mesh(ground('concrete', 4, '#e0dcd4', '#b9b4aa')));
   scene.add(paved.mesh(ground('concrete', 6, '#a8a49c', '#8f8b84')));
   scene.add(cobble.mesh(ground('gravel', 3, '#d8c4a8', '#a8957a')));
-  scene.add(grass.mesh(ground('grass', 6, '#b8d49a', '#5f8a3c')));
+  scene.add(grass.mesh(ground('grass', 6, '#c0eca4', '#5f8a3c')));
 
   // ---------------------------------------------------------------- harbour water and quay, railway strip
   const water = new THREE.Mesh(
     new THREE.PlaneGeometry(2 * far, far).rotateX(-Math.PI / 2).translate(0, HARBOR.waterY, Q - far / 2),
-    new THREE.MeshPhongMaterial({ color: '#2c7fae', shininess: 90, specular: '#9fd3ff', transparent: true, opacity: 0.92 }),
+    waterMaterial('#2c7fae', 0.92, 1.6),
   );
   scene.add(water);
   const quay: THREE.BufferGeometry[] = [
@@ -281,7 +277,7 @@ export function getTownWorld(): TownWorld {
   scene.add(mudTrack.mesh(overlay(ground('mud', 4, '#7a6048', '#4a3a2a'))));
   const W = OFFROAD_PARK.water;
   const pond = new THREE.Mesh(new THREE.CircleGeometry(W.r, 28).rotateX(-Math.PI / 2).translate(W.x, 0.03, W.z),
-    new THREE.MeshPhongMaterial({ color: '#4a7a8c', shininess: 80, specular: '#9fd3ff', transparent: true, opacity: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+    waterMaterial('#4a7a8c', 0.9, 0.5, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
   scene.add(pond);
 
   // ---------------------------------------------------------------- markings
@@ -484,6 +480,7 @@ export function getTownWorld(): TownWorld {
   }
   const people = new TownPeople(town);
   scene.add(people.group);
+  applyShadows(scene);
   cached = { town, scene, dynamic, life, people };
   return cached;
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TOWN_AIRPORT, type TownMap } from '@spidi/shared';
-import { LIVERIES, numberTexture, planeGeometries, signTexture, stretched, towerGeometry, windsockGeometry } from './airportScenery';
+import { glassFront, jetBridge, LIVERIES, numberTexture, planeGeometries, planeMaterial, roofDetails, signTexture, stretched, towerGeometry, windsockGeometry } from './airportScenery';
 import { assetsReady } from './assets';
 import { buildingMeshes } from './buildingKit';
 import { colored } from './scenery';
@@ -95,16 +95,15 @@ function buildings(group: THREE.Group) {
   const A = TOWN_AIRPORT, t = A.terminal, c = A.cargo;
   const parts: THREE.BufferGeometry[] = [];
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string) =>
-    parts.push(colored(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color));
+    parts.push(colored(new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed(), color));
   // terminal: hall with a glass front towards the apron (+x) and the entrance towards the town (-x)
   box(t.w, 16, t.d, t.x, 8, t.z, '#dcd8d0');
   box(t.w + 2, 1.2, t.d + 2, t.x, 16.6, t.z, '#9aa0a6');
-  box(0.4, 8, t.d - 16, t.x + t.w / 2 + 0.2, 8, t.z, '#2f4a63');
-  box(0.4, 5, 40, t.x - t.w / 2 - 0.2, 3.5, t.z, '#2f4a63');
+  parts.push(...glassFront(t.d - 16, 8, t.x + t.w / 2, 8, t.z, 'z', 1), ...glassFront(40, 5.6, t.x - t.w / 2, 3.2, t.z, 'z', -1), ...roofDetails(t.w, t.d, t.x, 17.2, t.z));
   // window bands on the town side and at both ends
   for (const y of [9.5, 13]) {
-    box(0.3, 1.8, t.d - 10, t.x - t.w / 2 - 0.15, y, t.z, '#3a5570');
-    for (const s of [-1, 1]) box(t.w - 6, 1.8, 0.3, t.x, y, t.z + s * (t.d / 2 + 0.15), '#3a5570');
+    parts.push(...glassFront(t.d - 10, 1.8, t.x - t.w / 2, y, t.z, 'z', -1));
+    for (const s of [-1, 1]) parts.push(...glassFront(t.w - 6, 1.8, t.x, y, t.z + s * (t.d / 2), 'x', s));
   }
   // entrance canopy on the town side
   box(8, 0.5, 46, t.x - t.w / 2 - 4, 6.2, t.z, '#9aa0a6');
@@ -113,8 +112,8 @@ function buildings(group: THREE.Group) {
   for (const p of A.planes) {
     if (Math.abs(p.x - (t.x + t.w / 2)) > 15 || Math.abs(p.z - t.z) > t.d / 2) continue;
     const x0 = t.x + t.w / 2, x1 = p.x + 5;
-    box(x1 - x0, 2.8, 2.6, (x0 + x1) / 2, 4.6, p.z + 3.4, '#c4c8cc');
-    box(0.5, 3.2, 0.5, x1 - 1, 1.6, p.z + 3.4, '#555a60');
+    const at = new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(x1 - 0.5, 0, p.z + 3.4);
+    parts.push(...jetBridge(x1 - 0.5 - x0).map((g) => g.applyMatrix4(at)));
   }
   parts.push(...towerGeometry(A.tower.x, A.tower.z, 2 * A.tower.r));
   if (!assetsReady()) box(c.w, 14, c.d, c.x, 7, c.z, '#b8bcc2');
@@ -130,8 +129,8 @@ function buildings(group: THREE.Group) {
     m.rotation.y = rot;
     group.add(m);
   };
-  sign('Flughafen', 40, 7.5, t.x - t.w / 2 - 0.5, 12, t.z, -Math.PI / 2);
-  sign('Flughafen', 40, 7.5, t.x + t.w / 2 + 0.5, 13.5, t.z, Math.PI / 2);
+  sign('Flughafen', 40, 7.5, t.x - t.w / 2 - 0.9, 12, t.z, -Math.PI / 2);
+  sign('Flughafen', 40, 7.5, t.x + t.w / 2 + 0.9, 13.8, t.z, Math.PI / 2);
   sign('Fracht', 24, 4.5, c.x + c.w / 2 + 0.6, 16.5, c.z, Math.PI / 2);
   const sock = new THREE.Mesh(windsockGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   sock.position.set(A.windsock.x, 0, A.windsock.z);
@@ -141,8 +140,8 @@ function buildings(group: THREE.Group) {
 function planes(group: THREE.Group, town: TownMap) {
   const { body, livery } = planeGeometries();
   const list = town.props.filter((p) => p.model === 'plane');
-  const a = new THREE.InstancedMesh(body, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), list.length);
-  const l = new THREE.InstancedMesh(livery, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), list.length);
+  const a = new THREE.InstancedMesh(body, planeMaterial(), list.length);
+  const l = new THREE.InstancedMesh(livery, planeMaterial(), list.length);
   const yAxis = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
   list.forEach((p, i) => {
     // the prop sits in the middle of the fuselage, the geometry has its nose at the origin

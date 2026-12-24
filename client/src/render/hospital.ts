@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { getCar, hospitalLayout, type Ambulance, type CarSpec, type TownMap } from '@spidi/shared';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeParts, Parts } from './bodywork';
 import { CarVisual } from './carModel';
 
 /**
@@ -127,21 +129,25 @@ export class AmbulanceVisual {
     const red = new THREE.MeshLambertMaterial({ color: RED });
     const dark = new THREE.MeshLambertMaterial({ color: '#22262c' });
     this.extras.push(red, dark);
-    // red band along both sides and the back
-    for (const side of [-1, 1]) {
-      const band = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 3.9), red);
-      band.position.set(side * 0.99, 0.95, -0.15);
-      g.add(band);
-    }
+    // red band with a yellow line and a red cross on both sides
+    const yellow = new THREE.MeshLambertMaterial({ color: '#f2c81e' }), white = new THREE.MeshLambertMaterial({ color: '#f6f6f2' });
+    this.extras.push(yellow, white);
+    const parts = new THREE.Group(), p = new Parts(parts);
+    p.pair(0.03, 0.22, 3.9, 0.99, 0.95, -0.15, red, 0.01);
+    p.pair(0.03, 0.06, 3.9, 0.992, 0.79, -0.15, yellow, 0.01);
+    p.pair(0.03, 0.5, 0.5, 0.996, 1.08, -1.2, white, 0.01);
+    p.pair(0.03, 0.4, 0.14, 1.002, 1.08, -1.2, red, 0.005);
+    p.pair(0.03, 0.14, 0.4, 1.003, 1.08, -1.2, red, 0.005);
     // light bar with two blue lamps on the roof
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 0.3), dark);
-    bar.position.set(0, this.car.height + 0.06, 1.1);
-    g.add(bar);
+    p.box(1.5, 0.1, 0.34, 0, this.car.height + 0.06, 1.1, dark, 0.03);
+    p.box(0.2, 0.13, 0.28, 0, this.car.height + 0.18, 1.1, white, 0.03);
+    mergeParts(parts);
+    g.add(parts);
     for (const side of [-1, 1]) {
       const m = new THREE.MeshBasicMaterial({ color: '#1a3cff' });
       this.blue.push(m);
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.26), m);
-      lamp.position.set(side * 0.38, this.car.height + 0.2, 1.1);
+      const lamp = new THREE.Mesh(new RoundedBoxGeometry(0.52, 0.17, 0.3, 3, 0.07), m);
+      lamp.position.set(side * 0.42, this.car.height + 0.2, 1.1);
       g.add(lamp);
     }
   }

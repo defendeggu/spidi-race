@@ -1,4 +1,5 @@
 import type { CarInput } from '@spidi/shared';
+import { PadSeats, type PlayerDevice } from './devices';
 import { isPlayStation, readPad, type PadKind, type PadState, type PadThrottle } from './padMapping';
 import type { TouchAction, TouchControls } from './touch';
 import { loadPrefs } from './ui/prefs';
@@ -37,6 +38,15 @@ export const SOLO_KEYMAP: KeyMap = {
   item: [...KEYMAPS[0].item, ...KEYMAPS[1].item],
   rocket: ['KeyF'],
 };
+
+/** A player without a keyboard half (gamepad only). */
+const NO_KEYS: KeyMap = { up: [], down: [], left: [], right: [], handbrake: [], camera: [], item: [], rocket: [] };
+
+/** How one local player drives: keys and seat (0 = player 1; gamepad and touch belong to the seat). */
+export interface PlayerControls {
+  keymap: KeyMap;
+  seat: number;
+}
 
 const BLOCKED = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Slash', 'End']);
 
@@ -79,7 +89,48 @@ class InputManager {
     return this.touch?.consume(a) ?? false;
   }
 
-  carInput(map: KeyMap, padSlot: number): CarInput {
+  private seats = new PadSeats();
+  private seatKeys: PlayerDevice['keys'][] = [];
+
+  /** Give the players of a new game their devices. */
+  assign(devices: PlayerDevice[]): PlayerControls[] {
+    const pads = gamepads();
+    this.seats = new PadSeats(devices.map((d) => ({ index: d.pad === null ? null : pads[d.pad]?.index ?? null, wants: d.wantsPad })));
+    this.seatKeys = devices.map((d) => d.keys);
+    return devices.map((d, seat) => ({
+      seat, keymap: d.keys === 'both' ? SOLO_KEYMAP : d.keys === 'wasd' ? KEYMAPS[0] : d.keys === 'arrows' ? KEYMAPS[1] : NO_KEYS,
+    }));
+  }
+
+  /** A gamepad was plugged in or dropped out: returns the players that have just lost theirs. */
+  padsChanged() {
+    return this.seats.update(gamepads().map((p) => p.index));
+  }
+
+  hasPad(seat: number) {
+    return this.seats.index(seat) !== null;
+  }
+
+  /** Players that have nothing to drive with at the moment (gamepad only, and it is gone). */
+  stranded() {
+    return this.seatKeys.flatMap((keys, k) => (keys || (k === 0 && this.touch) || this.seats.index(k) !== null ? [] : [k]));
+  }
+
+  padState(seat: number): PadState | null {
+    const i = this.seats.index(seat);
+    const p = i === null ? null : gamepads().find((g) => g.index === i);
+    return p ? readPad(p, padThrottle) : null;
+  }
+
+  /** Which gamepad's buttons to show as hints for this player, null: show the keys. */
+  padKind(seat: number): PadKind | null {
+    const i = this.seats.index(seat);
+    const p = i === null ? null : gamepads().find((g) => g.index === i);
+    if (p) return isPlayStation(p) ? 'playstation' : 'xbox';
+    return this.seatKeys[seat] ? null : 'xbox';
+  }
+
+  carInput(map: KeyMap, seat: number): CarInput {
     const rocketPressed = this.consume(map.rocket ?? []);
     const inp: CarInput = {
       throttle: this.isDown(map.up) ? 1 : 0,
@@ -88,7 +139,7 @@ class InputManager {
       handbrake: this.isDown(map.handbrake),
       rocket: rocketPressed || this.isDown(map.rocket ?? []),
     };
-    const pad = padState(padSlot);
+    const pad = this.padState(seat);
     if (pad) {
       if (pad.steer !== 0) inp.steer = pad.steer;
       if (pad.throttle > 0) inp.throttle = pad.throttle;
@@ -97,7 +148,7 @@ class InputManager {
       if (pad.rocket) inp.rocket = true;
     }
     // the touch controls belong to player 1
-    const t = padSlot === 0 ? this.touch?.state : undefined;
+    const t = seat === 0 ? this.touch?.state : undefined;
     if (t) {
       const rocketTapped = this.consumeTouch('rocket');
       if (t.steer !== 0) inp.steer = t.steer;
@@ -110,9 +161,9 @@ class InputManager {
   }
 
   /** True once per gamepad button press (camera / pause). */
-  consumePad(padSlot: number, action: 'camera' | 'pause' | 'item') {
-    const pad = padState(padSlot);
-    const key = `${pad?.index}:${action}`;
+  consumePad(seat: number, action: 'camera' | 'pause' | 'item') {
+    const pad = this.padState(seat);
+    const key = `${seat}:${action}`;
     const now = !!pad?.[action];
     const was = this.padHeld.has(key);
     if (now) this.padHeld.add(key);
@@ -143,15 +194,9 @@ export function getPadThrottle() {
   return padThrottle;
 }
 
-function padState(slot: number): PadState | null {
-  const p = gamepads()[slot];
-  return p ? readPad(p, padThrottle) : null;
-}
-
 export const input = new InputManager();
 
-/** Layout of the n-th gamepad, or null if none is connected (for showing gamepad instead of keyboard hints). */
-export function padKindAt(slot: number): PadKind | null {
-  const p = gamepads()[slot];
-  return p ? (isPlayStation(p) ? 'playstation' : 'xbox') : null;
+/** Number of connected gamepads (browsers report a gamepad only after its first button press). */
+export function padCount() {
+  return gamepads().length;
 }

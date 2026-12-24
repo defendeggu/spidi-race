@@ -1,6 +1,7 @@
 import { formatTime, getCar, type KartState, type Race, type Track } from '@spidi/shared';
 import { ItemSlot } from './itemSlot';
 import { CAMERA_MODES } from './render/cameras';
+import { hudSize } from './splitLayout';
 import { html, setHtml } from './ui/html';
 
 export interface MapDot {
@@ -12,23 +13,108 @@ export interface MapDot {
   small?: boolean;
 }
 
+/** Map of the track with the cars, square. */
+class TrackMap {
+  readonly canvas = document.createElement('canvas');
+  private bg = document.createElement('canvas');
+  private scale = 1;
+  private ox = 0;
+  private oz = 0;
+
+  constructor(parent: HTMLElement, private track: Track, size: number) {
+    this.canvas.className = 'hud-map';
+    this.canvas.width = this.canvas.height = this.bg.width = this.bg.height = size;
+    parent.appendChild(this.canvas);
+    this.drawBackground(size);
+  }
+
+  private drawBackground(size: number) {
+    const t = this.track, b = t.bounds;
+    const span = Math.max(b.maxX - b.minX, b.maxZ - b.minZ);
+    this.scale = (size - 16) / span;
+    this.ox = 8 + (size - 16 - (b.maxX - b.minX) * this.scale) / 2 - b.minX * this.scale;
+    this.oz = 8 + (size - 16 - (b.maxZ - b.minZ) * this.scale) / 2 - b.minZ * this.scale;
+    const g = this.bg.getContext('2d')!;
+    g.lineJoin = 'round';
+    g.beginPath();
+    for (let i = 0; i <= t.n; i += 2) {
+      const k = i % t.n;
+      const [x, y] = this.toMap(t.px[k], t.pz[k]);
+      if (i === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.strokeStyle = 'rgba(0,0,0,0.6)';
+    const f = Math.max(1, size / 200);
+    g.lineWidth = 6 * f;
+    g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.85)';
+    g.lineWidth = 2.5 * f;
+    g.stroke();
+    const [sx, sy] = this.toMap(t.px[0], t.pz[0]);
+    g.fillStyle = '#ffcc00';
+    g.fillRect(sx - 3, sy - 3, 6, 6);
+  }
+
+  private toMap(x: number, z: number): [number, number] {
+    // view from above with x to the right: flip x so the map matches the driving view (z forward = up)
+    return [this.canvas.width - (x * this.scale + this.ox), this.canvas.height - (z * this.scale + this.oz)];
+  }
+
+  draw(dots: MapDot[]) {
+    const g = this.canvas.getContext('2d')!;
+    g.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    g.drawImage(this.bg, 0, 0);
+    // bigger dots on the big map
+    const f = Math.max(1, this.canvas.width / 200);
+    for (const d of [...dots].sort((a, b) => Number(a.self) - Number(b.self))) {
+      const [x, y] = this.toMap(d.x, d.z);
+      g.beginPath();
+      g.arc(x, y, f * (d.self ? 5 : d.small ? 2 : 3.5), 0, Math.PI * 2);
+      g.fillStyle = d.color;
+      g.fill();
+      if (d.small) continue;
+      g.lineWidth = d.self ? 2 : 1;
+      g.strokeStyle = d.self ? '#fff' : '#000';
+      g.stroke();
+    }
+  }
+}
+
+/** The free quarter with three players: a big map and the standings. */
+export class RaceOverview {
+  private map: TrackMap;
+  private list = document.createElement('div');
+
+  constructor(parent: HTMLElement, track: Track) {
+    this.map = new TrackMap(parent, track, 480);
+    this.list.className = 'hud-standings';
+    parent.appendChild(this.list);
+  }
+
+  update(race: Race, dots: MapDot[], own: string[]) {
+    this.map.draw(dots);
+    setHtml(this.list, standings(race, own));
+  }
+}
+
+function standings(race: Race, own: string[]) {
+  const rows = [...race.entries].sort((a, b) => a.position - b.position).slice(0, 8);
+  return html`${rows.map((r) =>
+    html`<div class="${own.includes(r.id) ? 'me' : ''}"><b>${r.position}</b><i style="background:${getCar(r.carId).color}"></i>${r.name}${r.finished ? ' ✔' : ''}</div>`)}`;
+}
 
 /** HTML overlay for one viewport. */
 export class Hud {
   readonly root: HTMLDivElement;
   private el: Record<string, HTMLElement> = {};
-  private map: HTMLCanvasElement;
-  private mapBg: HTMLCanvasElement;
+  private map: TrackMap;
   private msgTimer = 0;
   private lastCount = '';
-  private mapScale = 1;
-  private mapOx = 0;
-  private mapOz = 0;
   private item: ItemSlot;
 
-  constructor(parent: HTMLElement, private track: Track, private entryId: string, compact: boolean) {
+  constructor(parent: HTMLElement, track: Track, private entryId: string, views: number) {
     this.root = document.createElement('div');
-    this.root.className = 'hud' + (compact ? ' compact' : '');
+    this.root.className = 'hud' + hudSize(views);
     setHtml(this.root, html`
       <div class="hud-tl">
         <div class="hud-pos"><span data-k="pos">1</span><small>/<span data-k="cnt">1</span></small></div>
@@ -49,46 +135,9 @@ export class Hud {
         <div class="hud-rpm"><div data-k="rpm"></div></div>
       </div>`);
     this.root.querySelectorAll<HTMLElement>('[data-k]').forEach((e) => (this.el[e.dataset.k!] = e));
-    const size = compact ? 120 : 170;
-    this.mapBg = document.createElement('canvas');
-    this.map = document.createElement('canvas');
-    this.map.className = 'hud-map';
-    this.map.width = this.map.height = this.mapBg.width = this.mapBg.height = size;
-    this.root.appendChild(this.map);
+    this.map = new TrackMap(this.root, track, views > 2 ? 100 : views > 1 ? 120 : 170);
     this.item = new ItemSlot(this.root);
     parent.appendChild(this.root);
-    this.drawMapBackground(size);
-  }
-
-  private drawMapBackground(size: number) {
-    const t = this.track, b = t.bounds;
-    const span = Math.max(b.maxX - b.minX, b.maxZ - b.minZ);
-    this.mapScale = (size - 16) / span;
-    this.mapOx = 8 + (size - 16 - (b.maxX - b.minX) * this.mapScale) / 2 - b.minX * this.mapScale;
-    this.mapOz = 8 + (size - 16 - (b.maxZ - b.minZ) * this.mapScale) / 2 - b.minZ * this.mapScale;
-    const g = this.mapBg.getContext('2d')!;
-    g.lineJoin = 'round';
-    g.beginPath();
-    for (let i = 0; i <= t.n; i += 2) {
-      const k = i % t.n;
-      const [x, y] = this.toMap(t.px[k], t.pz[k]);
-      if (i === 0) g.moveTo(x, y);
-      else g.lineTo(x, y);
-    }
-    g.strokeStyle = 'rgba(0,0,0,0.6)';
-    g.lineWidth = 6;
-    g.stroke();
-    g.strokeStyle = 'rgba(255,255,255,0.85)';
-    g.lineWidth = 2.5;
-    g.stroke();
-    const [sx, sy] = this.toMap(t.px[0], t.pz[0]);
-    g.fillStyle = '#ffcc00';
-    g.fillRect(sx - 3, sy - 3, 6, 6);
-  }
-
-  private toMap(x: number, z: number): [number, number] {
-    // view from above with x to the right: flip x so the map matches the driving view (z forward = up)
-    return [this.map.width - (x * this.mapScale + this.mapOx), this.map.height - (z * this.mapScale + this.mapOz)];
   }
 
   flash(text: string, seconds = 2) {
@@ -130,24 +179,8 @@ export class Hud {
       if (this.msgTimer <= 0) this.el.msg.classList.remove('show');
     }
 
-    const rows = [...race.entries].sort((a, b) => a.position - b.position).slice(0, 8);
-    setHtml(this.el.standings, html`${rows.map((r) =>
-      html`<div class="${r.id === this.entryId ? 'me' : ''}"><b>${r.position}</b><i style="background:${getCar(r.carId).color}"></i>${r.name}${r.finished ? ' ✔' : ''}</div>`)}`);
-
-    const g = this.map.getContext('2d')!;
-    g.clearRect(0, 0, this.map.width, this.map.height);
-    g.drawImage(this.mapBg, 0, 0);
-    for (const d of [...dots].sort((a, b) => Number(a.self) - Number(b.self))) {
-      const [x, y] = this.toMap(d.x, d.z);
-      g.beginPath();
-      g.arc(x, y, d.self ? 5 : d.small ? 2 : 3.5, 0, Math.PI * 2);
-      g.fillStyle = d.color;
-      g.fill();
-      if (d.small) continue;
-      g.lineWidth = d.self ? 2 : 1;
-      g.strokeStyle = d.self ? '#fff' : '#000';
-      g.stroke();
-    }
+    setHtml(this.el.standings, standings(race, [this.entryId]));
+    this.map.draw(dots);
   }
 
   showCameraMode(mode: number) {

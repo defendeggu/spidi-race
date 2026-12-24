@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mulberry32, onRunwayStrip, WALL_OFFSET, type Track, type TrackTheme } from '@spidi/shared';
 import { getTexture, type TextureName } from './assets';
+import { waterMaterial } from './water';
 import { bannerTexture, checkerTexture, chevronTexture } from './textures';
 
 type Profile = (i: number) => number[][]; // [lat, dy][]
@@ -295,7 +296,7 @@ function addSurfacePatches(track: Track, group: THREE.Group) {
   const forest = track.def.theme === 'forest';
   const isWater = (i: number) => track.surfaceAt(i) === 'water' || (forest && track.jumpH[i] < -1);
   if (Array.from({ length: track.n }, (_, i) => isWater(i)).some(Boolean)) {
-    const water = new THREE.MeshPhongMaterial({ color: '#3d6f8a', shininess: 80, specular: '#a8d0e8', transparent: true, opacity: 0.8 });
+    const water = waterMaterial('#3d6f8a', 0.8, 0.6);
     const W = WALL_OFFSET + 3;
     group.add(new THREE.Mesh(strip(track, (i) => [[-hw[i] - W, 0.25], [hw[i] + W, 0.25]], () => white, isWater), water));
   }

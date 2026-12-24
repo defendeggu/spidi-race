@@ -218,19 +218,19 @@ const THEMES: Record<TrackTheme, { textures: TextureName[]; scale: number[]; tin
   alpine: {
     textures: ['grass', 'rock', 'snow', 'gravel'],
     scale: [7, 12, 10, 4],
-    tint: P({ base: '#e6eecf', base2: '#c7d49a', l1: '#e2ddd6', l2: '#ffffff', deep: '#ffffff', verge: '#d8d0c0' }),
+    tint: P({ base: '#dcffc8', base2: '#c4eca4', l1: '#e2ddd6', l2: '#ffffff', deep: '#ffffff', verge: '#d8d0c0' }),
     flat: P({ base: '#4c7a34', base2: '#6b8f3e', l1: '#7b756d', l2: '#f1f4f7', deep: '#3b5f6b', verge: '#6a604c' }),
   },
   coast: {
     textures: ['grass', 'rock', 'sand', 'gravel'],
     scale: [7, 12, 10, 4],
-    tint: P({ base: '#f0eac0', base2: '#d6d08f', l1: '#f0e0c8', l2: '#fff8e8', deep: '#6f8f90', verge: '#e8dcc0' }),
+    tint: P({ base: '#eaf8b8', base2: '#d2e49a', l1: '#f0e0c8', l2: '#fff8e8', deep: '#6f8f90', verge: '#e8dcc0' }),
     flat: P({ base: '#7d9443', base2: '#a3a457', l1: '#a38f70', l2: '#dcc995', deep: '#4f7d82', verge: '#8a7d5c' }),
   },
   city: {
     textures: ['concrete', 'grass', 'rock', 'gravel'],
     scale: [6, 7, 12, 4],
-    tint: P({ base: '#d8d8d8', base2: '#bdbdbd', l1: '#dfe8c8', l2: '#e0dcd6', deep: '#ffffff', verge: '#c8c4bc' }),
+    tint: P({ base: '#d8d8d8', base2: '#bdbdbd', l1: '#d8fac4', l2: '#e0dcd6', deep: '#ffffff', verge: '#c8c4bc' }),
     flat: P({ base: '#8d8d8a', base2: '#7d7d7a', l1: '#5d8a3a', l2: '#7b756d', deep: '#555555', verge: '#6e6a63' }),
   },
   desert: {
@@ -242,7 +242,7 @@ const THEMES: Record<TrackTheme, { textures: TextureName[]; scale: number[]; tin
   forest: {
     textures: ['forestfloor', 'grass', 'rock', 'dirt'],
     scale: [6, 7, 12, 5],
-    tint: P({ base: '#e0e8d0', base2: '#c8d4b0', l1: '#e6eecf', l2: '#e2ddd6', deep: '#ffffff', verge: '#e8dccc' }),
+    tint: P({ base: '#e0e8d0', base2: '#c8d4b0', l1: '#dcffc8', l2: '#e2ddd6', deep: '#ffffff', verge: '#e8dccc' }),
     flat: P({ base: '#4a5e32', base2: '#56693a', l1: '#5d8a3a', l2: '#7b756d', deep: '#555555', verge: '#6b5236' }),
   },
   table: {
@@ -255,13 +255,13 @@ const THEMES: Record<TrackTheme, { textures: TextureName[]; scale: number[]; tin
   airport: {
     textures: ['grass', 'grass', 'gravel', 'grass'],
     scale: [6, 9, 4, 6],
-    tint: P({ base: '#e4efc8', base2: '#cfe0a8', l1: '#e8e0b0', l2: '#d8d0c0', deep: '#ffffff', verge: '#dce8c0' }),
+    tint: P({ base: '#d8fabe', base2: '#c4eca0', l1: '#e8e0b0', l2: '#d8d0c0', deep: '#ffffff', verge: '#dce8c0' }),
     flat: P({ base: '#6f9a46', base2: '#628c3e', l1: '#8a9a52', l2: '#8a8070', deep: '#555555', verge: '#6f9a46' }),
   },
   speedway: {
     textures: ['grass', 'rock', 'sand', 'asphalt'],
     scale: [6, 12, 10, 7],
-    tint: P({ base: '#e8f2c8', base2: '#c8dca0', l1: '#e2ddd6', l2: '#fff8e8', deep: '#ffffff', verge: '#b0b0b0' }),
+    tint: P({ base: '#d8fcc0', base2: '#b8e49a', l1: '#e2ddd6', l2: '#fff8e8', deep: '#ffffff', verge: '#b0b0b0' }),
     flat: P({ base: '#5f9a3c', base2: '#4f8a32', l1: '#7b756d', l2: '#dcc995', deep: '#555555', verge: '#4a4a4d' }),
   },
 };

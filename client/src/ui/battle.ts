@@ -1,18 +1,14 @@
 import { getCar } from '@spidi/shared';
 import { BattleGame, type BattleResult } from '../battleGame';
-import { KEYMAPS, SOLO_KEYMAP } from '../input';
 import type { App } from './app';
 import { html } from './html';
 
 export function startBattle(app: App) {
   const pr = app.prefs;
-  const humans = pr.kartPlayers === 2 ? 2 : 1;
   app.lastLocal = null;
   app.restart = () => app.startBattle();
   app.runGame(new BattleGame(app.hudLayer, {
-    players: Array.from({ length: humans }, (_, k) => ({
-      name: pr.players[k].name, carId: app.carOf(k, 'kart'), keymap: humans === 1 ? SOLO_KEYMAP : KEYMAPS[k], pad: k,
-    })),
+    players: app.takeControls(pr.kartPlayers).map((c, k) => ({ name: pr.players[k].name, carId: app.carOf(k, 'kart'), ...c })),
     bots: Math.max(0, Math.min(4, pr.kartBots)),
   }));
 }

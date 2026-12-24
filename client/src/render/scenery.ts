@@ -4,7 +4,9 @@ import { BUILDING_VARIANTS, mulberry32, WALL_OFFSET, type Building, type Track }
 import { assetsReady, getModel, getTexture } from './assets';
 import { buildAirportScenery } from './airportScenery';
 import { buildingMeshes, variantColors } from './buildingKit';
+import { lowGraphics, shaderTime } from './quality';
 import { coastline, type Terrain } from './terrain';
+import { tiles } from './tiles';
 
 // ------------------------------------------------------------------ procedural fallback geometry
 
@@ -89,6 +91,22 @@ const DESERT_COLORS: Record<string, string> = {
 
 let colorTheme: 'default' | 'desert' = 'default';
 
+/** Leaves sway gently in the wind: the higher above the ground, the more (model units, about 1 m). */
+function sway(m: THREE.MeshLambertMaterial) {
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = shaderTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          float ph = instanceMatrix[3].x * 0.11 + instanceMatrix[3].z * 0.07;
+          float bend = max(0.0, position.y) * 0.014;
+          transformed.x += bend * (sin(uTime * 1.3 + ph) + 0.4 * sin(uTime * 3.1 + ph * 2.0 + position.y * 3.0));
+          transformed.z += bend * 0.7 * cos(uTime * 1.1 + ph);
+        #endif`);
+  };
+}
+
 const lambertCache = new Map<string, THREE.MeshLambertMaterial>();
 function lambertFrom(m: THREE.Material) {
   const key = `${m.uuid}|${colorTheme}`;
@@ -97,13 +115,23 @@ function lambertFrom(m: THREE.Material) {
     const s = m as THREE.MeshStandardMaterial;
     const natural = (colorTheme === 'desert' ? DESERT_COLORS[s.name] : undefined) ?? NATURE_COLORS[s.name];
     l = new THREE.MeshLambertMaterial({ color: natural ? new THREE.Color(natural) : s.color, map: s.map ?? null, flatShading: !s.map });
+    if (!lowGraphics && s.name.startsWith('leafs')) sway(l);
     lambertCache.set(key, l);
   }
   return l;
 }
 
+/** Trees and bushes: each one a slightly different shade. */
+const isPlant = (model?: string) => !!model && /^(tree|plant)/.test(model);
+const SHADES = ['#ffffff', '#eef4d8', '#dfeccc', '#fff3d0', '#d6e6d2', '#f6ffe6'].map((c) => new THREE.Color(c));
+
 export function instanced(variant: Variant, matrices: THREE.Matrix4[]): THREE.Object3D[] {
   if (matrices.length === 0) return [];
+  const parts = tiles(matrices, (m) => m);
+  return parts.length > 1 ? parts.flatMap((p) => instancedTile(variant, p)) : instancedTile(variant, matrices);
+}
+
+function instancedTile(variant: Variant, matrices: THREE.Matrix4[]): THREE.Object3D[] {
   const scaleM = new THREE.Matrix4().makeScale(variant.scale, variant.scale, variant.scale);
   const model = variant.model && assetsReady() ? getModel(variant.model) : undefined;
   const out: THREE.Object3D[] = [];
@@ -122,6 +150,7 @@ export function instanced(variant: Variant, matrices: THREE.Matrix4[]): THREE.Ob
       const im = new THREE.InstancedMesh(o.geometry, lambertFrom(o.material as THREE.Material), matrices.length);
       const tmp = new THREE.Matrix4();
       matrices.forEach((m, i) => im.setMatrixAt(i, tmp.copy(m).multiply(scaleM).multiply(o.matrixWorld)));
+      if (isPlant(variant.model)) matrices.forEach((m, i) => im.setColorAt(i, SHADES[Math.abs(Math.round(m.elements[12] * 7 + m.elements[14] * 3)) % SHADES.length]));
       im.computeBoundingSphere();
       out.push(im);
     });

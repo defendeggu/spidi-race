@@ -44,6 +44,15 @@ describe('kart battle', () => {
     expect(spots.size).toBe(BATTLE_MAX_KARTS);
   });
 
+  it('players 3 and 4 do not start in front of a traffic light', () => {
+    for (const k of [2, 3]) {
+      const p = battleSpawn(k);
+      const c = createTownCar('p', p);
+      for (let i = 0; i < 60 * 3; i++) stepCarTown(c, getCar('kart-oobi'), { throttle: 1, brake: 0, steer: 0, handbrake: false }, town, DT);
+      expect(Math.hypot(c.x - p.x, c.z - p.z)).toBeGreaterThan(25);
+    }
+  });
+
   it('a client follows the server battle', () => {
     const server = new BattleSession(['a', 'b', 'c']);
     server.step(5);
