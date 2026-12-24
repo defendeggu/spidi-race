@@ -28,7 +28,8 @@ export function sunShadow(sun: THREE.DirectionalLight) {
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = DISTANCE * 2;
   sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.06;
+  sun.shadow.normalBias = 0.05;
+  sun.shadow.radius = 1.4;
 }
 
 const fwd = new THREE.Vector3(), centre = new THREE.Vector3(), dir = new THREE.Vector3();

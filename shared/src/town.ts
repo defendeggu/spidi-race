@@ -93,7 +93,7 @@ export const TOWN_AIRPORT = {
 
 /** Plane collision parts in the plane's frame (x = left, z = forward from the nose): boxes [x0, x1, z0, z1, top] and circles [x, z, r]. */
 const PLANE_BOXES: [number, number, number, number, number][] = [[-2.1, 2.1, -37, 0, 6.5]];
-const PLANE_CIRCLES: [number, number, number][] = [[-6.5, -16.4, 1.3], [6.5, -16.4, 1.3]];
+const PLANE_CIRCLES: [number, number, number][] = [[-6, -14.4, 1.3], [6, -14.4, 1.3]];
 
 /**
  * A drivable ramp (skate park). The profile runs along +u = (sin rot, cos rot) from (x, z):

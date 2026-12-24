@@ -24,6 +24,10 @@ Ein Arcade-Rennspiel für den Browser oder als Windows-App im Geist von 90er-Jah
 | **Flughafen (Autorennen)** | **Flughafen Kart** |
 | ![Flughafen](docs/flughafen.jpg) | ![Flughafen Kart](docs/flughafen-kart.jpg) |
 
+Eigene Modelle: Roki, Steinbock DC, Weltenbummler, Toro Fulmine, Wohnwagen und Flugzeug.
+
+![Eigene Fahrzeuge](docs/fahrzeuge.jpg)
+
 ## Inhalt
 
 - [Features](#features)
@@ -65,12 +69,12 @@ Ein Arcade-Rennspiel für den Browser oder als Windows-App im Geist von 90er-Jah
   | Kaito ZX | Strasse | Formelwagen | Kurven |
   | Brutale V10 | Strasse | Hot Hatch | Beschleunigung |
   | Toro Fulmine | Strasse | V12-Supersportwagen | Höchstgeschwindigkeit, Beschleunigung |
-  | Weltenbummler | Strasse | Camper mit Aufstelldach | gemütlich, Raketensprung mit Fassrolle (`F`, Gamepad △ / Y) – auch mitten im Sprung über eine Rampe |
+  | Weltenbummler | Strasse | Camper in Nardograu mit Aufstelldach und Markise | gemütlich, Raketensprung mit Fassrolle (`F`, Gamepad △ / Y) – auch mitten im Sprung über eine Rampe |
   | Bergziege 4x4 | Offroad | Geländewagen | wendig, viel Grip |
   | Baron V8 | Offroad | Luxus-SUV | schnell, schwer |
   | Sahara Raider | Offroad | Pickup | Beschleunigung |
   | Steinbock DC | Offroad | Doppelkabinen-Pickup | robust, viel Grip, Raketensprung |
-  | Roki | Offroad | Höhergelegter Geländewagen, rot mit weissem Hochdach, Schnorchel, Frontbügel mit Seilwinde, schwarzen Felgen und schwarzem Reserverad am Heck | Beschleunigung (wie Sahara Raider), Raketensprung |
+  | Roki | Offroad | Höhergelegter Geländewagen, rot mit weissem Hochdach, Schnorchel, Seilwinde, Sandblechen, Dachträger, Heckleiter und Reserverad am Heck | Beschleunigung (wie Sahara Raider), Raketensprung |
   | Mini-Blitz | Micro | Spielzeug-Rennwagen | Höchstgeschwindigkeit |
   | Taschen-Flitzer | Micro | Spielzeug-Hatchback | wendig, Beschleunigung |
   | Zwergrakete | Micro | Spielzeug-Prototyp | ausgewogen |
@@ -173,7 +177,7 @@ Das Image ist zweistufig aufgebaut (Node 22). Beim Build laufen die Tests und de
 - **Logitech Chillstream:** wie ein PS3-Controller gebaut und gleich belegt (✕ Gas, ○ Bremse, □ Handbremse, Select Kamera, △ Raketensprung bzw. Item). Er braucht keinen Treiber (Linux und Windows), wird in Chrome und Firefox erkannt und zeigt in der Steuerungshilfe die PlayStation-Symbole.
 - Viele Tastaturen erkennen nur eine begrenzte Zahl gleichzeitig gedrückter Tasten. Gehen im Splitscreen Eingaben verloren, hilft ein Gamepad für einen der Spieler an der Tastatur.
 - **Smartphone und Tablet (Touch):** Im Spiel erscheinen Bildschirm-Knöpfe für Spieler 1 – links ein Lenkfeld (Daumen auflegen und seitlich ziehen), rechts **Gas**, **Bremse** und **Drift**, in den Kart-Modi **Item**, oben Kamera und Pause. Am besten quer halten; das Spiel wechselt beim Start in den Vollbildmodus. Auf Touch-Geräten rechnet die Grafik mit geringerer Auflösung und ohne Kantenglättung, damit es flüssig läuft.
-- **Grafik:** Unten im Hauptmenü lässt sich die Grafik auf **Auto**, **Hoch** oder **Niedrig** stellen. Niedrig rechnet ohne Kantenglättung und mit geringerer Auflösung – hilft auf älteren Laptops. Auto ist auf Handys und Tablets niedrig, sonst hoch. Beim Umschalten lädt die Seite kurz neu. Für Neigungssteuerung bräuchte es HTTPS; sie ist noch nicht eingebaut.
+- **Grafik:** Unten im Hauptmenü lässt sich die Grafik auf **Auto**, **Hoch** oder **Niedrig** stellen. Hoch zeigt Sonnenschatten, Wolken, Wellen und Spiegelungen. Niedrig lässt sie weg und rechnet ohne Kantenglättung und mit geringerer Auflösung – hilft auf älteren Laptops. Auto ist auf Handys und Tablets niedrig, sonst hoch. Beim Umschalten lädt die Seite kurz neu. Für Neigungssteuerung bräuchte es HTTPS; sie ist noch nicht eingebaut.
 
 ## Kart-Rennen mit Items
 

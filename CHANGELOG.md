@@ -8,15 +8,21 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 - **Splitscreen für 3 und 4 Spieler** in allen lokalen Spielarten: Autorennen, Kart-Rennen, Kart-Battle und Übungsstadt. Das Bild ist in vier Viertel geteilt; zu dritt zeigt das freie Viertel eine grosse Karte
 - **Geräte pro Spieler**: Tastaturhälften und Gamepads werden automatisch verteilt und lassen sich im Menü umstellen (Auto, WASD, Pfeiltasten, Gamepad 1–4). Fehlt ein Gerät, sagt das Menü, wem
 - Duell in der Stadt zu dritt und zu viert: Start in den vier Ecken (Einparken: nebeneinander auf dem Übungsplatz), Ziele etwa gleich weit von allen, Punkteliste im Bild
+- **Schönere Grafik** (Stufe «Hoch»): Sonnenschatten, Himmel mit Wolken, Wellen auf dem Wasser, Spiegelungen auf Lack und Scheiben, Bäume im Wind. Bricht die Bildrate ein, schalten sich die Schatten von selbst ab. «Niedrig» bleibt schlicht und schnell
 - Bei 3 und 4 Spielern sinkt die Auflösung automatisch, wenn die Bildrate einbricht
 
 ### Geändert
+- **Eigene Fahrzeuge neu gebaut**, mit glatten Karosserien, echten Radkästen, Fugen und besseren Rädern: Roki (nach Fotos des Originals), Steinbock DC, Weltenbummler (jetzt in Nardograu), Toro Fulmine und der Wohnwagen. Alle ohne Markenlogos; das goldene Emblem am Toro Fulmine ist weg
+- **Flugzeuge neu gebaut**: runder Rumpf mit Cockpitfenstern und Türen, geschwungene Flügel mit Sharklets, Triebwerke und Fahrwerk
+- Tower, Terminal, Fluggastbrücken, Windsäcke und Krankenwagen haben mehr Details
+- Satteres Gras, verschiedene Grüntöne bei den Bäumen, natürlichere Farben
 - Fällt ein Gamepad im Spiel aus, pausiert das Spiel mit einem Hinweis, und die anderen Spieler behalten ihre Gamepads (bisher rückten alle nach)
 - Die Anzeige für den Raketensprung zeigt die Taste des Geräts, mit dem man fährt
 - Kart-Battle: Die Karts auf den Startplätzen 3 bis 6 stehen in Strassenrichtung statt vor einem Ampelmast
 - Rangliste: Splitscreen-Rennen tragen bis zu 4 Fahrer ein
 
 ### Behoben
+- Splitscreen: Der Staub der Autos verdeckt in kleinen Bildausschnitten nicht mehr die ganze Sicht
 - Menüs, die höher als das Fenster sind, lassen sich bis ganz nach oben scrollen
 
 ## [1.9.6] – 2026-12-14

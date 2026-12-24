@@ -55,11 +55,11 @@ function reflections(scene: THREE.Scene) {
   const env = new THREE.Scene();
   const dome = sky(theme);
   dome.scale.setScalar(0.01);
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(39, 32).rotateX(-Math.PI / 2).translate(0, -1.2, 0), new THREE.MeshBasicMaterial({ color: theme.ground }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(39, 32).rotateX(-Math.PI / 2).translate(0, -1.2, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(theme.ground).lerp(new THREE.Color('#8a8a88'), 0.75) }));
   env.add(dome, ground);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(env, 0.02, 0.1, 100).texture;
-  scene.environmentIntensity = 0.7;
+  scene.environmentIntensity = 0.85;
   pmrem.dispose();
   for (const m of [dome, ground]) {
     m.geometry.dispose();

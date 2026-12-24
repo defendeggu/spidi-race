@@ -87,7 +87,7 @@ export function addLighting(scene: THREE.Scene, theme: Lighting, fogNear: number
   scene.fog = new THREE.Fog(theme.fog, fogNear, theme.fogFar);
   const dome = sky(theme);
   scene.add(dome);
-  scene.add(new THREE.HemisphereLight('#f0f5ff', theme.ground, theme.skyPower));
+  scene.add(new THREE.HemisphereLight('#f0f5ff', new THREE.Color(theme.ground).lerp(new THREE.Color('#8a8a88'), 0.4), theme.skyPower));
   const sun = new THREE.DirectionalLight(theme.sun, theme.sunPower);
   sun.userData.dir = sunDirection(theme.sunAt);
   sun.position.copy(sun.userData.dir).multiplyScalar(500);

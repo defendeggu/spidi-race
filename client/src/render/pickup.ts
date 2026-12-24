@@ -1,144 +1,135 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { curve, fourWheels, mergeParts, Parts, rounded, Shell } from './bodywork';
+import { glassMat, lampMat, metalMat, paintMat, plasticMat, rubberMat } from './carPaint';
 
-/** Double-cab Hilux-inspired pickup. All dimensions are metres; +Z is forward. */
+/**
+ * Steinbock DC: a double-cab pickup in the proportions of a current Hilux: high sloping bonnet, big
+ * trapezoid grille, slim lamps drawn far back, flared wheel arches, open bed with a sports bar. No brand marks.
+ */
 export function buildPickup(color: string, tail: THREE.Material) {
-  const body = new THREE.Group();
-  const paint = new THREE.MeshPhongMaterial({ color, shininess: 95, specular: '#cbd3da' });
-  const black = new THREE.MeshPhongMaterial({ color: '#11161a', shininess: 35 });
-  const rubber = new THREE.MeshPhongMaterial({ color: '#16191b', shininess: 8 });
-  const steel = new THREE.MeshPhongMaterial({ color: '#242a2e', shininess: 100 });
-  const silver = new THREE.MeshPhongMaterial({ color: '#abb5bc', shininess: 120 });
-  const glass = new THREE.MeshPhongMaterial({ color: '#233e4b', specular: '#bdddeb', shininess: 150, side: THREE.DoubleSide });
-  const lamp = new THREE.MeshPhongMaterial({ color: '#e2e9e9', emissive: '#333b3f', shininess: 150 });
-  const materials = [paint, black, rubber, steel, silver, glass, lamp];
-  const mesh = (name: string, geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y = 0, z = 0, parent = body) => {
-    const m = new THREE.Mesh(geometry, material);
-    m.name = name; m.position.set(x, y, z); parent.add(m); return m;
+  const body = new THREE.Group(), p = new Parts(body);
+  const paint = paintMat(color), black = plasticMat('#1a1d1f'), rubber = rubberMat(), glass = glassMat('#141d24');
+  const silver = metalMat('#c5cbcf', 0.28), steel = metalMat('#3c4246', 0.42), lamp = lampMat(), grey = plasticMat('#34393d');
+  const led = new THREE.MeshBasicMaterial({ color: '#f4faff' }), white = plasticMat('#e6e7e4'), amber = lampMat('#f0820e', { emissive: '#4a2200' });
+  const rim = metalMat('#8f979c', 0.35);
+  const materials = [rim, paint, black, rubber, glass, silver, steel, lamp, grey, led, white, amber];
+
+  const FRONT = 2.62, REAR = -2.6, FA = 1.6, RA = -1.55, R = 0.43, CAB = -0.86, BELT = 1.3;
+  const arches = [{ z: FA, y: 0.47, r: 0.53 }, { z: RA, y: 0.47, r: 0.53 }];
+  const wide = curve([[0.4, 0.9], [0.7, 0.935], [1.02, 0.945], [1.16, 0.93], [BELT, 0.905], [1.95, 0.71]]);
+  // the wings bulge out over the wheels
+  const bulge = (z: number, y: number) => arches.reduce((s, a) => s + 0.055 * Math.exp(-(((z - a.z) / 0.62) ** 4)) * Math.exp(-(((y - 0.98) / 0.24) ** 2)), 0);
+  const plan = curve([[REAR, 0.985], [-2.2, 1], [1.7, 1], [2.3, 0.985], [FRONT, 0.94]]);
+  const sill = curve([[REAR, 0.62], [-2.1, 0.55], [-1, 0.5], [1.1, 0.5], [2.1, 0.52], [FRONT, 0.58]]);
+  const bend = (v: THREE.Vector3) => {
+    const f = Math.max(0, (v.z - 1.9) / (FRONT - 1.9));
+    v.z += f * f * (-0.2 * (v.x / 0.9) ** 4 - 0.06 * (v.x / 0.9) ** 2 - 0.12 * Math.max(0, v.y - 0.85) - 0.25 * Math.max(0, 0.72 - v.y));
   };
-  const box = (name: string, w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material = paint, r = 0.055) =>
-    mesh(name, new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 3, h / 3, d / 3)), mat, x, y, z);
-  const line = (name: string, points: number[][], mat = black, radius = 0.007) =>
-    mesh(name, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), points.length * 6, radius, 6, false), mat);
-  // Bevelled longitudinal panels with actual semicircular wheel openings.
-  for (const side of [-1, 1]) {
-    const panel = new THREE.Shape();
-    panel.moveTo(-2.57, 0.60); panel.lineTo(-2.12, 0.60);
-    panel.absarc(-1.55, 0.48, 0.57, Math.PI, 0, true);
-    panel.lineTo(1.045, 0.48); panel.absarc(1.60, 0.48, 0.555, Math.PI, 0, true);
-    panel.lineTo(2.57, 0.62); panel.quadraticCurveTo(2.67, 0.67, 2.58, 1.10);
-    panel.quadraticCurveTo(2.48, 1.30, 2.26, 1.33);
-    panel.lineTo(1.14, 1.39); panel.lineTo(-0.76, 1.34); panel.lineTo(-2.52, 1.32);
-    panel.quadraticCurveTo(-2.64, 1.22, -2.57, 0.60);
-    const geo = new THREE.ExtrudeGeometry(panel, { depth: 0.14, bevelEnabled: true, bevelSize: 0.045, bevelThickness: 0.045, bevelSegments: 4, curveSegments: 20 });
-    geo.rotateY(-Math.PI / 2);
-    mesh('sculpted-side-panel', geo, paint, side > 0 ? 1.0 : -0.86);
-    for (const z of [-1.55, 1.60]) {
-      const points = Array.from({ length: 29 }, (_, i) => {
-        const a = Math.PI * i / 28;
-        return [side * 1.015, 0.48 + Math.sin(a) * 0.575, z + Math.cos(a) * 0.575];
-      });
-      line('flared-wheel-arch', points, paint, 0.045);
-    }
-    box('running-board', 0.18, 0.085, 2.07, side * 1.02, 0.46, -0.04, black);
-    for (const z of [-0.84, 0.22]) {
-      line('door-seam', [[side * 1.048, 0.65, z], [side * 1.048, 0.95, z], [side * 1.04, 1.32, z]], black, 0.004);
-      box('door-handle-recess', 0.025, 0.065, 0.22, side * 1.047, 1.23, z + 0.17, silver);
-      box('door-handle', 0.042, 0.035, 0.20, side * 1.065, 1.245, z + 0.17);
-    }
-    box('mirror-stalk', 0.16, 0.07, 0.12, side * 0.99, 1.43, 1.02, black);
-    box('mirror-shell', 0.25, 0.20, 0.35, side * 1.11, 1.51, 1.01, black, 0.085);
-    box('mirror-glass', 0.20, 0.135, 0.012, side * 1.12, 1.52, 0.832, silver);
-    box('rear-lamp', 0.20, 0.38, 0.09, side * 0.86, 1.08, -2.59, tail);
-    box('reverse-lamp', 0.18, 0.08, 0.02, side * 0.86, 1.07, -2.642, lamp);
-    box('mudflap', 0.26, 0.26, 0.04, side * 0.91, 0.37, -2.12, rubber);
+  const shell = new Shell({
+    rear: CAB, front: FRONT, arches: [arches[0]], crown: 0.035, corners: [0.5, 1.28, -0.76], sill, bend,
+    top: curve([[CAB, 1.45], [-0.76, 1.84], [-0.6, 1.93], [-0.1, 1.97], [0.3, 1.94], [0.5, 1.87], [1.28, 1.36], [1.38, 1.335], [2.1, 1.285], [2.48, 1.22], [FRONT, 1.13]]),
+    half: (z, y) => wide(y) * plan(z) + bulge(z, y), edge: curve([[CAB, 0.08], [0.5, 0.08], [1.15, 0.05], [1.45, 0.07], [FRONT, 0.05]]),
+  });
+  p.mesh(shell.geometry(0.75), paint);
+  const bed = new Shell({
+    rear: REAR, front: CAB - 0.012, arches: [arches[1]], open: true, sill, top: () => 1.36,
+    half: (z, y) => wide(y) * plan(z) + bulge(z, y), edge: () => 0.03,
+  });
+  p.mesh(bed.geometry(0.75), paint);
+  for (const [s, a] of [[shell, arches[0]], [bed, arches[1]]] as const) {
+    p.arch(s, a, 0.085, 0.03, black);
+    p.pair(0.5, 0.72, 1.06, 0.6, 0.66, a.z, black, 0.015);
   }
-  // A sloped, tapered cabin shell gives the roof and pillars a continuous contour.
-  const cabinProfile = new THREE.Shape();
-  cabinProfile.moveTo(-0.89, 1.29); cabinProfile.lineTo(1.36, 1.31);
-  cabinProfile.lineTo(0.66, 1.93); cabinProfile.quadraticCurveTo(0.58, 2.01, 0.42, 2.01);
-  cabinProfile.lineTo(-0.62, 1.99); cabinProfile.quadraticCurveTo(-0.76, 1.97, -0.79, 1.83);
-  cabinProfile.closePath();
-  const cabinGeo = new THREE.ExtrudeGeometry(cabinProfile, { depth: 1.79, bevelEnabled: true, bevelSize: 0.035, bevelThickness: 0.035, bevelSegments: 4, curveSegments: 12 });
-  cabinGeo.rotateY(-Math.PI / 2); cabinGeo.translate(0.895, 0, 0);
-  const cp = cabinGeo.attributes.position;
-  for (let i = 0; i < cp.count; i++) cp.setX(i, cp.getX(i) * (1 - Math.max(0, cp.getY(i) - 1.3) * 0.14));
-  cabinGeo.computeVertexNormals(); mesh('double-cab', cabinGeo, paint);
-  const window = (name: string, vertices: number[][]) => {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices.flat(), 3));
-    geo.setIndex([0, 1, 2, 0, 2, 3]); geo.computeVertexNormals(); mesh(name, geo, glass);
+  p.box(1.1, 0.16, 4.7, 0, 0.5, -0.05, black);
+
+  // bed: liner with ribs, tailgate, rail caps, black sports bar behind the cab
+  p.box(1.72, 0.05, 1.68, 0, 0.9, -1.73, black);
+  p.pair(0.05, 0.48, 1.7, 0.855, 1.12, -1.73, black);
+  p.box(1.7, 0.5, 0.05, 0, 1.13, -0.9, black);
+  for (let i = -6; i <= 6; i++) p.box(0.045, 0.018, 1.6, i * 0.115, 0.93, -1.73, grey, 0.006);
+  p.pair(0.2, 0.22, 0.95, 0.74, 1.02, RA, black, 0.06);
+  p.pair(0.09, 0.028, 1.72, 0.872, 1.365, -1.73, black, 0.012);
+  p.box(1.74, 0.72, 0.07, 0, 0.99, REAR + 0.03, paint, 0.03);
+  p.box(1.5, 0.05, 0.012, 0, 1.12, REAR - 0.006, paint, 0.005);
+  p.box(1.74, 0.03, 0.09, 0, 1.36, REAR + 0.035, black, 0.012);
+  p.box(0.3, 0.09, 0.02, 0, 1.24, REAR - 0.006, black);
+  for (const s of [-1, 1]) {
+    p.tube([[s * 0.86, 1.36, -1.75], [s * 0.82, 1.52, -1.36], [s * 0.74, 1.82, -1.07], [s * 0.5, 1.87, -1.04], [0, 1.87, -1.04]], 0.034, black, 0.3, 10);
+    p.tube([[s * 0.86, 1.36, -1.03], [s * 0.77, 1.76, -1.09]], 0.03, black);
+  }
+
+  // glass with black edges
+  p.onTop(shell, rounded([[-0.76, 1.25], [0.76, 1.25], [0.64, 0.52], [-0.64, 0.52]], 0.06), black, 0.004);
+  p.onTop(shell, rounded([[-0.72, 1.2], [0.72, 1.2], [0.605, 0.56], [-0.605, 0.56]], 0.05), glass, 0.008);
+  const win = (poly: [number, number][], r = 0.035) => {
+    const cx = poly.reduce((s, q) => s + q[0], 0) / poly.length, cy = poly.reduce((s, q) => s + q[1], 0) / poly.length;
+    const grow = poly.map(([z, y]): [number, number] => [z + Math.sign(z - cx) * 0.025, y + Math.sign(y - cy) * 0.025]);
+    p.onSide(shell, rounded(grow, r), black, 0.004);
+    p.onSide(shell, rounded(poly, r), glass, 0.009);
   };
+  win([[0.18, 1.35], [1.05, 1.35], [0.5, 1.77], [0.18, 1.81]]);
+  win([[-0.62, 1.37], [0.08, 1.35], [0.08, 1.815], [-0.5, 1.8]]);
+  for (const x of [-0.55, 0.08]) p.tube([shell.over(x, 1.26, 0.02), shell.over(x + 0.3, 1.21, 0.022), shell.over(x + 0.55, 1.18, 0.022)], 0.009, black);
+  p.onTop(shell, [[-0.66, -0.852], [0.66, -0.852], [0.6, -0.768], [-0.6, -0.768]], black, 0.004, 20);
+  p.onTop(shell, [[-0.62, -0.846], [0.62, -0.846], [0.57, -0.774], [-0.57, -0.774]], glass, 0.01, 20);
+
+  // doors, chrome handles, mirrors, side steps, waist crease
+  p.seam(shell, [[1.0, 0.56], [1.05, 0.9], [1.08, 1.28]], black);
+  p.seam(shell, [[0.13, 0.52], [0.13, 0.9], [0.13, 1.84]], black);
+  p.seam(shell, [[-0.74, 0.86], [-0.74, 1.1], [-0.7, 1.4], [-0.6, 1.84]], black);
+  p.onSide(shell, [[-0.84, 1.1], [1.5, 1.1], [1.5, 1.116], [-0.84, 1.116]], paint, 0.01, [-1, 1], 2, 30);
   for (const s of [-1, 1]) {
-    const point = (z: number, y: number) => [s * (0.94 - (y - 1.3) * 0.13), y, z];
-    window('front-door-window', [point(0.27, 1.42), point(1.17, 1.42), point(0.60, 1.92), point(0.27, 1.92)]);
-    window('rear-door-window', [point(-0.71, 1.42), point(0.15, 1.42), point(0.15, 1.92), point(-0.62, 1.90)]);
-    line('b-pillar', [point(0.21, 1.44), point(0.21, 1.90)], black, 0.028);
+    for (const z of [0.26, -0.6]) {
+      p.box(0.03, 0.06, 0.2, s * 0.93, 1.2, z, black, 0.014);
+      p.box(0.035, 0.032, 0.21, s * 0.948, 1.205, z, silver, 0.014);
+    }
+    p.box(0.16, 0.05, 0.08, s * 0.93, 1.37, 0.92, black, 0.02);
+    p.box(0.23, 0.19, 0.14, s * 1.06, 1.46, 0.92, silver, 0.055);
+    p.box(0.19, 0.15, 0.012, s * 1.06, 1.46, 0.848, steel, 0.005);
+    p.box(0.15, 0.05, 1.95, s * 0.95, 0.44, 0.02, black, 0.022);
+    p.box(0.12, 0.012, 1.75, s * 0.96, 0.47, 0.02, silver, 0.005);
+    for (const z of [-0.7, 0.75]) p.box(0.3, 0.05, 0.06, s * 0.8, 0.47, z, black);
+    for (const z of [FA - 0.6, RA - 0.6]) p.box(0.26, 0.28, 0.02, s * 0.84, 0.4, z, rubber, 0.008);
   }
-  window('windscreen', [[-0.83, 1.42, 1.29], [0.83, 1.42, 1.29], [0.76, 1.93, 0.72], [-0.76, 1.93, 0.72]]);
-  window('rear-window', [[0.80, 1.44, -0.9], [-0.80, 1.44, -0.9], [-0.74, 1.86, -0.827], [0.74, 1.86, -0.827]]);
-  const hood = box('bonnet', 1.82, 0.13, 1.21, 0, 1.34, 1.91, paint, 0.06);
-  hood.rotation.x = 0.055;
+
+  // face: trapezoid grille with a bright frame, slim lamps, fog lamps in black corners, skid plate
+  p.onNose(shell, rounded([[-0.53, 1.13], [-0.62, 0.975], [-0.5, 0.66], [0.5, 0.66], [0.62, 0.975], [0.53, 1.13]], 0.05), silver, 0.014);
+  p.onNose(shell, rounded([[-0.5, 1.11], [-0.585, 0.975], [-0.47, 0.685], [0.47, 0.685], [0.585, 0.975], [0.5, 1.11]], 0.045), black, 0.022);
+  for (const [y, w] of [[0.75, 0.49], [0.85, 0.52], [0.945, 0.565], [1.035, 0.54]]) p.onNose(shell, [[-w, y], [w, y], [w, y + 0.02], [-w, y + 0.02]], steel, 0.03);
+  p.noseP(shell, rounded([[0.58, 1.015], [0.7, 1.], [0.9, 1.045], [0.9, 1.125], [0.57, 1.125]], 0.025), steel, 0.012);
+  for (const s of [-1, 1]) for (const x of [0.65, 0.77]) {
+    const c = shell.nose(s * x, 1.075, 0.012);
+    p.mesh(new THREE.SphereGeometry(0.042, 18, 12).scale(1.1, 0.925, 0.4), lamp, c.x, c.y, c.z);
+  }
+  p.noseP(shell, [[0.6, 1.02], [0.7, 1.007], [0.88, 1.047], [0.88, 1.059], [0.7, 1.019], [0.6, 1.032]], led, 0.02);
+  p.onSide(shell, rounded([[2.3, 1.075], [2.6, 1.025], [2.6, 1.125], [2.3, 1.125]], 0.02), steel, 0.006);
+  p.onSide(shell, rounded([[2.32, 1.085], [2.42, 1.065], [2.42, 1.115], [2.32, 1.117]], 0.015), amber, 0.01);
+  p.noseP(shell, rounded([[0.6, 0.64], [0.88, 0.67], [0.88, 0.935], [0.76, 0.915]], 0.04), black, 0.014);
   for (const s of [-1, 1]) {
-    line('bonnet-crease', [[s * 0.60, 1.411, 1.35], [s * 0.64, 1.397, 1.95], [s * 0.71, 1.365, 2.43]], paint, 0.012);
-    line('wiper', [[s * 0.12, 1.46, 1.265], [s * 0.65, 1.47, 1.255]], black, 0.012);
+    const c = shell.nose(s * 0.79, 0.735, 0.02);
+    p.mesh(new THREE.SphereGeometry(0.045, 16, 10).scale(1, 1, 0.4), lamp, c.x, c.y, c.z);
   }
-  // An open bed with an inset ribbed liner, wheel tubs and separate tailgate.
-  box('bed-floor', 1.72, 0.12, 1.61, 0, 0.88, -1.71, black);
-  box('bed-front', 1.76, 0.46, 0.10, 0, 1.10, -0.96);
-  box('tailgate', 1.76, 0.52, 0.14, 0, 1.07, -2.55);
+  p.onNose(shell, [[-0.55, 0.585], [0.55, 0.585], [0.58, 0.645], [-0.58, 0.645]], silver, 0.016);
+  p.box(0.9, 0.16, 0.05, 0, 0.5, FRONT - 0.14, steel).rotation.x = 0.6;
+  p.onNose(shell, rounded([[-0.25, 0.675], [0.25, 0.675], [0.25, 0.775], [-0.25, 0.775]], 0.01), white, 0.045);
+  for (const d of [-1, 1]) {
+    p.onTop(shell, d > 0 ? [[0.73, 1.33], [0.738, 1.33], [0.79, 2.5], [0.782, 2.5]] : [[-0.738, 1.33], [-0.73, 1.33], [-0.782, 2.5], [-0.79, 2.5]], black, 0.004, 20, 1);
+    // folds along the bonnet
+    p.tube([[1.36, 0.5], [1.9, 0.54], [2.5, 0.6]].map(([z, x]) => shell.over(d * x, z, -0.006)), 0.016, paint);
+  }
+
+  // rear: tall lamps wrapped around the corner, step bumper
   for (const s of [-1, 1]) {
-    box('bed-rail-cap', 0.16, 0.04, 1.65, s * 0.94, 1.36, -1.73, black);
-    box('bed-wheel-tub', 0.28, 0.25, 0.85, s * 0.72, 1.01, -1.55, black, 0.08);
-    box('inner-bed-wall', 0.035, 0.40, 1.50, s * 0.85, 1.12, -1.72, black);
+    p.box(0.1, 0.42, 0.08, s * 0.885, 1.09, REAR + 0.02, tail, 0.03);
+    p.box(0.102, 0.07, 0.082, s * 0.886, 1.02, REAR + 0.018, lamp, 0.025);
+    p.box(0.45, 0.17, 0.2, s * 0.7, 0.62, REAR - 0.02, silver, 0.05);
   }
-  for (let x = -0.6; x <= 0.6; x += 0.12) box('bed-rib', 0.022, 0.015, 1.42, x, 0.948, -1.72, steel);
-  box('tailgate-handle', 0.29, 0.08, 0.025, 0, 1.24, -2.632, black);
-  box('rear-bumper', 1.91, 0.16, 0.22, 0, 0.68, -2.60, silver);
-  // Broad black trapezoid grille, framed by swept rectangular lamp clusters.
-  box('front-bumper', 1.96, 0.33, 0.29, 0, 0.74, 2.47, paint, 0.10);
-  const grilleShape = new THREE.Shape();
-  grilleShape.moveTo(-0.56, 1.35); grilleShape.lineTo(0.56, 1.35); grilleShape.lineTo(0.66, 1.09);
-  grilleShape.quadraticCurveTo(0.69, 0.91, 0.48, 0.86); grilleShape.lineTo(-0.48, 0.86);
-  grilleShape.quadraticCurveTo(-0.69, 0.91, -0.66, 1.09); grilleShape.closePath();
-  mesh('grille-surround', new THREE.ExtrudeGeometry(grilleShape, {depth:0.035, bevelEnabled:true, bevelThickness:0.015, bevelSize:0.025, bevelSegments:3}), black, 0, 0, 2.61);
-  for (const y of [0.95, 1.04, 1.14, 1.24]) box('grille-slat', 1.05, 0.025, 0.03, 0, y, 2.675, steel);
-  for (const s of [-1, 1]) {
-    box('headlight-housing', 0.45, 0.22, 0.09, s * 0.77, 1.24, 2.57, silver);
-    for (const dx of [-0.11, 0.11]) {
-      const lens = mesh('projector-lens', new THREE.CylinderGeometry(0.075, 0.06, 0.03, 24), lamp, s * 0.77 + dx, 1.25, 2.627);
-      lens.rotation.x = Math.PI / 2;
-    }
-    box('headlight-brow', 0.47, 0.035, 0.06, s * 0.77, 1.36, 2.60, black);
-    box('fog-trim', 0.10, 0.26, 0.05, s * 0.81, 0.86, 2.63, black);
-    box('fog-recess', 0.23, 0.09, 0.055, s * 0.75, 0.75, 2.64, black);
-    box('fog-lamp', 0.11, 0.04, 0.025, s * 0.73, 0.76, 2.677, lamp);
-  }
-  box('skid-plate', 1.13, 0.12, 0.12, 0, 0.60, 2.56, silver);
-  box('front-plate', 0.47, 0.11, 0.025, 0, 0.74, 2.635, black);
-  const wheels: THREE.Group[] = [];
-  for (const [x, z] of [[0.95, 1.6], [-0.95, 1.6], [0.95, -1.55], [-0.95, -1.55]]) {
-    const holder = new THREE.Group(); holder.position.set(x, 0.43, z);
-    const wheel = new THREE.Group(); holder.add(wheel); wheels.push(holder);
-    const tyre = mesh('all-terrain-tyre', new THREE.TorusGeometry(0.31, 0.12, 16, 48), rubber, 0, 0, 0, wheel);
-    tyre.rotation.y = Math.PI / 2;
-    for (let i = 0; i < 40; i++) {
-      const a = i * Math.PI / 20;
-      const tread = mesh('tread-block', new THREE.BoxGeometry(0.16, 0.015, 0.032), rubber, 0, Math.cos(a) * 0.425, Math.sin(a) * 0.425, wheel);
-      tread.rotation.x = a;
-    }
-    const outside = Math.sign(x) * 0.13;
-    mesh('steel-wheel', new THREE.CylinderGeometry(0.245, 0.245, 0.035, 40).rotateZ(Math.PI / 2), steel, outside, 0, 0, wheel);
-    const lip = mesh('rim-lip', new THREE.TorusGeometry(0.238, 0.012, 8, 40), steel, outside * 1.15, 0, 0, wheel); lip.rotation.y = Math.PI / 2;
-    for (let i = 0; i < 10; i++) {
-      const a = i * Math.PI / 5;
-      mesh('rim-vent', new THREE.CylinderGeometry(0.026, 0.026, 0.008, 12).rotateZ(Math.PI / 2), black, outside * 1.18, Math.cos(a) * 0.18, Math.sin(a) * 0.18, wheel);
-    }
-    mesh('hub', new THREE.CylinderGeometry(0.085, 0.085, 0.065, 24).rotateZ(Math.PI / 2), steel, outside * 1.18, 0, 0, wheel);
-    for (let i = 0; i < 6; i++) {
-      const a = i * Math.PI / 3;
-      mesh('lug-nut', new THREE.CylinderGeometry(0.012, 0.012, 0.015, 6).rotateZ(Math.PI / 2), silver, outside * 1.40, Math.cos(a) * 0.11, Math.sin(a) * 0.11, wheel);
-    }
-  }
-  return { body, materials, wheels, height: 2.05, wheelRadius: 0.43 };
+  p.box(1.0, 0.13, 0.18, 0, 0.6, REAR - 0.02, silver, 0.03);
+  p.box(1.0, 0.012, 0.15, 0, 0.67, REAR - 0.03, black, 0.004);
+  p.box(0.5, 0.11, 0.015, 0, 0.8, REAR - 0.012, white, 0.006);
+  p.disc(0.035, 0.3, -0.45, 0.47, REAR + 0.15, steel);
+
+  mergeParts(body);
+  const wheels = fourWheels({ r: R, width: 0.27, rim: 0.23, tyre: rubber, face: rim, dark: black, nut: silver, style: 'offroad', lugs: 28 }, 0.86, FA, RA);
+  return { body, materials, wheels, height: 2.02, wheelRadius: R };
 }

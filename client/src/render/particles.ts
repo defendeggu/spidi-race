@@ -26,13 +26,15 @@ export class Particles {
       transparent: true,
       depthWrite: false,
       vertexColors: true,
+      uniforms: { viewHeight: { value: 900 } },
       vertexShader: `
+        uniform float viewHeight;
         attribute float alpha; attribute float psize;
         varying float vAlpha; varying vec3 vColor;
         void main() {
           vAlpha = alpha; vColor = color;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = psize * (420.0 / max(1.0, -mv.z));
+          gl_PointSize = psize * viewHeight * (0.47 / max(1.0, -mv.z));
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `
@@ -48,6 +50,12 @@ export class Particles {
     this.points = new THREE.Points(g, mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 2;
+    // sized in proportion to the viewport: otherwise the dust hides everything in a small splitscreen view
+    const view = new THREE.Vector4();
+    this.points.onBeforeRender = (renderer) => {
+      mat.uniforms.viewHeight.value = renderer.getCurrentViewport(view).w;
+      mat.uniformsNeedUpdate = true;
+    };
   }
 
   emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, color: string, size: number, life: number, gravity = 0) {

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { AIRPORT, getTrack, mulberry32, onStrip, WALL_OFFSET, type Area, type Strip, type Track } from '@spidi/shared';
 import { assetsReady, getModel, getTexture, type TextureName } from './assets';
 import { buildingMeshes, type BuildingInstance } from './buildingKit';
+import { curve } from './bodywork';
 import { colored, fallback, instanced, type Variant } from './scenery';
 import type { Terrain } from './terrain';
 
@@ -292,33 +293,119 @@ function kitBuildings(group: THREE.Group) {
   }
 }
 
-/** The tower: base, shaft, glass cab, roof and antenna (vertex-coloured parts, 52 m high incl. antenna). */
+/** The tower: base with windows, ribbed shaft, gallery, leaning glass cab with struts, roof with radar and antennas (52 m). */
 export function towerGeometry(tx: number, tz: number, base = 16) {
-  return [
-    colored(new THREE.BoxGeometry(base, 6, base).translate(tx, 3, tz), '#d4d0c8'),
-    colored(new THREE.CylinderGeometry(3.2, 3.8, 36, 10).translate(tx, 24, tz), '#ece8e0'),
-    colored(new THREE.CylinderGeometry(7.5, 5.5, 5, 8).translate(tx, 44.5, tz), '#35546e'),
-    colored(new THREE.CylinderGeometry(8.2, 8.2, 0.9, 8).translate(tx, 47.4, tz), '#d8d8d8'),
-    colored(new THREE.CylinderGeometry(0.15, 0.15, 9, 5).translate(tx, 52.3, tz), '#c62f2f'),
-  ];
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (g: THREE.BufferGeometry, color: string) => parts.push(colored(g.translate(tx, 0, tz), color));
+  const drum = (r0: number, r1: number, y0: number, y1: number, n: number, color: string) => add(new THREE.CylinderGeometry(r1, r0, y1 - y0, n).translate(0, (y0 + y1) / 2, 0), color);
+  add(new THREE.BoxGeometry(base, 6, base).translate(0, 3, 0), '#d9d5cc');
+  add(new THREE.BoxGeometry(base + 0.2, 1.7, base * 0.8).translate(0, 3.4, 0), '#3a5570');
+  add(new THREE.BoxGeometry(base * 0.8, 1.7, base + 0.2).translate(0, 3.4, 0), '#3a5570');
+  add(new THREE.BoxGeometry(base + 0.7, 0.5, base + 0.7).translate(0, 6.1, 0), '#9aa0a6');
+  drum(3.7, 3.1, 6, 38, 24, '#eeebe4');
+  for (let i = 0; i < 8; i++) add(new THREE.BoxGeometry(0.5, 31, 0.5).rotateY((-i * Math.PI) / 4).translate(Math.cos((i * Math.PI) / 4) * 3.5, 22, Math.sin((i * Math.PI) / 4) * 3.5), '#cfcac0');
+  drum(3.1, 6.6, 37, 40.5, 24, '#d9d5cc');
+  drum(6.9, 6.9, 40.5, 41.4, 24, '#9aa0a6');
+  for (const y of [41.9, 42.4]) add(new THREE.TorusGeometry(6.8, 0.06, 5, 32).rotateX(Math.PI / 2).translate(0, y, 0), '#8a9096');
+  drum(5.3, 5.5, 41.4, 42.6, 12, '#eeebe4');
+  drum(5.4, 7, 42.6, 46.6, 12, '#2c4a63');
+  for (let i = 0; i < 12; i++) {
+    const g = new THREE.BoxGeometry(0.2, 4.3, 0.2).rotateZ(-0.38).translate(6.25, 44.6, 0).rotateY((i * Math.PI) / 6 + Math.PI / 2);
+    add(g, '#e4e1da');
+  }
+  drum(7.8, 7.8, 46.6, 47.3, 24, '#e4e1da');
+  drum(7.2, 5.8, 47.3, 48, 24, '#8a9096');
+  drum(0.5, 0.4, 48, 49.6, 8, '#9aa0a6');
+  add(new THREE.BoxGeometry(4.2, 0.9, 0.35).translate(0, 50, 0), '#d8472f');
+  for (const [x, z, h] of [[3, 2, 4], [-3, 1.5, 3], [1, -3.4, 3.4]]) add(new THREE.CylinderGeometry(0.06, 0.08, h, 6).translate(x, 48 + h / 2, z), '#c62f2f');
+  return parts.map((g) => (g.index ? g.toNonIndexed() : g));
+}
+
+/** Glass front with struts and sills on a wall; centre (x, y, z), `along` = direction of the wall. */
+export function glassFront(w: number, h: number, x: number, y: number, z: number, along: 'x' | 'z', out: number, step = 4) {
+  const parts: THREE.BufferGeometry[] = [], n = Math.max(1, Math.round(w / step));
+  const add = (len: number, hh: number, deep: number, at: number, dy: number, color: string) => {
+    const g = along === 'x' ? new THREE.BoxGeometry(len, hh, deep) : new THREE.BoxGeometry(deep, hh, len);
+    const o = out * deep * 0.5;
+    parts.push(colored((along === 'x' ? g.translate(x + at, y + dy, z + o) : g.translate(x + o, y + dy, z + at)).toNonIndexed(), color));
+  };
+  // two tones of glass like the sky on it, struts and sills in front
+  add(w, h, 0.3, 0, 0, '#2f4f69');
+  add(w, h * 0.42, 0.33, 0, h * 0.29, '#456c8a');
+  for (let i = 0; i <= n; i++) add(0.18, h, 0.5, -w / 2 + (w * i) / n, 0, '#dfe3e6');
+  for (const dy of [-h / 2, 0.08 * h, h / 2]) add(w + 0.2, 0.2, 0.55, 0, dy, '#dfe3e6');
+  return parts;
+}
+
+/** Air conditioning, skylights and a parapet on a flat roof of w × d metres at height y. */
+export function roofDetails(w: number, d: number, x: number, y: number, z: number) {
+  const parts: THREE.BufferGeometry[] = [], along = w > d, len = Math.max(w, d), wide = Math.min(w, d);
+  const add = (l: number, h: number, b: number, at: number, dy: number, side: number, color: string) => {
+    const g = along ? new THREE.BoxGeometry(l, h, b).translate(x + at, y + dy, z + side) : new THREE.BoxGeometry(b, h, l).translate(x + side, y + dy, z + at);
+    parts.push(colored(g.toNonIndexed(), color));
+  };
+  for (const s of [-1, 1]) {
+    add(len, 0.7, 0.35, 0, 0.35, s * (wide / 2 - 0.2), '#c3c7ca');
+    add(0.35, 0.7, wide, s * (len / 2 - 0.2), 0.35, 0, '#c3c7ca');
+  }
+  for (let at = -len / 2 + 9, k = 0; at < len / 2 - 6; at += 15, k++) {
+    if (k % 3 === 2) add(6, 0.8, wide * 0.4, at, 0.4, 0, '#7fa3bb');
+    else {
+      add(3.4, 1.7, 2.4, at, 0.85, (k % 2 ? 1 : -1) * wide * 0.18, '#b4babf');
+      add(3, 0.1, 2, at, 1.75, (k % 2 ? 1 : -1) * wide * 0.18, '#5d656c');
+    }
+  }
+  return parts;
+}
+
+/**
+ * Passenger bridge: two telescoping tunnels with window strips from the building (z = length) to a turning cab at
+ * the door (z = 0), on a wheeled lifting frame. Local frame: door height, tunnel along +z.
+ */
+export function jetBridge(length: number) {
+  const parts: THREE.BufferGeometry[] = [];
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string) => parts.push(colored(new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed(), color));
+  const Y = 4.55, mid = Math.max(3.5, length * 0.55);
+  const tunnel = (w: number, h: number, z0: number, z1: number, wall: string) => {
+    const z = (z0 + z1) / 2, d = z1 - z0;
+    box(w, h, d, 0, Y, z, wall);
+    box(w + 0.12, 0.14, d, 0, Y + h / 2, z, '#8a9096');
+    box(w + 0.12, 0.2, d, 0, Y - h / 2, z, '#6d757c');
+    box(w + 0.06, 0.8, d - 0.7, 0, Y + 0.25, z, '#3a5a74');
+    for (let k = z0 + 1.4; k < z1 - 0.5; k += 1.5) box(w + 0.1, 0.85, 0.12, 0, Y + 0.25, k, wall);
+  };
+  tunnel(2.2, 2.4, 1.2, mid + 0.6, '#e6e8e9');
+  tunnel(2.6, 2.75, mid, length, '#d3d7da');
+  // cab with folding canopy, lifting frame on wheels
+  parts.push(colored(new THREE.CylinderGeometry(1.65, 1.65, 2.8, 16).translate(0, Y, 1).toNonIndexed(), '#d3d7da'));
+  parts.push(colored(new THREE.CylinderGeometry(1.75, 1.75, 0.2, 16).translate(0, Y + 1.45, 1).toNonIndexed(), '#8a9096'));
+  for (const s of [-1, 1]) {
+    box(0.24, Y - 1, 0.24, s * 1.25, Y / 2 - 0.1, mid - 1, '#6d757c');
+    parts.push(colored(new THREE.CylinderGeometry(0.42, 0.42, 0.35, 14).rotateZ(Math.PI / 2).translate(s * 1.25, 0.42, mid - 1).toNonIndexed(), '#1d2023'));
+  }
+  box(2.9, 0.3, 0.4, 0, 0.75, mid - 1, '#e0a51c');
+  box(2.9, 0.24, 0.35, 0, Y - 1.5, mid - 1, '#6d757c');
+  return parts;
 }
 
 /** Terminal, docks (piers with glass bands) and the tower – procedural, one mesh. */
 function terminalDocksTower(group: THREE.Group) {
   const parts: THREE.BufferGeometry[] = [];
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: string) =>
-    parts.push(colored(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color));
+    parts.push(colored(new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed(), color));
   const t = AIRPORT.terminal;
   box(t.w, 16, t.d, t.x, 8, t.z, '#dcd8d0');
   box(t.w + 2, 1.2, t.d + 2, t.x, 16.6, t.z, '#9aa0a6');
   // glass front towards the apron (north)
-  box(t.w - 20, 7, 0.4, t.x, 8, t.z + t.d / 2 + 0.2, '#2f4a63');
+  parts.push(...glassFront(t.w - 20, 9, t.x, 7.5, t.z + t.d / 2, 'x', 1, 5), ...roofDetails(t.w, t.d, t.x, 17.2, t.z));
   for (const d of AIRPORT.docks) {
     box(d.w, 11, d.d, d.x, 5.5, d.z, '#e4e0d8');
     box(d.w + 1, 0.8, d.d + 1, d.x, 11.4, d.z, '#8a9096');
+    box(d.w + 0.3, 1, d.d + 0.3, d.x, 3.4, d.z, '#b9bec2');
+    parts.push(...roofDetails(d.w, d.d, d.x, 11.8, d.z));
     // glass bands on both long sides
-    if (d.d > d.w) for (const s of [-1, 1]) box(0.3, 3.5, d.d - 10, d.x + s * (d.w / 2 + 0.15), 7, d.z, '#2f4a63');
-    else for (const s of [-1, 1]) box(d.w - 10, 3.5, 0.3, d.x, 7, d.z + s * (d.d / 2 + 0.15), '#2f4a63');
+    if (d.d > d.w) for (const s of [-1, 1]) parts.push(...glassFront(d.d - 10, 4, d.x + s * (d.w / 2), 7, d.z, 'z', s));
+    else for (const s of [-1, 1]) parts.push(...glassFront(d.w - 10, 4, d.x, 7, d.z + s * (d.d / 2), 'x', s));
   }
   parts.push(...towerGeometry(AIRPORT.tower.x, AIRPORT.tower.z));
   group.add(new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
@@ -370,43 +457,150 @@ function taxiwayBridge(group: THREE.Group) {
 
 // ------------------------------------------------------------------ aircraft
 
-/** Swept box: vertices are moved back (−z) the further they are from the centre line (wings, tail). */
-function swept(g: THREE.BufferGeometry, perX: number, perY = 0, yFrom = 0) {
-  const pos = g.attributes.position;
-  for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) - Math.abs(pos.getX(i)) * perX - Math.max(0, pos.getY(i) - yFrom) * perY);
-  g.computeVertexNormals();
+/** engine nacelles: side offset, height of the axis and front edge along the plane (nose = 0, −z = back) */
+const ENGINE_X = [-6, 6], ENGINE_Y = 1.75, ENGINE_Z = -12.6;
+/** radius and axis height of the fuselage along the plane: rounded, slightly drooping nose, tail swept up */
+const FUSE_R = curve([[-36.6, 0.28], [-34, 0.95], [-30, 1.62], [-26, 1.95], [-22, 2.05], [-5.6, 2.05], [-3.6, 1.86], [-1.8, 1.4], [-0.7, 0.88], [-0.18, 0.42], [0, 0.02]]);
+const FUSE_Y = curve([[-36.6, 4.75], [-32, 4.12], [-26, 3.5], [-22, 3.4], [-6, 3.4], [-2.5, 3.24], [0, 2.95]]);
+
+/** Tapered, swept surface (wing, tailplane, fin) with a rounded leading edge between two profiles. */
+function foil(root: { at: number[]; chord: number; thick: number }, tip: { at: number[]; chord: number; thick: number }, upright = false) {
+  const shape = [[0, 0], [0.03, 0.55], [0.12, 0.95], [0.35, 1], [0.7, 0.55], [1, 0.04], [1, -0.04], [0.7, -0.35], [0.35, -0.55], [0.12, -0.6], [0.03, -0.4]];
+  const ring = (e: typeof root) => shape.map(([c, t]) => {
+    const u = upright ? (t > 0 ? t : t * 1.6) * e.thick * 0.5 : t * e.thick * 0.6;
+    return upright ? [e.at[0] + u, e.at[1], e.at[2] - c * e.chord] : [e.at[0], e.at[1] + u, e.at[2] - c * e.chord];
+  });
+  const a = ring(root), b = ring(tip), pos: number[] = [], n = shape.length;
+  const flip = (upright ? tip.at[1] > root.at[1] : tip.at[0] < root.at[0]);
+  const tri = (p: number[], q: number[], r: number[]) => pos.push(...p, ...(flip ? r : q), ...(flip ? q : r));
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    tri(a[i], b[i], b[j]);
+    tri(a[i], b[j], a[j]);
+    if (i > 0 && i < n - 1) tri(b[0], b[i + 1], b[i]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return toCreasedNormals(g, 0.8);
+}
+
+/** A patch on the fuselage: z range and angle range (0 = side, π/2 = top), side = ±1. */
+function skin(side: number, z0: number | ((a: number) => number), z1: number | ((a: number) => number), a0: number, a1: number, out: number, nz = 1, na = 2) {
+  const pos: number[] = [], nor: number[] = [];
+  const from = typeof z0 === 'number' ? () => z0 : z0, to = typeof z1 === 'number' ? () => z1 : z1;
+  const at = (z: number, a: number) => [side * Math.cos(a) * (FUSE_R(z) + out), FUSE_Y(z) + Math.sin(a) * (FUSE_R(z) + out), z];
+  const put = (z: number, a: number) => {
+    pos.push(...at(z, a));
+    nor.push(side * Math.cos(a), Math.sin(a), 0);
+  };
+  for (let i = 0; i < nz; i++) for (let k = 0; k < na; k++) {
+    const aa = a0 + ((a1 - a0) * k) / na, ab = a0 + ((a1 - a0) * (k + 1)) / na;
+    const z = (n: number, a: number) => from(a) + ((to(a) - from(a)) * n) / nz;
+    // counter-clockwise seen from outside (z1 > z0, a1 > a0)
+    for (const [n, a] of side > 0 ? [[1, aa], [0, aa], [0, ab], [1, aa], [0, ab], [1, ab]] : [[0, aa], [1, aa], [1, ab], [0, aa], [1, ab], [0, ab]]) put(z(i + n, a), a);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   return g;
 }
 
-/** engine nacelles: side offset, height of the axis and centre along the plane (nose = 0, −z = back) */
-const ENGINE_X = [-6.5, 6.5], ENGINE_Y = 1.35, ENGINE_Z = -16.4;
+const joined = (parts: THREE.BufferGeometry[]) => mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!;
 
-/** A stylised airliner, nose at the origin pointing +z, ~37 m long, 34 m span. body = neutral parts, livery = tinted per instance. */
+/**
+ * An airliner in the proportions of an A320: nose at the origin pointing +z, 37 m long, 34 m span, with sharklets,
+ * nacelles, landing gear, doors and window rows. body = neutral parts, livery = tinted per instance (no airline marks).
+ */
 export function planeGeometries() {
-  const body = mergeGeometries([
-    colored(new THREE.ConeGeometry(2, 5, 12).rotateX(Math.PI / 2).translate(0, 3.2, -2.5), '#f2f4f6'),
-    colored(new THREE.CylinderGeometry(2, 2, 26, 12).rotateX(Math.PI / 2).translate(0, 3.2, -18), '#f2f4f6'),
-    colored(new THREE.ConeGeometry(2, 6, 12).rotateX(-Math.PI / 2).translate(0, 3.6, -34), '#f2f4f6'),
-    colored(swept(new THREE.BoxGeometry(34, 0.45, 5).translate(0, 2.4, -16), 0.35), '#c8ccd2'),
-    colored(swept(new THREE.BoxGeometry(12, 0.3, 3).translate(0, 4.2, -33), 0.4), '#c8ccd2'),
-    // engines under the wings: the wing is swept back 0.35 m per metre out, so at x = ±6.5 its leading
-    // edge is at z = −15.8; the nacelle sticks out in front of it and hangs on a pylon
-    ...ENGINE_X.flatMap((x) => [
-      colored(new THREE.CylinderGeometry(1, 0.9, 4.2, 12).rotateX(Math.PI / 2).translate(x, ENGINE_Y, ENGINE_Z), '#d4d8dc'),
-      colored(new THREE.CylinderGeometry(0.78, 0.78, 0.1, 12).rotateX(Math.PI / 2).translate(x, ENGINE_Y, ENGINE_Z + 2.12), '#3a3f45'),
-      colored(new THREE.BoxGeometry(0.35, 0.7, 2.8).translate(x, ENGINE_Y + 1.05, ENGINE_Z - 0.4), '#c8ccd2'),
-    ]),
-    colored(new THREE.BoxGeometry(0.4, 1.4, 0.4).translate(0, 0.7, -4.5), '#333333'),
-    ...[-3, 3].map((x) => colored(new THREE.BoxGeometry(0.6, 1.4, 1.2).translate(x, 0.7, -18), '#333333')),
-    // cockpit windows
-    colored(new THREE.BoxGeometry(3.2, 0.6, 1.4).translate(0, 4.1, -3.4), '#1e2a36'),
-  ].map((g) => (g.index ? g.toNonIndexed() : g)))!;
-  const livery = mergeGeometries([
-    colored(swept(new THREE.BoxGeometry(0.45, 6, 4.5).translate(0, 7.6, -33), 0, 0.55, 4.6), '#ffffff'),
-    colored(new THREE.BoxGeometry(4.1, 0.6, 24).translate(0, 3.5, -18), '#ffffff'),
-  ].map((g) => (g.index ? g.toNonIndexed() : g)))!;
-  return { body, livery };
+  const white = '#f4f6f8', wing = '#c3c9cf', dark = '#1c252e', grey = '#8b939a', tyre = '#1b1d1f';
+  const zs = [0, -0.05, -0.18, -0.4, -0.7, -1.1, -1.8, -2.7, -3.6, -4.6, -5.6, -14, -22, -24, -26, -28, -30, -32, -34, -35.5, -36.6];
+  const fuselage = new THREE.LatheGeometry(zs.map((z) => new THREE.Vector2(FUSE_R(z), z)), 28).rotateX(Math.PI / 2);
+  // the lathe turns about z now; bend its axis to the height of the fuselage
+  const fp = fuselage.attributes.position;
+  for (let i = 0; i < fp.count; i++) fp.setY(i, fp.getY(i) + FUSE_Y(fp.getZ(i)));
+  fuselage.computeVertexNormals();
+  const body: THREE.BufferGeometry[] = [colored(outward(fuselage), white)];
+  const livery: THREE.BufferGeometry[] = [];
+  // belly fairing between the wings, dark exhaust of the auxiliary power unit
+  body.push(colored(new THREE.SphereGeometry(1, 20, 12).scale(2.15, 1.15, 6.2).translate(0, 2.2, -16.8), '#dfe3e7'));
+  body.push(colored(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 12).rotateX(Math.PI / 2).translate(0, 4.75, -36.62), dark));
+  for (const s of [-1, 1]) {
+    // wing with a kink at the engine, 5° dihedral, sharklet in the livery colour
+    const root = { at: [s * 1.3, 2.35, -11.6], chord: 7.2, thick: 0.95 }, kink = { at: [s * 6.4, 2.72, -14.2], chord: 4.1, thick: 0.55 }, tip = { at: [s * 16.4, 3.55, -19.3], chord: 1.6, thick: 0.22 };
+    body.push(colored(foil(root, kink), wing), colored(foil(kink, tip), wing));
+    livery.push(colored(foil({ ...tip }, { at: [s * 17, 5.6, -20.9], chord: 0.7, thick: 0.1 }), '#ffffff'));
+    for (const [x, z] of [[4.4, -17.6], [8.4, -18.2], [11.6, -19.2]]) body.push(colored(new THREE.CapsuleGeometry(0.16, 1.7, 3, 8).rotateX(Math.PI / 2).translate(s * x, 2.35 + x * 0.055, z), '#aab1b8'));
+    body.push(colored(foil({ at: [s * 0.5, 4.5, -31.3], chord: 3.5, thick: 0.4 }, { at: [s * 6.2, 5.0, -34.4], chord: 1.4, thick: 0.16 }), wing));
+    // cabin windows, cockpit glass, doors, wing exits
+    for (let z = -6.6; z > -29.5; z -= 0.56) {
+      if (Math.abs(z + 16.2) < 0.3 || Math.abs(z + 29) < 0.35) continue;
+      body.push(colored(skin(s, z - 0.13, z + 0.13, 0.2, 0.37, 0.012, 1, 1), '#2b3a48'));
+    }
+    for (const [a, b, lo, hi] of [[-2.18, -1.62, 0.5, 1.02], [-2.72, -2.26, 0.47, 0.9], [-3.2, -2.8, 0.47, 0.8]]) body.push(colored(skin(s, a, b, lo, hi, 0.02, 3, 4), dark));
+    body.push(colored(skin(s, -2.1, -1.52, 1.06, Math.PI / 2 - 0.03, 0.02, 3, 4), dark));
+    for (const z of [-5.0, -30.6]) for (const [a, b, lo, hi] of [[-0.43, -0.39, -0.3, 0.62], [0.39, 0.43, -0.3, 0.62], [-0.43, 0.43, 0.6, 0.62], [-0.43, 0.43, -0.3, -0.28]]) body.push(colored(skin(s, z + a, z + b, lo, hi, 0.012, 1, 5), grey));
+    // sweep of colour over the rear fuselage and a thin line below the windows
+    livery.push(colored(skin(s, (a) => -34.4 + (a - 0.3) * 1.6, (a) => -31.6 + (a - 0.3) * 4, 0.3, Math.PI / 2, 0.014, 10, 12), '#ffffff'));
+    livery.push(colored(skin(s, -28.6, -5.7, -0.02, 0.05, 0.012, 22, 1), '#ffffff'));
+  }
+  livery.push(colored(foil({ at: [0, 4.6, -28.6], chord: 6.1, thick: 0.55 }, { at: [0, 11.6, -34.2], chord: 2.3, thick: 0.22 }, true), '#ffffff'));
+  body.push(colored(foil({ at: [0, 5.2, -25.8], chord: 4, thick: 0.2 }, { at: [0, 6.2, -29.8], chord: 1, thick: 0.2 }, true), white));
+  for (const x of ENGINE_X) {
+    const lathe = (pts: number[][], color: string) => {
+      const g = new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)), 24).rotateX(Math.PI / 2).translate(x, ENGINE_Y, ENGINE_Z);
+      return colored(outward(g, new THREE.Vector3(x, ENGINE_Y, 0)), color);
+    };
+    body.push(lathe([[0.98, -0.06], [1.02, -0.18], [1.12, -0.5]], '#e3e7ea'), lathe([[1.12, -0.5], [1.18, -1.2], [1.14, -2.3], [0.98, -3.1]], white));
+    body.push(lathe([[0.7, -2.9], [0.6, -3.7], [0.34, -4.5]], grey));
+    livery.push(lathe([[1.187, -1.05], [1.19, -1.35], [1.183, -1.65]], '#ffffff'));
+    // intake: bright lip, dark fan and spinner
+    body.push(colored(new THREE.TorusGeometry(0.93, 0.06, 8, 24).translate(x, ENGINE_Y, ENGINE_Z - 0.06), '#e3e7ea'));
+    body.push(colored(new THREE.CircleGeometry(0.93, 24).translate(x, ENGINE_Y, ENGINE_Z - 0.35), '#23292f'));
+    body.push(colored(new THREE.ConeGeometry(0.26, 0.42, 12).rotateX(Math.PI / 2).translate(x, ENGINE_Y, ENGINE_Z - 0.16), '#c9ced3'));
+    body.push(colored(new THREE.RingGeometry(0.6, 1.0, 24).rotateY(Math.PI).translate(x, ENGINE_Y, ENGINE_Z - 3.05), '#2c3238'));
+    body.push(colored(foil({ at: [x, ENGINE_Y + 0.95, ENGINE_Z - 0.9], chord: 4.2, thick: 0.4 }, { at: [x, ENGINE_Y + 1.35, ENGINE_Z - 1.9], chord: 3.4, thick: 0.36 }, true), wing));
+  }
+  // landing gear: twin wheels on struts
+  const gear = (x: number, z: number, r: number, top: number) => {
+    body.push(colored(new THREE.CylinderGeometry(0.1, 0.12, top - r, 10).translate(x, (top + r) / 2, z), '#b9c0c6'));
+    body.push(colored(new THREE.CylinderGeometry(0.06, 0.06, 1.1, 8).rotateX(0.7).translate(x, r + 0.75, z + 0.38), '#b9c0c6'));
+    for (const d of [-0.34, 0.34]) {
+      body.push(colored(new THREE.CylinderGeometry(r, r, 0.3, 20).rotateZ(Math.PI / 2).translate(x + d, r, z), tyre));
+      body.push(colored(new THREE.CylinderGeometry(r * 0.5, r * 0.5, 0.32, 14).rotateZ(Math.PI / 2).translate(x + d, r, z), '#cfd4d8'));
+    }
+  };
+  gear(0, -5.2, 0.4, 1.6);
+  gear(-3.6, -17.7, 0.56, 2.4);
+  gear(3.6, -17.7, 0.56, 2.4);
+  return { body: joined(body), livery: joined(livery) };
 }
+
+/** Turns lathe faces outwards, away from the axis (x, y) of the part. */
+function outward(g: THREE.BufferGeometry, axis?: THREE.Vector3) {
+  const flat = g.index ? g.toNonIndexed() : g, pos = flat.attributes.position, nor = flat.attributes.normal;
+  const v = (i: number) => new THREE.Vector3().fromBufferAttribute(pos, i);
+  let sum = 0;
+  for (let i = 0; i < pos.count; i += 3) {
+    const a = v(i), n = v(i + 1).sub(a).cross(v(i + 2).sub(a)), z = a.z;
+    sum += n.x * (a.x - (axis?.x ?? 0)) + n.y * (a.y - (axis?.y ?? FUSE_Y(z)));
+  }
+  if (sum < 0) for (let i = 0; i < pos.count; i += 3) for (const at of [pos, nor]) {
+    const b = new THREE.Vector3().fromBufferAttribute(at, i + 1), c = new THREE.Vector3().fromBufferAttribute(at, i + 2);
+    at.setXYZ(i + 1, c.x, c.y, c.z);
+    at.setXYZ(i + 2, b.x, b.y, b.z);
+  }
+  // normals must point the same way as the faces
+  let agree = 0;
+  for (let i = 0; i < pos.count; i += 3) {
+    const a = v(i), n = v(i + 1).sub(a).cross(v(i + 2).sub(a));
+    agree += n.dot(new THREE.Vector3().fromBufferAttribute(nor, i));
+  }
+  if (agree < 0) for (let i = 0; i < nor.count; i++) nor.setXYZ(i, -nor.getX(i), -nor.getY(i), -nor.getZ(i));
+  return flat;
+}
+
+/** Smooth paint of the aircraft; `color` tints the livery part. */
+export const planeMaterial = (color = '#ffffff') => new THREE.MeshPhongMaterial({ vertexColors: true, color, shininess: 70, specular: '#5a6066' });
 
 export const LIVERIES = ['#c8202a', '#1f5fb8', '#2f8a4a', '#e07a1a'];
 
@@ -437,7 +631,7 @@ export function departureAt(t: number): { d: number; y: number; pitch: number } 
 /** Aircraft that take off again and again (animated in onBeforeRender, so nothing has to call them). */
 export function departures(group: THREE.Group, list: Departure[]) {
   const { body, livery } = planeGeometries();
-  const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const bodyMat = planeMaterial();
   const start = performance.now() / 1000;
   const yAxis = new THREE.Vector3(0, 1, 0), xAxis = new THREE.Vector3(1, 0, 0);
   for (const dep of list) {
@@ -452,7 +646,7 @@ export function departures(group: THREE.Group, list: Departure[]) {
       q.setFromAxisAngle(yAxis, dep.heading).multiply(qp.setFromAxisAngle(xAxis, -(p?.pitch ?? 0)));
       m.matrixWorld.compose(pos, q, one);
     };
-    for (const [geo, mat] of [[body, bodyMat], [livery, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, color: dep.livery })]] as const) {
+    for (const [geo, mat] of [[body, bodyMat], [livery, planeMaterial(dep.livery)]] as const) {
       const m = new THREE.Mesh(geo, mat);
       m.matrixAutoUpdate = false;
       m.matrixWorldAutoUpdate = false;
@@ -474,8 +668,8 @@ function aircraft(group: THREE.Group) {
       new THREE.Vector3(1, 1, 1),
     );
   });
-  const a = new THREE.InstancedMesh(body, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), mats.length);
-  const l = new THREE.InstancedMesh(livery, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), mats.length);
+  const a = new THREE.InstancedMesh(body, planeMaterial(), mats.length);
+  const l = new THREE.InstancedMesh(livery, planeMaterial(), mats.length);
   mats.forEach((m, i) => {
     a.setMatrixAt(i, m);
     l.setMatrixAt(i, m);
@@ -494,10 +688,8 @@ function aircraft(group: THREE.Group) {
     // left side door 5 m behind the nose, the bridge runs forward to the pier
     const lx = fz, lz = -fx;
     const door = [p.x - fx * 5 + lx * 2.6, p.z - fz * 5 + lz * 2.6];
-    const g = new THREE.BoxGeometry(2.6, 2.8, 12).translate(0, 4.6, 6);
-    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(door[0], 0, door[1]), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.heading), new THREE.Vector3(1, 1, 1)));
-    jet.push(colored(g, '#c4c8cc'));
-    jet.push(colored(new THREE.BoxGeometry(0.5, 3.2, 0.5).translate(door[0] + fx * 2, 1.6, door[1] + fz * 2), '#555a60'));
+    const at = new THREE.Matrix4().compose(new THREE.Vector3(door[0], 0, door[1]), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.heading), new THREE.Vector3(1, 1, 1));
+    jet.push(...jetBridge(12).map((g) => g.applyMatrix4(at)));
   }
   if (jet.length) group.add(new THREE.Mesh(mergeGeometries(jet)!, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
 }
@@ -527,11 +719,13 @@ function apronVehicles(group: THREE.Group, rand: () => number) {
   variants.forEach((v, i) => instanced(v, buckets[i]).forEach((m) => group.add(m)));
 }
 
-/** Pole with an orange sock blowing towards +x. */
-export const windsockGeometry = () => mergeGeometries([
-  colored(new THREE.CylinderGeometry(0.12, 0.15, 6, 6).translate(0, 3, 0), '#d8d8d8'),
-  colored(new THREE.ConeGeometry(0.65, 3.6, 8).rotateZ(Math.PI / 2).translate(1.9, 5.6, 0), '#ff6a13'),
-])!;
+/** Pole with a striped, tapering sock blowing towards +x. */
+export const windsockGeometry = () => joined([
+  colored(new THREE.CylinderGeometry(0.09, 0.14, 6, 10).translate(0, 3, 0), '#e4e6e8'),
+  colored(new THREE.CylinderGeometry(0.5, 0.6, 0.25, 12).translate(0, 0.12, 0), '#a9adb0'),
+  colored(new THREE.TorusGeometry(0.55, 0.04, 6, 18).rotateY(Math.PI / 2).translate(0.15, 5.65, 0), '#8a9096'),
+  ...[0, 1, 2, 3, 4].map((k) => colored(new THREE.CylinderGeometry(0.55 - k * 0.065, 0.485 - k * 0.065, 0.76, 14).rotateZ(Math.PI / 2 - k * 0.05).translate(0.52 + k * 0.74, 5.65 - k * k * 0.024, 0), k % 2 ? '#f6f4ef' : '#ff6a13')),
+]);
 
 function windsocks(group: THREE.Group) {
   const geo = windsockGeometry();

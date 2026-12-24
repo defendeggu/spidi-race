@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FREIGHT_CARS, planesAt, HARBOR, SBAHN_CARS, TRAIN_SCALE, trainsAt } from '@spidi/shared';
-import { LIVERIES, planeGeometries } from './airportScenery';
+import { LIVERIES, planeGeometries, planeMaterial } from './airportScenery';
 import { assetsReady, getModel } from './assets';
 
 /** A Kenney model centred on its footprint and scaled, or a coloured box without assets. */
@@ -53,7 +53,7 @@ export class TownLife {
   private boats: { obj: THREE.Object3D; path: (t: number) => [number, number, number] }[] = [];
   private rotors: THREE.Object3D[] = [];
   /** the moving aircraft (see townPlane): departing and taxiing */
-  private planes: { obj: THREE.Group; livery: THREE.MeshLambertMaterial }[] = [];
+  private planes: { obj: THREE.Group; livery: THREE.MeshPhongMaterial }[] = [];
 
   private steam: { sprite: THREE.Sprite; x: number; z: number; top: number; r: number; phase: number }[] = [];
 
@@ -96,9 +96,9 @@ export class TownLife {
     make([['tr-train-locomotive-a', false], ...boxes.map((b): [string, boolean] => [b, false]), [boxes[1], false]], FREIGHT_CARS, '#8a5a3a');
 
     const { body, livery } = planeGeometries();
-    const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    const bodyMat = planeMaterial();
     for (let k = 0; k < 2; k++) {
-      const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+      const mat = planeMaterial();
       const obj = new THREE.Group();
       obj.add(new THREE.Mesh(body, bodyMat), new THREE.Mesh(livery, mat));
       obj.rotation.order = 'YXZ';

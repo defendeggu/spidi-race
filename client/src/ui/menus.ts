@@ -23,7 +23,7 @@ export function showMain(app: App, error = '') {
       <button class="big" data-a="board">Rangliste</button>
       <button class="big secondary" data-a="controls">Steuerung</button>
       <button class="big secondary" data-a="credits">Credits</button>
-      <div class="toggle graphics" title="Niedrig: ohne Kantenglättung und mit geringerer Auflösung – für ältere Laptops und Handys">
+      <div class="toggle graphics" title="Hoch: mit Schatten, Wolken und Spiegelungen. Niedrig: ohne diese, ohne Kantenglättung und mit geringerer Auflösung – für ältere Laptops und Handys">
         <span>Grafik</span>
         ${GRAPHICS.map((g) => html`<button class="${app.prefs.graphics === g.id ? 'sel' : ''}" data-a="gfx" data-id="${g.id}">${g.label}</button>`)}
       </div>
