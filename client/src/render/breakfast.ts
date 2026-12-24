@@ -188,7 +188,7 @@ export function kitchenRoom(track: Track): THREE.Group {
   const top = new THREE.Mesh(new THREE.BoxGeometry(w, TABLE_THICK, d), [
     woodMat(d / 40, 0.1), woodMat(d / 40, 0.1), woodMat(w / 40, d / 40), woodMat(w / 40, d / 40), woodMat(w / 40, 0.1), woodMat(w / 40, 0.1),
   ]);
-  top.position.set(cx, -0.03 - TABLE_THICK / 2, cz);
+  top.position.set(cx, -0.08 - TABLE_THICK / 2, cz);
   group.add(top);
 
   const legMat = woodMat(0.3, 2);

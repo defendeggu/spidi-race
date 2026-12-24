@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tiles } from './tiles';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { templateCells, type Building } from '@spidi/shared';
 import { getModel, getTexture } from './assets';
@@ -733,6 +734,11 @@ const PALETTE_SAMPLES: Record<string, string[]> = {
 /** Instanced meshes for all instances of one model; each instance gets its own wall and roof colour. */
 export function buildingMeshes(model: string, items: BuildingInstance[]): THREE.Object3D[] {
   if (items.length === 0) return [];
+  const parts = tiles(items, (it) => it.matrix);
+  return parts.flatMap((p) => buildingTile(model, p));
+}
+
+function buildingTile(model: string, items: BuildingInstance[]): THREE.Object3D[] {
   const kit = kitOf(model);
   const pal = PALETTE_SAMPLES[kit] ? kitPalette(kit, PALETTE_SAMPLES[kit]) : null;
   const out: THREE.Object3D[] = [];

@@ -7,6 +7,8 @@ import { buildPickup } from './pickup';
 import { buildAventador } from './aventador';
 import { buildRoki } from './roki';
 import { rocketRollAngle } from './rocketRoll';
+import { lowGraphics } from './quality';
+import { applyShadows } from './shadows';
 
 interface Section {
   z: number;
@@ -299,13 +301,15 @@ export class CarVisual {
     const sh = spec.shape;
     const shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(sh.width + 0.7, sh.length + 0.6),
-      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
+      // with sun shadows only a faint contact shadow is left
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: lowGraphics ? 1 : 0.45 }),
     );
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.04;
     shadow.renderOrder = 1;
     this.group.add(shadow);
 
+    applyShadows(this.group);
     if (name) this.setLabel(name);
   }
 
@@ -333,7 +337,7 @@ export class CarVisual {
     const original = (srcBody?.material as THREE.MeshStandardMaterial | undefined)?.map ?? null;
     // taxi, police and fire engine keep their livery
     const map = this.spec.keepPaint && original ? original : paintTexture(this.spec.model, paint, color);
-    const mat = new THREE.MeshLambertMaterial({ map });
+    const mat = lowGraphics ? new THREE.MeshLambertMaterial({ map }) : new THREE.MeshStandardMaterial({ map, roughness: 0.38, metalness: 0.05 });
     this.ownedMaterials.push(mat);
     paint.traverse((o) => {
       if (o instanceof THREE.Mesh) o.material = mat;

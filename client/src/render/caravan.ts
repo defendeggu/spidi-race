@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { CARAVAN } from '@spidi/shared';
+import { applyShadows } from './shadows';
 
 /**
  * Single-axle touring caravan: cream body with a blue band, A-frame drawbar with a coupler head.
@@ -105,6 +106,7 @@ export class CaravanVisual {
     );
     shadow.position.set(0, 0.03, mid);
     this.group.add(shadow);
+    applyShadows(this.group);
   }
 
   /**
