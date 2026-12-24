@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+## [1.9.7] – 2026-12-24
+
+### Geändert
+- Windows-App: Electron auf 45.7 aktualisiert, electron-builder auf 26.18, esbuild auf 0.28
+- Abhängigkeiten aktualisiert: Vite 8.4.6, tsx 4.23.16
+
+### Sicherheit
+- Windows-App, Bauwerkzeuge: `semver` in `app-builder-lib` per `overrides` auf 7.8.6 gezwungen (behebt ReDoS beim Lesen von Versionsbereichen); `npm audit` meldet nichts mehr
+
 ## [1.9.6] – 2026-12-14
 
 ### Geändert
