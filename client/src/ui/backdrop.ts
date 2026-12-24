@@ -56,7 +56,7 @@ export class Backdrop {
     if (this.debugView(dt)) return;
     this.angle += Math.min(dt, 0.1) * 0.18;
     const a = this.groundHeading + this.angle;
-    const r = this.visuals.length > 1 ? 11 : 8;
+    const r = [8, 8, 11, 14, 17][Math.min(4, this.visuals.length)];
     this.camera.position.set(this.center.x + Math.sin(a) * r, this.center.y + 2.6, this.center.z + Math.cos(a) * r);
     this.camera.lookAt(this.center.x, this.center.y + 0.6, this.center.z);
     renderViewports(this.world.scene, [{ camera: this.camera, rect: [0, 0, 1, 1] }]);

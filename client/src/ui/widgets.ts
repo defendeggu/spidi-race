@@ -1,4 +1,6 @@
 import { carRatings, getCar, RACE_TRACKS, type CarClass, type TrackDef } from '@spidi/shared';
+import { chooseDevice, DEVICE_CHOICES, type DeviceChoice, type PlayerDevice } from '../devices';
+import { padCount } from '../input';
 import type { App } from './app';
 import { html } from './html';
 import { SKILLS } from './prefs';
@@ -12,8 +14,54 @@ export interface RaceSettings {
 
 const CLASS_LABEL: Partial<Record<CarClass, string>> = { offroad: 'Offroad · ', micro: 'Micro · ', town: 'Stadt · ', kart: 'Kart · ' };
 
-/** Name and car of player k, with the car's ratings. */
-export function playerPanel(app: App, k: number, cls: CarClass) {
+const DEVICE_LABEL: Record<Exclude<DeviceChoice, 'auto'>, string> = {
+  wasd: 'WASD', arrows: 'Pfeiltasten', pad1: 'Gamepad 1', pad2: 'Gamepad 2', pad3: 'Gamepad 3', pad4: 'Gamepad 4',
+};
+
+/** What a player drives with, e.g. "Pfeiltasten + Gamepad 2". */
+function deviceLabel(d: PlayerDevice) {
+  const parts = [d.keys === 'wasd' || d.keys === 'arrows' ? DEVICE_LABEL[d.keys] : '', d.pad === null ? '' : `Gamepad ${d.pad + 1}`].filter(Boolean);
+  return parts.join(' + ') || 'kein Gerät';
+}
+
+/** Panels of the n local players (compact from three players on). */
+export function playerPanels(app: App, n: number, cls: CarClass) {
+  return html`<div class="players ${n > 2 ? 'many' : ''}">${Array.from({ length: n }, (_, k) => playerPanel(app, k, cls, n))}</div>`;
+}
+
+/** Choice of the device: only with several players, a single one uses everything at once. */
+function devicePicker(app: App, k: number, n: number) {
+  const { devices, missing } = app.devices(n);
+  const cur = app.prefs.devices[k];
+  const pads = padCount();
+  const items = DEVICE_CHOICES.filter((c) => !c.startsWith('pad') || c === cur || Number(c.slice(3)) <= pads);
+  const text = (c: DeviceChoice) =>
+    c === 'auto' ? `Auto${cur === 'auto' ? `: ${deviceLabel(devices[k])}` : ''}`
+      : `${DEVICE_LABEL[c]}${c.startsWith('pad') && Number(c.slice(3)) > pads ? ' (nicht verbunden)' : ''}`;
+  return html`<label class="device ${missing.includes(k) ? 'missing' : ''}"><span>Steuerung</span>
+    <select data-a="device" data-k="${k}">${items.map((c) => html`<option value="${c}" ${c === cur ? html`selected` : ''}>${text(c)}</option>`)}</select></label>`;
+}
+
+/** Start is possible: every player has a device. Otherwise a hint what to do. */
+export function deviceCheck(app: App, n: number) {
+  const { missing } = app.devices(n);
+  if (!missing.length) return { ok: true, hint: html`` };
+  const who = missing.map((k) => app.prefs.players[k].name).join(' und ');
+  const pads = padCount();
+  return {
+    ok: false,
+    hint: html`<div class="notice"><b>${who}</b> ${missing.length > 1 ? 'haben' : 'hat'} noch kein Gerät. An die Tastatur passen zwei Spieler, alle weiteren brauchen ein Gamepad
+      (${pads === 1 ? '1 Gamepad erkannt' : `${pads} Gamepads erkannt`}). Gamepad anschliessen und <b>eine Taste darauf drücken</b>, erst dann erkennt es der Browser.</div>`,
+  };
+}
+
+/** The choices for the number of players at this device. */
+export function playerCounts(counts: number[], cur: number) {
+  return html`<div class="toggle town-row">${counts.map((n) => html`<button class="${n === cur ? 'sel' : ''}" data-a="players" data-id="${n}">${n} Spieler</button>`)}</div>`;
+}
+
+/** Name, car (with its ratings) and device of player k of n. */
+function playerPanel(app: App, k: number, cls: CarClass, n: number) {
   const p = app.prefs.players[k];
   const car = getCar(app.carOf(k, cls));
   const r = carRatings(car);
@@ -27,7 +75,8 @@ export function playerPanel(app: App, k: number, cls: CarClass) {
         <div class="car-name"><i style="background:${car.color}"></i>${car.name}</div>
         <button class="arrow" data-a="carNext" data-k="${k}">▶</button>
       </div>
-      <div class="car-desc">${car.description}</div>
+      ${n > 1 ? devicePicker(app, k, n) : ''}
+      ${n > 2 ? '' : html`<div class="car-desc">${car.description}</div>`}
       ${bar('Tempo', r.speed)}${bar('Beschl.', r.accel)}${bar('Handling', r.handling)}${bar('Bremsen', r.brakes)}
       <div class="car-top">${CLASS_LABEL[cls] ?? ''}Spitze ca. ${Math.round(car.topSpeed * 3.6 * 0.92)} km/h</div>
     </div>`;
@@ -43,6 +92,11 @@ export function playerActions(app: App, refresh: () => void, cls: () => CarClass
       const k = Number(el.dataset.k);
       app.prefs.players[k].name = (el as HTMLInputElement).value.trim().slice(0, 16) || `Spieler ${k + 1}`;
       app.savePrefs();
+    },
+    device: (el: HTMLElement) => {
+      app.prefs.devices = chooseDevice(app.prefs.devices, Number(el.dataset.k), (el as HTMLSelectElement).value as DeviceChoice);
+      app.savePrefs();
+      refresh();
     },
     carPrev: (el: HTMLElement) => cycle(el, -1),
     carNext: (el: HTMLElement) => cycle(el, 1),

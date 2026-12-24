@@ -1132,14 +1132,19 @@ export class TownMap {
   }
 
   /**
-   * Duel start positions in opposite corners of the town, on the right lane of the outer street
-   * (point-symmetric, so neither player has an advantage).
+   * Duel start positions in the corners of the town, on the right lane of the outer street: players 1
+   * and 2 opposite each other, 3 and 4 in the other two corners (all the same spot turned by 90°, so
+   * nobody has an advantage).
    */
   duelSpawn(k: number): Spot {
     const e = LINES[LINE_COUNT - 1], start = e - 30;
-    return k === 0
-      ? { x: -e - LANE_OFFSET, z: -start, heading: 0 }
-      : { x: e + LANE_OFFSET, z: start, heading: Math.PI };
+    const lane = e + LANE_OFFSET;
+    return [
+      { x: -lane, z: -start, heading: 0 },
+      { x: lane, z: start, heading: Math.PI },
+      { x: -start, z: lane, heading: Math.PI / 2 },
+      { x: start, z: -lane, heading: -Math.PI / 2 },
+    ][k % 4];
   }
 
   blockAt(x: number, z: number): Block | undefined {

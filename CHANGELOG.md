@@ -4,6 +4,21 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+### Neu
+- **Splitscreen für 3 und 4 Spieler** in allen lokalen Spielarten: Autorennen, Kart-Rennen, Kart-Battle und Übungsstadt. Das Bild ist in vier Viertel geteilt; zu dritt zeigt das freie Viertel eine grosse Karte
+- **Geräte pro Spieler**: Tastaturhälften und Gamepads werden automatisch verteilt und lassen sich im Menü umstellen (Auto, WASD, Pfeiltasten, Gamepad 1–4). Fehlt ein Gerät, sagt das Menü, wem
+- Duell in der Stadt zu dritt und zu viert: Start in den vier Ecken (Einparken: nebeneinander auf dem Übungsplatz), Ziele etwa gleich weit von allen, Punkteliste im Bild
+- Bei 3 und 4 Spielern sinkt die Auflösung automatisch, wenn die Bildrate einbricht
+
+### Geändert
+- Fällt ein Gamepad im Spiel aus, pausiert das Spiel mit einem Hinweis, und die anderen Spieler behalten ihre Gamepads (bisher rückten alle nach)
+- Die Anzeige für den Raketensprung zeigt die Taste des Geräts, mit dem man fährt
+- Kart-Battle: Die Karts auf den Startplätzen 3 bis 6 stehen in Strassenrichtung statt vor einem Ampelmast
+- Rangliste: Splitscreen-Rennen tragen bis zu 4 Fahrer ein
+
+### Behoben
+- Menüs, die höher als das Fenster sind, lassen sich bis ganz nach oben scrollen
+
 ## [1.9.6] – 2026-12-14
 
 ### Geändert

@@ -1,11 +1,11 @@
 import { carsForClass, KART_TRACKS, MAX_CARS, RACE_TRACKS, TRACK_DEFS, type Slot } from '@spidi/shared';
 import { Game, type LocalPlayerCfg } from '../game';
-import { KEYMAPS, setPadThrottle, SOLO_KEYMAP } from '../input';
+import { setPadThrottle } from '../input';
 import type { PadThrottle } from '../padMapping';
 import type { App, Mode } from './app';
 import { html } from './html';
 import type { GraphicsLevel } from './prefs';
-import { playerActions, playerPanel, settingsActions, settingsBlock } from './widgets';
+import { deviceCheck, playerActions, playerCounts, playerPanels, settingsActions, settingsBlock } from './widgets';
 
 export function showMain(app: App, error = '') {
   app.leaveNet();
@@ -16,7 +16,7 @@ export function showMain(app: App, error = '') {
       <div class="tagline">Arcade-Rennen wie in den 90ern</div>
       ${error ? html`<div class="error">${error}</div>` : ''}
       <button class="big" data-a="single">Einzelrennen</button>
-      <button class="big" data-a="split">Splitscreen · 2 Spieler</button>
+      <button class="big" data-a="split">Splitscreen · 2–4 Spieler</button>
       <button class="big" data-a="online">Netzwerkspiel</button>
       <button class="big kart" data-a="kart">Kart-Rennen mit Items</button>
       <button class="big practice" data-a="town">Übungsfahrt in der Stadt</button>
@@ -90,7 +90,7 @@ function showControls(app: App) {
     <div class="menu panel wide">
       <h2>Steuerung</h2>
       <table class="keys">
-        <tr><th></th><th>Spieler 1</th><th>Spieler 2</th></tr>
+        <tr><th></th><th>WASD (Spieler 1)</th><th>Pfeiltasten (Spieler 2)</th></tr>
         <tr><td>Gas / Bremse / Rückwärts</td><td>${k('W')} / ${k('S')}</td><td>${k('↑')} / ${k('↓')}</td></tr>
         <tr><td>Lenken</td><td>${k('A')} ${k('D')}</td><td>${k('←')} ${k('→')}</td></tr>
         <tr><td>Handbremse</td><td>${k('Leertaste')}</td><td>${k('Strg rechts')} / ${k('Shift rechts')} / ${k('Num 0')}</td></tr>
@@ -101,7 +101,7 @@ function showControls(app: App) {
         <tr><td>Steuerungshilfe (Übungsfahrt)</td><td colspan="2">${k('H')}</td></tr>
         <tr><td>Item benutzen (Kart-Rennen)</td><td>${k('E')}</td><td>${k('Ende')} / ${k('-')} / ${k('Num 1')}</td></tr>
       </table>
-      <p class="hint">Im Einzelspieler funktionieren WASD und die Pfeiltasten. Spieler 1 bekommt das erste angeschlossene Gamepad, Spieler 2 das zweite.</p>
+      <p class="hint">Allein funktionieren WASD und die Pfeiltasten. Zu zweit hat jeder eine Tastaturhälfte und dazu ein Gamepad, sofern angeschlossen. Zu dritt und zu viert bekommt jeder ein Gamepad; reichen sie nicht, übernehmen die ersten Spieler die Tastatur. Im Menü vor dem Start lässt sich das pro Spieler umstellen.</p>
       <table class="keys">
         <tr><th></th><th>Xbox / Standard-Gamepad</th><th>PlayStation (auch PS3)</th></tr>
         <tr><td>Gas</td><td>RT oder A${stickGas ? html`, ${stickGas} hoch` : ''}</td><td>R2 oder ✕${stickGas ? html`, ${stickGas} hoch` : ''}</td></tr>
@@ -118,7 +118,7 @@ function showControls(app: App) {
         ${PAD_THROTTLE.map((m) => html`<button class="${pt === m.id ? 'sel' : ''}" data-a="padgas" data-id="${m.id}">${m.label}</button>`)}
       </div>
       <p class="hint">Hinweis: Manche Tastaturen erkennen nicht beliebig viele gleichzeitig gedrückte Tasten.
-      Falls im Splitscreen Eingaben verloren gehen, hilft ein Gamepad für einen der beiden Spieler.</p>
+      Falls im Splitscreen Eingaben verloren gehen, hilft ein Gamepad für einen der Spieler an der Tastatur.</p>
       <div class="row"><button data-a="back">Zurück</button></div>
     </div>`);
   app.bind({
@@ -134,23 +134,28 @@ function showControls(app: App) {
 }
 
 export function showSetup(app: App, mode: Mode) {
-  const humans = mode === 'split' ? 2 : 1;
+  const humans = mode === 'split' ? app.prefs.splitPlayers : 1;
   const maxAi = MAX_CARS - humans;
   const refresh = () => app.showSetup(mode);
   // a kart-only track is not offered in the car race
   if (!RACE_TRACKS.some((t) => t.id === app.prefs.trackId)) app.prefs.trackId = RACE_TRACKS[0].id;
   const cls = app.classOf(app.prefs.trackId);
   app.backdrop.show(app.prefs.trackId, Array.from({ length: humans }, (_, k) => app.carOf(k, cls)));
+  const check = deviceCheck(app, humans);
   app.setScreen('setup', html`
     <div class="menu panel wide">
       <h2>${mode === 'split' ? 'Splitscreen' : 'Einzelrennen'}</h2>
-      <div class="players">${playerPanel(app, 0, cls)}${humans > 1 ? playerPanel(app, 1, cls) : ''}</div>
+      ${mode === 'split' ? playerCounts([2, 3, 4], humans) : ''}
+      ${playerPanels(app, humans, cls)}
       ${settingsBlock(app.prefs, true, maxAi, RACE_TRACKS)}
-      <div class="row"><button data-a="back">Zurück</button><button class="go" data-a="start">Rennen starten ▶</button></div>
+      ${check.hint}
+      <div class="row"><button data-a="back">Zurück</button><button class="go" data-a="start" ${check.ok ? '' : html`disabled`}>Rennen starten ▶</button></div>
     </div>`);
+  app.onPads = refresh;
   app.bind({
     ...playerActions(app, refresh, () => cls),
     ...settingsActions(app.prefs, maxAi, () => { app.savePrefs(); refresh(); }),
+    players: (el) => { app.prefs.splitPlayers = Number(el.dataset.id); app.savePrefs(); refresh(); },
     back: () => app.showMain(),
     start: () => app.startLocal(mode),
   });
@@ -160,7 +165,7 @@ const AI_NAMES = ['Rossi', 'Lindqvist', 'Tanaka', 'Moreau', 'Becker', 'Okafor', 
 
 export function showKartSetup(app: App) {
   const pr = app.prefs;
-  const humans = pr.kartPlayers === 2 ? 2 : 1;
+  const humans = pr.kartPlayers;
   const maxAi = MAX_CARS - humans;
   if (!KART_TRACKS.some((t) => t.id === pr.kartTrackId)) pr.kartTrackId = KART_TRACKS[0].id;
   const s = { trackId: pr.kartTrackId, laps: pr.laps, aiCount: pr.aiCount, aiSkill: pr.aiSkill };
@@ -169,6 +174,7 @@ export function showKartSetup(app: App) {
   app.backdrop.show(pr.kartMode === 'battle' ? city : pr.kartTrackId, Array.from({ length: humans }, (_, k) => app.carOf(k, 'kart')));
   const battle = pr.kartMode === 'battle';
   const bots = Math.max(0, Math.min(4, pr.kartBots));
+  const check = deviceCheck(app, humans);
   app.setScreen('kart', html`
     <div class="menu panel wide">
       <h2>${battle ? 'Kart-Battle' : 'Kart-Rennen'}</h2>
@@ -179,16 +185,15 @@ export function showKartSetup(app: App) {
       <p class="hint">${battle
         ? 'Jedes Kart hat 3 Ballons. Jeder Treffer kostet einen, wer ins Hafenbecken fällt, verliert alle. Wer zuletzt noch Ballons hat, gewinnt – spätestens nach 3 Minuten. Die ?-Boxen stehen auf den Kreuzungen.'
         : 'Fahr durch die ?-Boxen und schnapp dir ein Item: Blaster, Zielsucher, Mine, Turbo oder Schild. Driften (Handbremse + Lenken) lädt einen Turbo auf.'}</p>
-      <div class="toggle town-row">
-        <button class="${humans === 1 ? 'sel' : ''}" data-a="players" data-id="1">1 Spieler</button>
-        <button class="${humans === 2 ? 'sel' : ''}" data-a="players" data-id="2">2 Spieler (Splitscreen)</button>
-      </div>
-      <div class="players">${playerPanel(app, 0, 'kart')}${humans > 1 ? playerPanel(app, 1, 'kart') : ''}</div>
+      ${playerCounts([1, 2, 3, 4], humans)}
+      ${playerPanels(app, humans, 'kart')}
       ${battle
         ? html`<div class="opts"><label>Computer-Karts <span class="stepper"><button data-a="botsDown">−</button><b>${bots}</b><button data-a="botsUp">+</button></span></label></div>`
         : settingsBlock(s, true, maxAi, KART_TRACKS)}
-      <div class="row"><button data-a="back">Zurück</button><button class="go" data-a="start">${battle ? 'Battle starten ▶' : 'Rennen starten ▶'}</button></div>
+      ${check.hint}
+      <div class="row"><button data-a="back">Zurück</button><button class="go" data-a="start" ${check.ok ? '' : html`disabled`}>${battle ? 'Battle starten ▶' : 'Rennen starten ▶'}</button></div>
     </div>`);
+  app.onPads = refresh;
   app.bind({
     ...playerActions(app, refresh, () => 'kart'),
     ...settingsActions(s, maxAi, () => {
@@ -207,8 +212,9 @@ export function showKartSetup(app: App) {
 
 export function startKart(app: App) {
   const pr = app.prefs;
-  const humans = pr.kartPlayers === 2 ? 2 : 1;
-  app.lastLocal = { mode: humans === 2 ? 'split' : 'single', kart: true };
+  const humans = pr.kartPlayers;
+  const controls = app.takeControls(humans);
+  app.lastLocal = { mode: humans > 1 ? 'split' : 'single', kart: true };
   app.restart = () => app.startKart();
   const ai = Math.min(pr.aiCount, MAX_CARS - humans);
   const pool = carsForClass('kart');
@@ -219,7 +225,7 @@ export function startKart(app: App) {
   const locals: LocalPlayerCfg[] = [];
   for (let k = 0; k < humans; k++) {
     slots.push({ id: `p${k + 1}`, name: pr.players[k].name, carId: app.carOf(k, 'kart'), isAI: false, ownerId: '', grid: ai + k });
-    locals.push({ slotId: `p${k + 1}`, keymap: humans === 1 ? SOLO_KEYMAP : KEYMAPS[k], pad: k });
+    locals.push({ slotId: `p${k + 1}`, ...controls[k] });
   }
   app.runGame(new Game(app.hudLayer, {
     trackId: pr.kartTrackId, laps: pr.laps, slots, locals, countdown: 3.5, aiSkill: pr.aiSkill, kart: true,
@@ -229,7 +235,8 @@ export function startKart(app: App) {
 export function startLocal(app: App, mode: Mode) {
   app.lastLocal = { mode };
   app.restart = () => app.startLocal(mode);
-  const humans = mode === 'split' ? 2 : 1;
+  const humans = mode === 'split' ? app.prefs.splitPlayers : 1;
+  const controls = app.takeControls(humans);
   const ai = Math.min(app.prefs.aiCount, MAX_CARS - humans);
   const cls = app.classOf(app.prefs.trackId);
   const pool = carsForClass(cls);
@@ -241,7 +248,7 @@ export function startLocal(app: App, mode: Mode) {
   for (let k = 0; k < humans; k++) {
     const p = app.prefs.players[k];
     slots.push({ id: `p${k + 1}`, name: p.name, carId: app.carOf(k, cls), isAI: false, ownerId: '', grid: ai + k });
-    locals.push({ slotId: `p${k + 1}`, keymap: humans === 1 ? SOLO_KEYMAP : KEYMAPS[k], pad: k });
+    locals.push({ slotId: `p${k + 1}`, ...controls[k] });
   }
   app.runGame(new Game(app.hudLayer, {
     trackId: app.prefs.trackId, laps: app.prefs.laps, slots, locals, countdown: 3.5, aiSkill: app.prefs.aiSkill,

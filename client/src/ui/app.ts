@@ -1,8 +1,9 @@
 import { carsForClass, getCar, getTrack, type CarClass, type LobbyClient, type LobbyPlayer, type LobbySettings, type ResultRow } from '@spidi/shared';
 import { audio } from '../audio';
 import { raceSpec, typeCheat } from '../cheats';
+import { assignDevices } from '../devices';
 import { Game } from '../game';
-import { input } from '../input';
+import { input, padCount, type PlayerControls } from '../input';
 import { isTouchDevice, TouchControls } from '../touch';
 import type { Net } from '../net';
 import { TownGame } from '../townGame';
@@ -35,6 +36,10 @@ export class App {
   lastLocal: { mode: Mode; kart?: boolean } | null = null;
   /** starts the current local session again (pause menu) */
   restart: (() => void) | null = null;
+  /** the current screen shows the gamepads: called when one is plugged in or dropped */
+  onPads: (() => void) | null = null;
+  /** players whose gamepad dropped out during the game */
+  private lostPads: number[] = [];
 
   constructor() {
     const unlock = () => audio.unlock();
@@ -43,6 +48,10 @@ export class App {
     window.addEventListener('keydown', (e) => {
       if (this.screen === 'main' && !e.repeat && typeCheat(e.key)) audio.crash(14);
     });
+    // also in the disconnect event the list of gamepads is only up to date a moment later in some browsers
+    const pads = () => setTimeout(() => this.padsChanged());
+    window.addEventListener('gamepadconnected', pads);
+    window.addEventListener('gamepaddisconnected', pads);
     this.showMain();
   }
 
@@ -52,6 +61,7 @@ export class App {
 
   setScreen(name: string, content: SafeHtml) {
     this.screen = name;
+    this.onPads = null;
     this.ui.className = '';
     setHtml(this.ui, content);
   }
@@ -106,6 +116,38 @@ export class App {
     });
   }
 
+  // ---------------------------------------------------------------- keyboard and gamepads
+
+  /** Who of n players drives with what, from the choices in the menu and the connected gamepads. */
+  devices(n: number) {
+    return assignDevices(n, padCount(), this.prefs.devices);
+  }
+
+  /** Give the players of a new game their devices. */
+  takeControls(n: number): PlayerControls[] {
+    this.lostPads = [];
+    return input.assign(this.devices(n).devices);
+  }
+
+  private padsChanged() {
+    const lost = input.padsChanged();
+    if (this.game && (this.screen === 'game' || this.screen === 'pause')) {
+      this.lostPads = [...new Set([...this.lostPads, ...lost])];
+      // never drive on without a gamepad unnoticed
+      if (lost.length || this.screen === 'pause') this.pauseGame();
+    }
+    if (!this.onPads) return;
+    // a name being typed is saved before the screen is drawn again
+    (document.activeElement as HTMLElement | null)?.blur();
+    this.onPads?.();
+  }
+
+  private padNotice() {
+    const gone = [...new Set([...this.lostPads.filter((k) => !input.hasPad(k)), ...input.stranded()])].sort();
+    if (gone.length) return `Kein Gamepad für ${gone.map((k) => `Spieler ${k + 1}`).join(' und ')}. Bitte anschliessen und eine Taste darauf drücken.`;
+    return this.lostPads.length ? 'Alle Gamepads sind wieder da.' : '';
+  }
+
   // ---------------------------------------------------------------- running a game
 
   runGame(game: Game | TownGame | BattleGame) {
@@ -129,6 +171,7 @@ export class App {
     else game.onFinish = (r) => showTownResults(this, game, r);
     game.onPause = () => this.togglePause();
     game.start();
+    if (input.stranded().length) this.pauseGame();
   }
 
   private togglePause() {
@@ -138,7 +181,14 @@ export class App {
       this.resume();
       return;
     }
-    if (this.screen !== 'game') return;
+    if (this.screen === 'game') this.pauseGame();
+  }
+
+  /** Pause, with a notice if a player's gamepad is missing. */
+  private pauseGame() {
+    const g = this.game;
+    if (!g) return;
+    const notice = this.padNotice();
     g.paused = true;
     g.setEngineVolume(0);
     const online = !!this.net;
@@ -146,6 +196,7 @@ export class App {
     this.setScreen('pause', html`
       <div class="menu panel overlay">
         <h2>Pause</h2>
+        ${notice ? html`<div class="notice">${notice}</div>` : ''}
         ${online ? html`<p class="hint">Im Netzwerkspiel läuft das Rennen weiter.</p>` : ''}
         <button class="big" data-a="resume">Weiter</button>
         ${g instanceof TownGame ? html`<button class="big" data-a="reset">Auto zum Start</button>` : ''}
@@ -189,6 +240,7 @@ export class App {
 
   private resume() {
     if (!this.game) return;
+    this.lostPads = [];
     this.game.paused = false;
     this.game.setEngineVolume(1);
     this.ui.className = 'hidden';

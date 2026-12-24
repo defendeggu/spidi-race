@@ -14,7 +14,7 @@ Ein Arcade-Rennspiel für den Browser oder als Windows-App im Geist von 90er-Jah
 |---|---|
 | ![Küstenstrasse](docs/kuestenstrasse.jpg) | ![Downtown](docs/downtown.jpg) |
 | **Speedway** | **Splitscreen** |
-| ![Speedway](docs/speedway-steilkurve.jpg) | ![Splitscreen](docs/splitscreen.jpg) |
+| ![Speedway](docs/speedway-steilkurve.jpg) | ![Splitscreen](docs/splitscreen-4.jpg) |
 | **Canyon Run (Offroad)** | **Waldtrail (Offroad)** |
 | ![Canyon Run](docs/canyon.jpg) | ![Waldtrail](docs/waldtrail.jpg) |
 | **Frühstückstisch (Micro)** | **Übungsfahrt in der Stadt** |
@@ -87,7 +87,7 @@ Ein Arcade-Rennspiel für den Browser oder als Windows-App im Geist von 90er-Jah
 - **Offroad**: echte Sprünge mit Flugphase, Untergründe Schotter, Sand, Schlamm und Wasser mit eigenem Grip, Federung, Staub- und Schlammpartikel
 - **Micro**: Spielzeugautos im Massstab 1:100 auf einem Frühstückstisch, gefahren aus der Vogelperspektive wie bei *Micro Machines*
 - **KI-Gegner**: 0 bis 7, in den Stärken Leicht, Mittel und Schwer
-- **Splitscreen** für 2 Spieler an einer Tastatur, Gamepads werden ebenfalls unterstützt
+- **Splitscreen** für 2 bis 4 Spieler in allen Spielarten (Autorennen, Kart-Rennen, Kart-Battle, Übungsstadt): zwei an der Tastatur, weitere mit Gamepads, oder alle mit Gamepads
 - **LAN-Multiplayer** mit bis zu 8 Autos, auch zusammen mit Splitscreen
 - **Permanente Rangliste** pro Strecke (beste Runde oder Rennzeit), aufrufbar im Hauptmenü
 - **HUD** mit Platzierung, Runden- und Bestzeiten, Tacho, Drehzahl und Minimap
@@ -149,7 +149,11 @@ Das Image ist zweistufig aufgebaut (Node 22). Beim Build laufen die Tests und de
 | Ton an/aus | `M` | |
 
 - Im Einzelspieler funktionieren WASD und die Pfeiltasten gleichzeitig.
-- Gamepads: Spieler 1 bekommt das erste angeschlossene Gamepad, Spieler 2 das zweite.
+- Gamepads werden automatisch verteilt, im Menü vor dem Start lässt sich das pro Spieler umstellen (**Steuerung**: Auto, WASD, Pfeiltasten, Gamepad 1–4):
+  - zu zweit: jeder eine Tastaturhälfte und dazu ein Gamepad, sofern angeschlossen
+  - zu dritt und zu viert: jeder ein Gamepad; reichen sie nicht, übernehmen die ersten Spieler die Tastatur (WASD, dann Pfeiltasten)
+  - Browser erkennen ein Gamepad erst, wenn darauf eine Taste gedrückt wurde
+  - fällt ein Gamepad während des Spiels aus, pausiert das Spiel; die anderen behalten ihre Geräte
 
   | Aktion | Xbox / Standard-Gamepad | PlayStation (PS3, PS4, PS5, Logitech Chillstream) |
   |---|---|---|
@@ -167,13 +171,13 @@ Das Image ist zweistufig aufgebaut (Node 22). Beim Build laufen die Tests und de
   Erkannt werden sowohl Gamepads mit Standard-Belegung als auch die rohe Linux-Belegung, die Firefox für manche Controller meldet (Xbox-Controller mit Triggern als Achsen, DualShock 3), ausserdem die Logitech-Belegung des Chillstream.
 - **PS3-Controller:** Unter Linux per USB oder Bluetooth direkt nutzbar (Treiber `hid-sony` ist im Kernel), in Chrome und Firefox. Unter Windows 11 gibt es keinen eingebauten Treiber: [DsHidMini](https://github.com/nefarius/DsHidMini) installieren und den Controller im *XInput*-Modus betreiben, dann erscheint er als Xbox-Controller. Den Browser erkennt das Gamepad erst nach dem ersten Tastendruck.
 - **Logitech Chillstream:** wie ein PS3-Controller gebaut und gleich belegt (✕ Gas, ○ Bremse, □ Handbremse, Select Kamera, △ Raketensprung bzw. Item). Er braucht keinen Treiber (Linux und Windows), wird in Chrome und Firefox erkannt und zeigt in der Steuerungshilfe die PlayStation-Symbole.
-- Viele Tastaturen erkennen nur eine begrenzte Zahl gleichzeitig gedrückter Tasten. Gehen im Splitscreen Eingaben verloren, hilft ein Gamepad für einen der beiden Spieler.
+- Viele Tastaturen erkennen nur eine begrenzte Zahl gleichzeitig gedrückter Tasten. Gehen im Splitscreen Eingaben verloren, hilft ein Gamepad für einen der Spieler an der Tastatur.
 - **Smartphone und Tablet (Touch):** Im Spiel erscheinen Bildschirm-Knöpfe für Spieler 1 – links ein Lenkfeld (Daumen auflegen und seitlich ziehen), rechts **Gas**, **Bremse** und **Drift**, in den Kart-Modi **Item**, oben Kamera und Pause. Am besten quer halten; das Spiel wechselt beim Start in den Vollbildmodus. Auf Touch-Geräten rechnet die Grafik mit geringerer Auflösung und ohne Kantenglättung, damit es flüssig läuft.
 - **Grafik:** Unten im Hauptmenü lässt sich die Grafik auf **Auto**, **Hoch** oder **Niedrig** stellen. Niedrig rechnet ohne Kantenglättung und mit geringerer Auflösung – hilft auf älteren Laptops. Auto ist auf Handys und Tablets niedrig, sonst hoch. Beim Umschalten lädt die Seite kurz neu. Für Neigungssteuerung bräuchte es HTTPS; sie ist noch nicht eingebaut.
 
 ## Kart-Rennen mit Items
 
-Hauptmenü → **Kart-Rennen mit Items**. Gefahren wird auf allen Strassen- und Offroad-Strecken (ausser dem Flughafen, der hat mit **Flughafen Kart** eine eigene kurvige Kartstrecke), allein oder zu zweit im Splitscreen, gegen bis zu 7 KI-Karts – oder im [Netzwerkspiel](#netzwerkspiel) mit allen im Haus.
+Hauptmenü → **Kart-Rennen mit Items**. Gefahren wird auf allen Strassen- und Offroad-Strecken (ausser dem Flughafen, der hat mit **Flughafen Kart** eine eigene kurvige Kartstrecke), allein oder zu zweit bis zu viert im Splitscreen, gegen bis zu 7 KI-Karts – oder im [Netzwerkspiel](#netzwerkspiel) mit allen im Haus.
 
 | Was | Details |
 |---|---|
@@ -189,7 +193,7 @@ Hauptmenü → **Kart-Rennen mit Items**. Gefahren wird auf allen Strassen- und 
 | Drift-Boost | Handbremse + Lenken ab ca. 30 km/h: der Drift lädt in drei Stufen (blaue, orange, violette Funken), beim Loslassen gibt es einen Turbo. Beim Driftstart hüpft das Kart – so springt man über Minen |
 | Rangliste | eigene Kart-Listen pro Strecke (Umschalter „Autos / Karts“ in der Rangliste) |
 
-**Battle in der Stadt** (im Kart-Menü umschalten, oder im [Netzwerkspiel](#netzwerkspiel) mit bis zu 8 Karts): allein oder zu zweit im Splitscreen, dazu 0–4 Computer-Karts, die über das Strassenraster zu den Boxen fahren und Jagd auf die anderen machen. Jedes Kart hat 3 Ballons (Anzeige oben rechts), jeder Treffer kostet einen, wer ins Hafenbecken fällt, verliert alle. Wer zuletzt noch Ballons hat, gewinnt – spätestens nach 3 Minuten (sonst gewinnt, wer mehr Ballons hat). Die ?-Boxen stehen auf jeder zweiten Kreuzung, Projektile prallen an den Gebäuden ab.
+**Battle in der Stadt** (im Kart-Menü umschalten, oder im [Netzwerkspiel](#netzwerkspiel) mit bis zu 8 Karts): allein oder zu zweit bis zu viert im Splitscreen, dazu 0–4 Computer-Karts, die über das Strassenraster zu den Boxen fahren und Jagd auf die anderen machen. Jedes Kart hat 3 Ballons (Anzeige oben rechts), jeder Treffer kostet einen, wer ins Hafenbecken fällt, verliert alle. Wer zuletzt noch Ballons hat, gewinnt – spätestens nach 3 Minuten (sonst gewinnt, wer mehr Ballons hat). Die ?-Boxen stehen auf jeder zweiten Kreuzung, Projektile prallen an den Gebäuden ab.
 
 Die Item-Logik (`shared/src/items.ts`) läuft ohne Browser und deterministisch; im Netzwerkspiel läuft sie auf dem Server.
 
@@ -207,8 +211,8 @@ Hauptmenü → **Übungsfahrt in der Stadt**. Gedacht für Kinder und alle, die 
 | Start | auf dem Übungsplatz (gelbe Startfelder) neben Slalom und Pylonenkreis |
 | Autos | Familienauto, Taxi, Polizeiauto, Feuerwehr: gutmütig, viel Grip, Spitze ca. 65 km/h (Feuerwehr etwas langsamer). Kaito ZX: Formelwagen mit ca. 90 km/h für Fortgeschrittene. Dazu alle anderen Autos des Spiels in gezähmter Stadt-Version |
 | Allein | Bei Sterne sammeln und Einparken wählt man **5, 10 oder 20 Ziele**. Nach einem Countdown läuft die Zeit, bis alle geschafft sind. Die Zeit kommt in die **Rangliste** („Stadt: Sterne“ bzw. „Stadt: Einparken“, getrennt nach Anzahl) |
-| Duell | Zu zweit im Splitscreen mit Sternen oder Einparken: Start in **entgegengesetzten Ecken** der Stadt, beide jagen **dasselbe Ziel**, das ungefähr gleich weit (Strassenweg) von beiden entfernt erscheint. Wer zuerst dort ist, bekommt den Punkt. Nach **3 Minuten** gewinnt, wer mehr Punkte hat (kein Eintrag in der Rangliste). Scheidet einer aus, fährt der andere weiter und gewinnt |
-| Frei fahren | allein oder zu zweit ohne Ziel und ohne Zeit |
+| Duell | Zu zweit im Splitscreen mit Sternen oder Einparken: Start in **entgegengesetzten Ecken** der Stadt, beide jagen **dasselbe Ziel**, das ungefähr gleich weit (Strassenweg) von beiden entfernt erscheint. Wer zuerst dort ist, bekommt den Punkt. Nach **3 Minuten** gewinnt, wer mehr Punkte hat (kein Eintrag in der Rangliste). Scheidet einer aus, fährt der andere weiter und gewinnt. **Zu dritt und zu viert** startet jeder in einer eigenen Ecke (beim Einparken alle nebeneinander auf dem Übungsplatz), und es gewinnt der Beste, der noch dabei ist |
+| Frei fahren | allein oder bis zu viert ohne Ziel und ohne Zeit |
 | Wohnwagen | Auf dem Parkplatz beim Flughafen steht ein Wohnwagen. **Roki**, der weisse Pickup und der Camper kuppeln ihn an, wenn sie **rückwärts an die Deichsel** fahren. Mit Wohnwagen geht es etwas gemächlicher; beim Sprung über eine Rampe und beim Raketensprung **fliegt er mit**. Auf **demselben Parkfeld** anhalten, und er ist wieder abgekuppelt |
 | Flachdächer | Wer springt, kann auf **Flachdächern** landen und darauf herumfahren: Supermarkt, Feuerwache, Polizeistation, Geschäfts- und Backsteinhäuser, Hochhäuser. Über die Dachkante geht es wieder hinunter. Auf Spitzdächern landet man nicht, man rutscht daneben auf die Strasse |
 | Aufgaben | **Frei fahren** · **Sterne sammeln**: ein Stern auf einer Lichtsäule, oben zeigt ein Pfeil die Richtung; der nächste Stern erscheint mindestens rund 220 m entfernt · **Einparken**: ein Parkfeld leuchtet mit derselben hohen Lichtsäule, meist auf einem anderen der 5 Parkplätze; gerade hineinfahren (vorwärts oder rückwärts) und kurz stehen bleiben |
@@ -351,7 +355,7 @@ scripts/  Asset-Download
 
 - **Physik**: ein eigenes, deterministisches Arcade-Modell (Einspurmodell mit Grip-Limit). Derselbe Code läuft im Browser und auf dem Server. Der Fahrkern `driveCar` ist für Strecken und Stadt gleich, nur der Rand unterscheidet sich: Leitplanken entlang des Splines bzw. Gebäude, Bäume und Pylonen in der Stadt.
 - **Strecken**: Die Strasse ist ein Spline mit einem Kontrollpunkt etwa alle 2 m. Strassenbelag, Bankette, Leitplanken und Gelände werden daraus erzeugt, die Szenerie wird mit festem Zufalls-Seed verteilt.
-- **Rendering**: Bäume, Felsen und Häuser sind InstancedMeshes, so bleibt die Zahl der Draw Calls auch mit tausenden Objekten klein. Der Splitscreen nutzt einen einzigen Renderer mit zwei Scissor-Viewports.
+- **Rendering**: Bäume, Felsen und Häuser sind InstancedMeshes, so bleibt die Zahl der Draw Calls auch mit tausenden Objekten klein. Der Splitscreen nutzt einen einzigen Renderer mit bis zu vier Scissor-Viewports. Bei 3 und 4 Ansichten sinkt die Auflösung automatisch in Schritten (bis 60 %), solange die Bildrate unter etwa 45 Bildern pro Sekunde liegt.
 
 ## Versionierung
 

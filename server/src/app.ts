@@ -32,6 +32,8 @@ const SECURITY_HEADERS = {
 
 /** POSTs to the leaderboard per IP and minute. */
 const POSTS_PER_MINUTE = 10;
+/** results per POST: one per local player of a splitscreen race */
+const MAX_ENTRIES = 4;
 
 export interface AppOptions {
   staticDir: string;
@@ -84,7 +86,7 @@ export function createApp({ staticDir, dataDir }: AppOptions) {
     req.on('end', () => {
       try {
         const data = JSON.parse(body);
-        const entries = Array.isArray(data?.entries) ? data.entries.slice(0, 2) : [];
+        const entries = Array.isArray(data?.entries) ? data.entries.slice(0, MAX_ENTRIES) : [];
         json(res, 200, { ranks: leaderboard.add(entries) });
       } catch {
         json(res, 400, { error: 'invalid json' });

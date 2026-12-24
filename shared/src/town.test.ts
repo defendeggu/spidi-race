@@ -351,6 +351,53 @@ describe('practice session', () => {
     expect(total).toBe(1);
     expect(s.scores[0] + s.scores[1]).toBe(1);
   });
+
+  it('three and four players: a corner each, on free streets', () => {
+    const spots = [0, 1, 2, 3].map((k) => town.duelSpawn(k));
+    for (const [k, p] of spots.entries()) {
+      expect(town.isFree(p.x, p.z, 2)).toBe(true);
+      // the same distance from the centre for everybody, far away from the others
+      expect(Math.hypot(p.x, p.z)).toBeCloseTo(Math.hypot(spots[0].x, spots[0].z));
+      for (const o of spots.slice(k + 1)) expect(Math.hypot(o.x - p.x, o.z - p.z)).toBeGreaterThan(500);
+      // full throttle straight ahead: the street is free
+      const c = createTownCar('p', p);
+      for (let i = 0; i < 60 * 5; i++) stepCarTown(c, getCar('familie'), FULL, town, DT);
+      const ahead = (c.x - p.x) * Math.sin(p.heading) + (c.z - p.z) * Math.cos(p.heading);
+      expect(ahead).toBeGreaterThan(40);
+      expect(Math.hypot(c.x - p.x, c.z - p.z) - ahead).toBeLessThan(1);
+      // the practice square has room for four as well
+      const q = town.spawn(k);
+      expect(town.isFree(q.x, q.z, 2)).toBe(true);
+    }
+  });
+
+  it('three and four players: goals are about equally far from everybody still driving', () => {
+    for (const task of ['stars', 'parking'] as const) for (const n of [3, 4]) for (const seed of [1, 2, 3, 4, 5]) {
+      const s = new TownSession(town, task, n, 5, seed);
+      const cars = Array.from({ length: n }, (_, k) => createTownCar(`p${k}`, s.spawn(k)));
+      s.begin(cars);
+      const t = s.trackers[0].target!;
+      expect(s.trackers.every((x) => x.target!.x === t.x && x.target!.z === t.z)).toBe(true);
+      const ways = cars.map((c) => Math.abs(t.x - c.x) + Math.abs(t.z - c.z));
+      expect(Math.max(...ways) - Math.min(...ways)).toBeLessThanOrEqual(100);
+      expect(Math.min(...ways)).toBeGreaterThan(80);
+    }
+  });
+
+  it('three and four players: the best one still driving wins, a shared top score is a draw', () => {
+    const result = (scores: number[], out: number[] = []) => {
+      const s = new TownSession(town, 'stars', scores.length, 5, 1);
+      scores.forEach((x, k) => (s.scores[k] = x));
+      out.forEach((k) => s.knockOut(k));
+      return s.result().winner;
+    };
+    expect(result([1, 2, 4, 3])).toBe(2);
+    expect(result([1, 2, 4, 3], [2])).toBe(3);
+    expect(result([1, 4, 4, 3])).toBe(-1);
+    expect(result([1, 4, 4, 3], [1])).toBe(2);
+    expect(result([2, 2, 5])).toBe(2);
+    expect(result([1, 2, 3], [0, 1, 2])).toBe(-1);
+  });
 });
 
 describe('falling into the water, the cemetery and pedestrians', () => {

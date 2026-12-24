@@ -8,7 +8,8 @@ import {
 } from '@spidi/shared';
 import { audio, EngineVoice } from './audio';
 import { raceSpec } from './cheats';
-import { Hud, type MapDot } from './hud';
+import { Hud, RaceOverview, type MapDot } from './hud';
+import { freeView, hudView } from './hudView';
 import { input, type KeyMap } from './input';
 import type { Net } from './net';
 import { ChaseCamera, TOPDOWN_MODE, viewForSpec } from './render/cameras';
@@ -17,6 +18,7 @@ import { Particles } from './render/particles';
 import { carColor, CarVisual } from './render/carModel';
 import { getWorld, type World } from './render/world';
 import { renderViewports, type Viewport } from './renderer';
+import { viewPan, viewRect, viewVolume } from './splitLayout';
 
 const STEP = 1 / 60;
 
@@ -28,8 +30,8 @@ const INTERP_DELAY = 110;
 export interface LocalPlayerCfg {
   slotId: string;
   keymap: KeyMap;
-  /** n-th connected gamepad (not the raw Gamepad.index) */
-  pad: number;
+  /** local player from 0: gamepad and touch controls belong to the seat (see input.assign) */
+  seat: number;
 }
 
 export interface GameOptions {
@@ -93,6 +95,8 @@ export class Game {
   cheated = false;
   /** HUD containers of this game (one per player) */
   private holders: HTMLElement[] = [];
+  /** big map in the free quarter (three players) */
+  private overview: RaceOverview | null = null;
   private particles = new Particles();
   /** landings during the last fixed steps (for HUD, sound and dust) */
   private landings: { car: GameCar; airTime: number; hit: number }[] = [];
@@ -146,22 +150,23 @@ export class Game {
       this.itemVisuals = new ItemVisuals(this.world.dynamic, this.items, new Map(this.cars.map((c) => [c.slot.id, c.visual])), this.particles);
     }
 
-    const split = opts.locals.length > 1;
+    const views = opts.locals.length;
     opts.locals.forEach((cfg, k) => {
       const car = this.cars.find((c) => c.slot.id === cfg.slotId)!;
-      const holder = document.createElement('div');
-      holder.className = 'hud-view';
-      holder.style.top = split ? `${k * 50}%` : '0';
-      holder.style.height = split ? '50%' : '100%';
-      hudLayer.appendChild(holder);
+      const holder = hudView(hudLayer, k, views);
       this.holders.push(holder);
-      const hud = new Hud(holder, this.track, cfg.slotId, split);
+      const hud = new Hud(holder, this.track, cfg.slotId, views);
       const pitch = car.spec.class === 'micro' ? 1.7 : car.spec.class === 'kart' ? 1.35 : 1;
-      const voice = audio.ctx ? new EngineVoice(split ? (k === 0 ? -0.45 : 0.45) : 0, split ? 0.75 : 1, pitch) : null;
+      const voice = audio.ctx ? new EngineVoice(viewPan(k, views), viewVolume(views), pitch) : null;
       // karts: the driver's big helmet would block the normal chase view; the camper is tall
       const view = viewForSpec(car.spec, car.visual.height, car.spec.class === 'kart');
       this.players.push({ car, cfg, cam: new ChaseCamera(this.track.def.camera === 'topdown' ? TOPDOWN_MODE : 0, view), hud, voice, wrongWay: 0, impactCooldown: 0 });
     });
+    const free = freeView(hudLayer, views);
+    if (free) {
+      this.holders.push(free);
+      this.overview = new RaceOverview(free, this.track);
+    }
 
     if (opts.net) {
       this.offNet = opts.net.on((m) => this.onNet(m));
@@ -216,20 +221,20 @@ export class Game {
   }
 
   private frame(dt: number, now: number) {
-    const padPause = this.players.map((p) => input.consumePad(p.cfg.pad, 'pause')).some(Boolean);
+    const padPause = this.players.map((p) => input.consumePad(p.cfg.seat, 'pause')).some(Boolean);
     if (input.consume(['Escape']) || padPause || input.consumeTouch('pause')) this.onPause?.();
     if (input.consume(['KeyM'])) {
       const m = audio.toggleMute();
       for (const p of this.players) p.hud.flash(m ? 'Ton aus' : 'Ton an', 1);
     }
     for (const p of this.players) {
-      const touch = p.cfg.pad === 0;
-      if (input.consume(p.cfg.keymap.camera) || input.consumePad(p.cfg.pad, 'camera') || (touch && input.consumeTouch('camera'))) {
+      const touch = p.cfg.seat === 0;
+      if (input.consume(p.cfg.keymap.camera) || input.consumePad(p.cfg.seat, 'camera') || (touch && input.consumeTouch('camera'))) {
         p.cam.cycle();
         p.hud.showCameraMode(p.cam.mode);
       }
       if (this.items) {
-        const fire = input.consume(p.cfg.keymap.item) || input.consumePad(p.cfg.pad, 'item') || (touch && input.consumeTouch('item'));
+        const fire = input.consume(p.cfg.keymap.item) || input.consumePad(p.cfg.seat, 'item') || (touch && input.consumeTouch('item'));
         const entry = this.race.entry(p.car.slot.id);
         if (fire && this.race.started && !entry?.finished && !this.paused) {
           if (this.opts.net && this.mirror) {
@@ -274,7 +279,7 @@ export class Game {
       const player = this.players.find((p) => p.car === c);
       const entry = race.entry(c.slot.id);
       let inp = NO_INPUT;
-      if (player && !entry?.finished && !this.paused) inp = input.carInput(player.cfg.keymap, player.cfg.pad);
+      if (player && !entry?.finished && !this.paused) inp = input.carInput(player.cfg.keymap, player.cfg.seat);
       else if (c.ai || entry?.finished) {
         c.ai ??= new AIDriver(c.slot.grid + 99, 0.85);
         inp = started ? c.ai.update(s, c.spec, this.track, dt, states) : NO_INPUT;
@@ -391,7 +396,6 @@ export class Game {
     }
 
     const views: Viewport[] = [];
-    const split = this.players.length > 1;
     const dots: MapDot[] = this.cars.map((c) => ({ x: c.state.x, z: c.state.z, color: c.color, self: false }));
     const shots: MapDot[] = this.items?.projectiles.map((p) => ({ x: p.x, z: p.z, color: '#ff3030', self: false, small: true })) ?? [];
     this.players.forEach((pl, k) => {
@@ -399,22 +403,24 @@ export class Game {
       const v = forwardSpeed(s);
       tmp.copy(c.visual.group.position);
       pl.cam.update(tmp, c.renderHeading, c.visual.up, v, dt);
-      views.push({ camera: pl.cam.camera, rect: split ? [0, k * 0.5, 1, 0.5] : [0, 0, 1, 1] });
+      views.push({ camera: pl.cam.camera, rect: viewRect(k, this.players.length) });
 
       const along = Math.sin(s.heading) * this.track.tx[s.idx] + Math.cos(s.heading) * this.track.tz[s.idx];
       pl.wrongWay = along < -0.2 && this.race.started ? pl.wrongWay + dt : 0;
       const myDots = [...dots.map((d, i) => ({ ...d, self: this.cars[i] === c })), ...shots];
       pl.hud.update(this.race, v, s.gear, s.rpm, myDots, pl.wrongWay > 1.2, dt, this.items?.kart(c.slot.id));
-      updateRocketHud(pl.hud.root, c.spec, s, pl.cfg.keymap, k === 0);
+      updateRocketHud(pl.hud.root, c.spec, s, pl.cfg);
 
       const rough = s.airborne ? 0 : SURFACE_PROPS[this.track.surfaceAt(s.idx)].rough;
       pl.voice?.update(s.rpm, s.throttle, s.skid * Math.min(1, Math.abs(v) / 8), rough * Math.min(1, Math.abs(v) / 25));
       pl.impactCooldown -= dt;
       if (s.impact > 3 && pl.impactCooldown <= 0) {
-        audio.crash(s.impact, split ? (k === 0 ? -0.45 : 0.45) : 0);
+        audio.crash(s.impact, viewPan(k, this.players.length));
         pl.impactCooldown = 0.25;
       }
     });
+    const own = new Set(this.players.map((p) => p.car));
+    this.overview?.update(this.race, [...dots.map((d, i) => ({ ...d, self: own.has(this.cars[i]) })), ...shots], [...own].map((c) => c.slot.id));
     // own name tag is hidden for the player looking through that car
     for (const c of this.cars) c.visual.setLabelVisible(!this.players.some((p) => p.car === c) && !c.slot.isAI);
     renderViewports(this.world.scene, views);

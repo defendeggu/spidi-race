@@ -8,7 +8,8 @@ import {
 } from '@spidi/shared';
 import { audio, EngineVoice } from './audio';
 import { townSpec } from './cheats';
-import { input, padKindAt, type KeyMap } from './input';
+import { freeView, hudView } from './hudView';
+import { input, type KeyMap } from './input';
 import { ChaseCamera, TOPDOWN_MODE, viewForCar, viewForSpec, type ChaseView } from './render/cameras';
 import { Particles } from './render/particles';
 import { CaravanVisual, towBar } from './render/caravan';
@@ -16,7 +17,8 @@ import { AmbulanceVisual } from './render/hospital';
 import { carColor, CarVisual } from './render/carModel';
 import { getTownWorld, type TownWorld } from './render/townWorld';
 import { renderViewports, type Viewport } from './renderer';
-import { TownHud, type TownDot } from './townHud';
+import { viewPan, viewRect, viewVolume } from './splitLayout';
+import { TownHud, TownMapCanvas, type TownDot } from './townHud';
 
 const STEP = 1 / 60;
 const UP = { x: 0, y: 1, z: 0 };
@@ -33,15 +35,15 @@ function groundNormal(town: TownMap, x: number, z: number) {
   normal.z = -hz / l;
   return normal;
 }
-const GOAL_COLORS = ['#ffd400', '#36d1ff'];
+const GOAL_COLORS = ['#ffd400', '#36d1ff', '#ff6ad5', '#7dff5a'];
 const PRAISE = ['Super!', 'Toll gemacht!', 'Klasse!', 'Prima!', 'Weiter so!'];
 
 export interface TownPlayerCfg {
   name: string;
   carId: string;
   keymap: KeyMap;
-  /** n-th connected gamepad */
-  pad: number;
+  /** local player from 0: gamepad and touch controls belong to the seat (see input.assign) */
+  seat: number;
 }
 
 export interface TownOptions {
@@ -132,7 +134,7 @@ function parkingGoal(color: string) {
   return g;
 }
 
-/** Free driving in the practice town: 1–2 players, optional stars / parking goals and slow traffic. */
+/** Free driving in the practice town: 1–4 players, optional stars / parking goals and slow traffic. */
 export class TownGame {
   private world: TownWorld;
   private players: TownPlayer[] = [];
@@ -168,6 +170,8 @@ export class TownGame {
   paused = false;
   /** HUD containers of this game (one per player) */
   private holders: HTMLElement[] = [];
+  /** big map in the free quarter (three players) */
+  private overview: TownMapCanvas | null = null;
   onPause: (() => void) | null = null;
   /** called a moment after a solo run or duel has ended */
   onFinish: ((result: TownResult) => void) | null = null;
@@ -177,7 +181,7 @@ export class TownGame {
     if (import.meta.env.DEV) (window as unknown as { townGame?: TownGame }).townGame = this;
     this.world = getTownWorld();
     const town = this.world.town;
-    const split = opts.players.length > 1;
+    const views = opts.players.length;
     this.session = new TownSession(town, opts.task, opts.players.length, opts.goals, Math.floor(Math.random() * 1e9));
     const duel = this.session.mode === 'duel';
     opts.players.forEach((cfg, k) => {
@@ -187,13 +191,9 @@ export class TownGame {
       const visual = new CarVisual(spec);
       if (canTow(spec)) visual.group.add(towBar(spec.shape.length));
       this.world.dynamic.add(visual.group);
-      const holder = document.createElement('div');
-      holder.className = 'hud-view';
-      holder.style.top = split ? `${k * 50}%` : '0';
-      holder.style.height = split ? '50%' : '100%';
-      hudLayer.appendChild(holder);
+      const holder = hudView(hudLayer, k, views);
       this.holders.push(holder);
-      // in a duel both chase the same (gold) goal, so only one is drawn
+      // in a duel all chase the same (gold) goal, so only one is drawn
       const color = duel ? GOAL_COLORS[0] : GOAL_COLORS[k];
       const goal = opts.task === 'parking' ? parkingGoal(color) : starGoal(color);
       goal.visible = false;
@@ -205,13 +205,18 @@ export class TownGame {
         cfg, spec, state, visual, color: carColor(spec), renderHeading: state.heading,
         prev: { x: state.x, y: state.y, z: state.z, heading: state.heading },
         cam: new ChaseCamera(0, view), view,
-        hud: new TownHud(holder, town, opts.task, duel, cfg.keymap, split),
-        voice: audio.ctx ? new EngineVoice(split ? (k === 0 ? -0.45 : 0.45) : 0, split ? 0.75 : 1, pitch) : null,
+        hud: new TownHud(holder, town, opts.task, duel, cfg.keymap, views),
+        voice: audio.ctx ? new EngineVoice(viewPan(k, views), viewVolume(views), pitch) : null,
         tasks: this.session.trackers[k],
         goal, lastInput: NO_INPUT, impactCooldown: 0, caravanHint: false,
       });
       this.fouls.push(new FoulWatch());
     });
+    const free = freeView(hudLayer, views);
+    if (free) {
+      this.holders.push(free);
+      this.overview = new TownMapCanvas(free, town, 480);
+    }
     this.world.dynamic.add(this.particles.points);
     this.trailer = new Trailer(town);
     this.saveTrailerPrev();
@@ -219,7 +224,7 @@ export class TownGame {
     this.session.begin(this.players.map((p) => p.state));
     this.showGoals();
 
-    this.traffic = new Traffic(opts.traffic, Math.floor(Math.random() * 1e9), [0, 1].map((k) => this.session.spawn(k)));
+    this.traffic = new Traffic(opts.traffic, Math.floor(Math.random() * 1e9), Array.from({ length: Math.max(2, views) }, (_, k) => this.session.spawn(k)));
     const base = getCar('familie');
     for (const car of this.traffic.cars) {
       const spec: CarSpec = { ...base, id: car.state.id, model: car.model, keepPaint: true, shape: { ...base.shape, length: car.model === 'delivery' ? 4.9 : 4.4 } };
@@ -291,7 +296,7 @@ export class TownGame {
 
   private frame(dt: number) {
     this.clock += dt;
-    const padPause = this.players.map((p) => input.consumePad(p.cfg.pad, 'pause')).some(Boolean);
+    const padPause = this.players.map((p) => input.consumePad(p.cfg.seat, 'pause')).some(Boolean);
     if (input.consume(['Escape']) || padPause || input.consumeTouch('pause')) this.onPause?.();
     if (input.consume(['KeyM'])) {
       const m = audio.toggleMute();
@@ -299,7 +304,7 @@ export class TownGame {
     }
     if (input.consume(['KeyH'])) for (const p of this.players) p.hud.toggleHelp();
     for (const p of this.players) {
-      if (input.consume(p.cfg.keymap.camera) || input.consumePad(p.cfg.pad, 'camera') || (p.cfg.pad === 0 && input.consumeTouch('camera'))) {
+      if (input.consume(p.cfg.keymap.camera) || input.consumePad(p.cfg.seat, 'camera') || (p.cfg.seat === 0 && input.consumeTouch('camera'))) {
         p.cam.cycle();
         p.hud.showCameraMode(p.cam.mode);
       }
@@ -324,7 +329,7 @@ export class TownGame {
       p.prev.y = s.y;
       p.prev.z = s.z;
       p.prev.heading = s.heading;
-      p.lastInput = input.carInput(p.cfg.keymap, p.cfg.pad);
+      p.lastInput = input.carInput(p.cfg.keymap, p.cfg.seat);
       const phase = this.session.phase;
       // engines can be revved during the countdown; after the end the cars roll to a stop
       if (phase === 'countdown') idleCar(s, p.lastInput, dt);
@@ -424,7 +429,7 @@ export class TownGame {
     }
   }
 
-  /** Player k's run is over (it does not count); in a duel the other one drives on. */
+  /** Player k's run is over (it does not count); in a duel the others drive on. */
   private knockOut(k: number, reason: OutReason) {
     if (!this.session.playing(k)) return;
     this.session.knockOut(k, reason);
@@ -454,8 +459,8 @@ export class TownGame {
       count = `${sym} ${se.scores[0]} / ${se.goals}`;
       time = formatTime(Math.max(0.0001, se.time));
     } else if (se.mode === 'duel') {
-      const other = 1 - k;
-      count = `${sym} ${se.scores[k]} : ${se.scores[other]}`;
+      // three and four players: the others are in the list below
+      count = se.scores.length === 2 ? `${sym} ${se.scores[k]} : ${se.scores[1 - k]}` : `${sym} ${se.scores[k]}`;
       const r = Math.ceil(se.remaining);
       time = `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`;
     }
@@ -510,7 +515,6 @@ export class TownGame {
       this.lastBeep = 0;
       audio.beep(880, 0.6);
     }
-    const split = this.players.length > 1;
     const pos = new THREE.Vector3();
     for (const p of this.players) {
       const s = p.state;
@@ -544,7 +548,7 @@ export class TownGame {
       const v = forwardSpeed(s);
       pos.copy(p.visual.group.position);
       p.cam.update(pos, p.renderHeading, p.visual.up, v, dt);
-      views.push({ camera: p.cam.camera, rect: split ? [0, k * 0.5, 1, 0.5] : [0, 0, 1, 1] });
+      views.push({ camera: p.cam.camera, rect: viewRect(k, this.players.length) });
 
       const t = p.tasks.target;
       let arrow: number | null = null, dist = 0;
@@ -563,18 +567,25 @@ export class TownGame {
         myDots.push({ x: t.x, z: t.z, color: this.session.mode === 'duel' ? GOAL_COLORS[0] : GOAL_COLORS[k], kind: 'target' });
       }
       if (this.session.phase === 'finished' || !this.session.playing(k)) arrow = null;
-      p.hud.update(v, s.gear, this.status(k), arrow, dist, p.tasks.parkProgress, p.lastInput, padKindAt(p.cfg.pad), myDots, dt);
-      updateRocketHud(p.hud.root, this.driveSpec(k), s, p.cfg.keymap, k === 0);
+      p.hud.update(v, s.gear, this.status(k), arrow, dist, p.tasks.parkProgress, p.lastInput, input.padKind(p.cfg.seat), myDots, dt);
+      updateRocketHud(p.hud.root, this.driveSpec(k), s, p.cfg);
+      if (se.mode === 'duel' && this.players.length > 2) {
+        p.hud.updateScores(this.players.map((o, i) => ({ name: o.cfg.name, color: o.color, score: se.scores[i], out: !se.playing(i), me: o === p })));
+      }
 
       // the engine sound rumbles on rough ground like on the offroad tracks (tracks, grass, offroad park)
       const rough = s.airborne ? 0 : this.world.town.roughAt(s.x, s.z);
       p.voice?.update(s.rpm, s.throttle, s.skid * Math.min(1, Math.abs(v) / 8), rough * Math.min(1, Math.abs(v) / 25));
       p.impactCooldown -= dt;
       if (s.impact > 3 && p.impactCooldown <= 0) {
-        audio.crash(s.impact, split ? (k === 0 ? -0.45 : 0.45) : 0);
+        audio.crash(s.impact, viewPan(k, this.players.length));
         p.impactCooldown = 0.25;
       }
     });
+    if (this.overview) {
+      const goals = this.players.filter((p) => p.goal.visible).map((p): TownDot => ({ x: p.goal.position.x, z: p.goal.position.z, color: GOAL_COLORS[0], kind: 'target' }));
+      this.overview.draw([...trafficDots, ...this.players.map((p): TownDot => ({ x: p.state.x, z: p.state.z, color: p.color, kind: 'self' })), ...goals]);
+    }
     renderViewports(this.world.scene, views);
   }
 

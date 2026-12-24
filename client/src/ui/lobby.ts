@@ -1,12 +1,11 @@
 import { BATTLE_BOT_NAMES, BATTLE_MAX_KARTS, getCar, KART_TRACKS, MAX_CARS, RACE_TRACKS, type CarClass, type LobbySettings, type ServerMsg } from '@spidi/shared';
 import { BattleGame } from '../battleGame';
 import { Game, type LocalPlayerCfg } from '../game';
-import { KEYMAPS, SOLO_KEYMAP } from '../input';
 import { shareHost } from '../desktop';
 import { Net } from '../net';
 import type { App } from './app';
 import { html } from './html';
-import { playerActions, playerPanel, settingsActions, settingsBlock } from './widgets';
+import { playerActions, playerPanels, settingsActions, settingsBlock } from './widgets';
 
 
 /** The car class of the lobby: karts in a kart race, otherwise the track's class. */
@@ -108,12 +107,11 @@ function onNet(app: App, m: ServerMsg) {
     const me = app.net!.clientId;
     const mine = m.slots.filter((s) => s.ownerId === me && !s.isAI).sort((a, b) => a.id.localeCompare(b.id));
     if (mine.length === 0) return;
-    const locals: LocalPlayerCfg[] = mine.map((s, k) => ({
-      slotId: s.id, keymap: mine.length === 1 ? SOLO_KEYMAP : KEYMAPS[k], pad: k,
-    }));
+    const controls = app.takeControls(mine.length);
+    const locals: LocalPlayerCfg[] = mine.map((s, k) => ({ slotId: s.id, ...controls[k] }));
     if (m.battle) {
       app.runGame(new BattleGame(app.hudLayer, {
-        players: mine.map((s, k) => ({ name: s.name, carId: s.carId, keymap: locals[k].keymap, pad: k, slotId: s.id })),
+        players: mine.map((s, k) => ({ name: s.name, carId: s.carId, ...locals[k] })),
         bots: 0, net: app.net!, slots: m.slots,
       }));
       return;
@@ -183,7 +181,7 @@ export function showLobby(app: App) {
       </div>
       ${me && !racing ? html`
         <h3>Dein ${cls === 'kart' ? 'Kart' : 'Fahrzeug'} für dieses Rennen</h3>
-        <div class="players">${me.players.map((_, k) => playerPanel(app, k, cls))}</div>` : ''}
+        ${playerPanels(app, me.players.length, cls)}` : ''}
       ${app.lobbyNotice ? html`<div class="notice">${app.lobbyNotice}</div>` : ''}
       ${racing ? html`<p class="hint">Ein Rennen läuft gerade${me?.racing ? '' : ' – du fährst beim nächsten Rennen mit'}.</p>` : ''}
       <div class="row">
@@ -196,6 +194,7 @@ export function showLobby(app: App) {
               <button class="${me?.ready ? 'sel' : 'go'}" data-a="ready">${me?.ready ? '✔ Bereit – zurücknehmen' : 'Bereit ✔'}</button>`}
       </div>
     </div>`);
+  app.onPads = () => showLobby(app);
   // name changes and vehicle choice go to the server right away
   const actions = playerActions(app, () => {
     net.send({ type: 'join', players: app.lobbyPlayers(cls) });

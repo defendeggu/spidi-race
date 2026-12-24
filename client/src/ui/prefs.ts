@@ -1,5 +1,7 @@
 import { TRACK_DEFS, type CarClass, type LobbyPlayer, type TownTask } from '@spidi/shared';
+import { DEVICE_CHOICES, type DeviceChoice } from '../devices';
 import type { PadThrottle } from '../padMapping';
+import { MAX_LOCAL } from '../splitLayout';
 
 /** a player's preferences: carId is the road car, offroadCarId / microCarId / townCarId the cars of the other classes */
 export type PlayerPref = LobbyPlayer & { offroadCarId?: string; microCarId?: string; townCarId?: string; kartCarId?: string };
@@ -13,19 +15,24 @@ export type TrafficLevel = 'off' | 'few' | 'many';
 export type GraphicsLevel = 'auto' | 'high' | 'low';
 
 export interface Prefs {
+  /** always MAX_LOCAL entries */
   players: PlayerPref[];
+  /** chosen device per player */
+  devices: DeviceChoice[];
+  /** players of a splitscreen car race (2–4) */
+  splitPlayers: number;
   trackId: string;
   laps: number;
   aiCount: number;
   aiSkill: number;
   onlineLocal: number;
-  /** practice town: players (1/2), task and traffic level */
+  /** practice town: players (1–4), task and traffic level */
   townPlayers: number;
   townTask: TownTask;
   townTraffic: TrafficLevel;
   /** goals of a solo run (5 / 10 / 20) */
   townGoals: number;
-  /** kart race: players (1/2) and track (road and offroad tracks only) */
+  /** kart race: players (1–4) and track (road and offroad tracks only) */
   kartPlayers: number;
   kartTrackId: string;
   /** kart race on a track or battle in the town, and the number of battle bots */
@@ -56,24 +63,40 @@ export const SKILLS = [
 
 const KEY = 'spidi-race-prefs';
 
-export function loadPrefs(): Prefs {
+/** Saved settings completed with the defaults (older versions stored only two players). */
+export function completePrefs(saved: Partial<Prefs> = {}): Prefs {
   const def: Prefs = {
     players: [
       { name: 'Spieler 1', carId: 'falcone', offroadCarId: 'bergziege', microCarId: 'blitz', townCarId: 'familie', kartCarId: 'kart-oobi' },
       { name: 'Spieler 2', carId: 'kaito', offroadCarId: 'raider', microCarId: 'flitzer', townCarId: 'polizei', kartCarId: 'kart-ooli' },
+      { name: 'Spieler 3', carId: 'aventador', offroadCarId: 'baron', microCarId: 'rakete', townCarId: 'feuerwehr', kartCarId: 'kart-oodi' },
+      { name: 'Spieler 4', carId: 'sturmvogel', offroadCarId: 'hilux', microCarId: 'flitzer', townCarId: 'taxi', kartCarId: 'kart-oozi' },
     ],
+    devices: Array(MAX_LOCAL).fill('auto'), splitPlayers: 2,
     trackId: TRACK_DEFS[0].id, laps: 2, aiCount: 4, aiSkill: 0.93, onlineLocal: 1,
     townPlayers: 1, townTask: 'stars', townTraffic: 'few', townGoals: 10,
     kartPlayers: 1, kartTrackId: 'alpenpass', kartMode: 'race', kartBots: 3,
     graphics: 'auto', padThrottle: 'buttons',
   };
+  const p = { ...def, ...saved };
+  const count = (v: unknown, min: number, max = MAX_LOCAL) => Math.max(min, Math.min(max, Math.round(Number(v)) || min));
+  return {
+    ...p,
+    players: def.players.map((d, k) => ({ ...d, ...saved.players?.[k] })),
+    devices: def.devices.map((d, k) => DEVICE_CHOICES.find((c) => c === saved.devices?.[k]) ?? d),
+    splitPlayers: count(p.splitPlayers, 2), townPlayers: count(p.townPlayers, 1), kartPlayers: count(p.kartPlayers, 1),
+    onlineLocal: count(p.onlineLocal, 1, 2),
+  };
+}
+
+export function loadPrefs(): Prefs {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...def, ...JSON.parse(raw) };
+    if (raw) return completePrefs(JSON.parse(raw) ?? {});
   } catch {
     /* storage unavailable */
   }
-  return def;
+  return completePrefs();
 }
 
 export function savePrefs(p: Prefs) {

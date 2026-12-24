@@ -34,7 +34,9 @@ export function battleSpawn(k: number): Spot {
   const nodes = [[2, 3], [7, 6], [2, 7], [7, 2], [4, 5], [5, 4], [3, 8], [6, 1]];
   const [a, b] = nodes[k % nodes.length];
   const x = LINES[a], z = LINES[b];
-  return { x, z, heading: Math.atan2(-x, -z) };
+  // on the diagonal the middle lies exactly behind the corner's traffic light: along the street instead
+  const diagonal = Math.abs(Math.abs(x) - Math.abs(z)) < 1;
+  return { x, z, heading: diagonal ? Math.atan2(-x, 0) : Math.atan2(-x, -z) };
 }
 
 export class BattleSession {

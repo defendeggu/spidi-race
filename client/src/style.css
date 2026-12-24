@@ -29,7 +29,8 @@ html, body {
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: center;
+  /* safe: a menu higher than the window can be scrolled from its very top */
+  align-items: safe center;
   justify-content: center;
   padding: 16px;
   overflow: auto;
@@ -108,6 +109,17 @@ button.go:hover:not(:disabled) { background: linear-gradient(#ffe066, #ff9a2e); 
 .error { background: #7a1020; border: 1px solid #ff5a6a; padding: 8px 12px; border-radius: 4px; }
 
 .players { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+/* three and four players: small panels, so the start button stays in reach */
+.players.many { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.players.many .player-panel { padding: 8px 10px; }
+.players.many .player-panel h3 { margin-bottom: 4px; font-size: 13px; }
+.players.many input.name { padding: 4px 8px; margin-bottom: 6px; }
+.players.many .car-name { font-size: 14px; }
+.players.many .stat { grid-template-columns: 62px 1fr; font-size: 11px; margin: 1px 0; }
+.players.many .car-top { display: none; }
+.device { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 12px; color: var(--muted); }
+.device select { flex: 1; min-width: 0; font-size: 13px; }
+.device.missing select { border-color: #ff5a6a; }
 .player-panel { background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
 input.name {
   width: 100%;
@@ -174,8 +186,14 @@ kbd { background: #eee; color: #111; border-radius: 3px; padding: 1px 6px; font-
 
 /* ------------------------------------------------------------ HUD */
 
-.hud-view { position: absolute; left: 0; right: 0; overflow: hidden; }
-.hud-view + .hud-view { border-top: 3px solid #000; }
+.hud-view { position: absolute; overflow: hidden; }
+.hud-view.below { border-top: 3px solid #000; }
+.hud-view.beside { border-left: 3px solid #000; }
+/* three players: the free quarter shows a big map */
+.free-view { background: linear-gradient(135deg, #0d1436, #060a1e); }
+.free-view .hud-map { inset: 0; margin: auto; height: 92%; }
+.free-view .hud-standings { left: 12px; bottom: 12px; }
+.hud-rocket { font: bold 13px system-ui; }
 .hud { position: absolute; inset: 0; font-family: var(--race); font-style: italic; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.8); }
 .hud-tl { position: absolute; left: 18px; top: 12px; }
 .hud-pos { font-size: 54px; line-height: 1; color: var(--gold); }
@@ -215,6 +233,22 @@ kbd { background: #eee; color: #111; border-radius: 3px; padding: 1px 6px; font-
 .hud.compact .hud-center { font-size: 64px; top: 22%; }
 .hud.compact .hud-standings { display: none; }
 .hud.compact .hud-times { font-size: 11px; }
+/* a quarter of the screen (three and four players) */
+.hud.quad .hud-tl { left: 10px; top: 6px; }
+.hud.quad .hud-pos { font-size: 32px; }
+.hud.quad .hud-pos small { font-size: 16px; }
+.hud.quad .hud-lap { font-size: 14px; }
+.hud.quad .hud-times { font-size: 10px; margin-top: 2px; }
+.hud.quad .hud-br { right: 12px; bottom: 8px; width: 130px; }
+.hud.quad .hud-speed { font-size: 32px; }
+.hud.quad .hud-speed small { font-size: 12px; }
+.hud.quad .hud-gear { font-size: 12px; }
+.hud.quad .hud-rpm { height: 7px; margin-top: 3px; }
+.hud.quad .hud-map { right: 8px; top: 8px; }
+.hud.quad .hud-center { font-size: 44px; }
+.hud.quad .hud-center.warn { font-size: 26px; }
+.hud.quad .hud-msg { font-size: 16px; }
+.hud.quad .hud-rocket { bottom: 8px !important; padding: 4px 8px !important; font-size: 11px; }
 
 /* ------------------------------------------------------------ loading / version / credits */
 .loading { min-width: min(420px, 100%); align-items: center; }
@@ -282,6 +316,15 @@ button.big.practice { border-left-color: #3ad16b; }
 .town-hud .hud-center { top: 30%; }
 .town-hud .hud-center.warn { white-space: pre-line; font-size: 40px; line-height: 1.15; }
 .hud.compact.town-hud .hud-center.warn, .town-hud.compact .hud-center.warn { font-size: 28px; }
+.hud.quad .town-task { font-size: 12px; }
+.hud.quad .town-count { font-size: 26px; }
+.hud.quad .town-time { font-size: 15px; }
+.hud.quad .town-goal { font-size: 13px; top: 6px; }
+.hud.quad .town-goal svg { width: 32px; height: 32px; }
+.hud.quad.town-hud .hud-msg { font-size: 20px; }
+.hud.quad.town-hud .hud-center.warn { font-size: 18px; }
+.hud.quad .town-help { transform: scale(0.55); left: 8px; bottom: 8px; }
+.hud.quad .town-standings { font-size: 10px; margin-top: 3px; }
 .town-result { font-size: 22px; margin: 6px 0; }
 .town-result b { color: var(--gold); font-size: 30px; }
 .duel-hint b { color: var(--gold); }
@@ -301,6 +344,11 @@ button.big.practice { border-left-color: #3ad16b; }
 .hud-drift.l2 { background: #ff9a1f; }
 .hud-drift.l3 { background: #d36bff; box-shadow: 0 0 10px #d36bff; }
 .hud.compact .hud-item-icon { width: 52px; height: 52px; font-size: 30px; line-height: 46px; }
+.hud.quad .hud-item { top: 6px; }
+.hud.quad .hud-item-icon { width: 38px; height: 38px; font-size: 22px; line-height: 33px; border-width: 2px; border-radius: 8px; }
+.hud.quad .hud-item-label { font-size: 11px; min-height: 14px; margin-top: 0; }
+.hud.quad .hud-item-next { font-size: 15px; top: 8px; margin-left: -14px; }
+.hud.quad .hud-drift { height: 5px; width: 48px; margin-top: 2px; }
 button.big.kart { border-left-color: #ff5a3c; }
 .town-standings { font-family: Verdana, sans-serif; font-style: normal; font-size: 13px; margin-top: 6px; }
 .town-standings div { margin: 2px 0; }
