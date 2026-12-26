@@ -4,11 +4,14 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+## [2.4.0] – 2026-12-26
+
 ### Geändert
 - **Fussgänger neu gebaut**: Frauen, Männer und Kinder in eigener Low-Poly-Form mit verschiedenen Kleidern, Frisuren, Mützen und Rucksäcken, dazu Polizei, Feuerwehr und Ärzte in Uniform. Sie gehen, stehen und sitzen mit richtigen Bewegungen. Auch Hunde (vier Felle) und Kinderwagen sind neu
 - **Häuser neu gebaut**: 21 Einfamilienhäuser (Giebel-, Walm-, Mansard-, Pult- und Flachdach, Garage, Carport, Balkon, Gauben, Solardach), 11 Geschäftshäuser mit Schaufenstern und Markisen, Hochhäuser, das Spital, die Fachwerkhäuser der Altstadt, die Backsteinhäuser und die Kirche in eigener Low-Poly-Form. Sie stehen in der Übungsstadt und an den Rennstrecken. Die Hindernisse folgen genau den Wänden: Unter Carports kann man durchfahren, und zwischen zwei Hausflügeln ist die Ecke frei
 - Am Hang reichen die Fundamente bis in den Boden, statt an der Talseite zu schweben
 - Wer auf einer Bank sitzt, sitzt jetzt richtig herum
+- README: neue Bilder mit den neuen Häusern
 
 ## [2.3.0] – 2026-12-26
 

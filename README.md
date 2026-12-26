@@ -1,6 +1,6 @@
 # Spidi Race 🏁
 
-![Version](https://img.shields.io/badge/version-2.3.0-ffcc00)
+![Version](https://img.shields.io/badge/version-2.4.0-ffcc00)
 ![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
 ![Lizenz Assets](https://img.shields.io/badge/assets-CC0-green)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
@@ -31,6 +31,10 @@ Eigene Modelle: Roki, Steinbock DC, Weltenbummler, Toro Fulmine, Wohnwagen und F
 Dazu die Alltagsautos im Verkehr, auf den Parkplätzen und im Rennen:
 
 ![Strassenautos](docs/strassenautos.jpg)
+
+Und die Häuser in der Übungsstadt und an den Strecken:
+
+![Einfamilienhäuser](docs/haeuser.jpg)
 
 ## Inhalt
 
