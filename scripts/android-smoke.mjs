@@ -17,9 +17,9 @@ const ROOT = new URL('..', import.meta.url).pathname, OUT = process.argv[2] ?? j
 const SERVER_PORT = 8097, DEBUG_PORT = 9333;
 mkdirSync(OUT, { recursive: true });
 
-const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64e6 });
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64e6, timeout: 60_000 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const picture = (name) => writeFileSync(join(OUT, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }));
+const picture = (name) => writeFileSync(join(OUT, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6, timeout: 60_000 }));
 
 /** calls f until it returns something truthy */
 async function until(what, f, seconds = 60) {
@@ -53,7 +53,11 @@ async function openPage() {
     if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
     if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') errors.push(`${m.params.entry.text} ${m.params.entry.url ?? ''}`);
   };
-  const call = (method, params = {}) => new Promise((resolve) => { waiting.set(++id, resolve); ws.send(JSON.stringify({ id, method, params })); });
+  const call = (method, params = {}) => new Promise((resolve, reject) => {
+    const n = ++id, timer = setTimeout(() => { waiting.delete(n); reject(new Error(`Keine Antwort der Seite: ${method}`)); }, 30_000);
+    waiting.set(n, (m) => { clearTimeout(timer); resolve(m); });
+    ws.send(JSON.stringify({ id: n, method, params }));
+  });
   await call('Runtime.enable');
   await call('Log.enable');
   const js = async (expression) => {
@@ -77,6 +81,8 @@ const server = spawn(process.execPath, [join(ROOT, 'server/dist/index.cjs')], {
 try {
   adb('install', '-r', join(ROOT, 'android/app/build/outputs/apk/debug/app-debug.apk'));
   adb('logcat', '-c');
+  // the hint "Viewing full screen", which Android shows once, would take the first press of the back button
+  adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
   adb('shell', 'am', 'start', '-W', '-n', `${APP}/${ACTIVITY}`);
   const page = await openPage(), { js } = page;
   console.log('WebView:', await js('navigator.userAgent'));
@@ -89,8 +95,14 @@ try {
   await js(click('[data-a=single]'));
   await js(click('[data-a=start]'));
   await until('Rennen', () => js(has('#hud .touch, #hud [class*=touch]')));
-  await sleep(8000);
+  await until('Start des Rennens', () => js(`document.querySelector('[data-k=time]').textContent !== '0:00.00'`));
+  // a finger on the accelerator; the picture shows the car driving
+  const at = await js(`(() => { const r = document.querySelector('[data-t=gas]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].map((v) => String(Math.round(v * devicePixelRatio))); })()`);
+  const finger = spawn('adb', ['shell', 'input', 'swipe', ...at, ...at, '15000'], { stdio: 'ignore' });
+  await until('Fahrt mit dem Gaspedal', () => js(`Number(document.querySelector('[data-k=speed]').textContent) > 20`), 14);
+  check(true, 'Gaspedal mit dem Finger');
   picture('2-rennen');
+  await new Promise((resolve) => (finger.exitCode === null ? finger.on('exit', resolve) : resolve()));
   adb('shell', 'input', 'keyevent', 'BACK');
   await until('Pause mit der Zurück-Taste', () => js(has('[data-a=resume]')), 20);
   check(true, 'Zurück-Taste pausiert das Rennen');
@@ -127,3 +139,5 @@ try {
 } finally {
   server.kill();
 }
+// the open debugging connection would keep the process alive after an error
+process.exit();
