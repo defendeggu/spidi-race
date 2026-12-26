@@ -5,6 +5,7 @@ import type { PadThrottle } from '../padMapping';
 import type { App, Mode } from './app';
 import { html } from './html';
 import type { GraphicsLevel } from './prefs';
+import { mountUpdate } from './update';
 import { deviceCheck, playerActions, playerCounts, playerPanels, settingsActions, settingsBlock } from './widgets';
 
 export function showMain(app: App, error = '') {
@@ -65,6 +66,7 @@ function showCredits(app: App) {
         Created by <b>Adrian S.</b> and <b>Anthropic Claude</b><br />
         ${link('https://github.com/defendeggu/spidi-race', 'github.com/defendeggu/spidi-race')} – Code unter MIT-Lizenz
       </p>
+      ${window.spidiDesktop?.update ? html`<div class="update" id="update"></div>` : ''}
       <p class="hint">Grafiken (alle ${link('https://creativecommons.org/publicdomain/zero/1.0/', 'CC0')}, Public Domain) – herzlichen Dank an:</p>
       <ul class="credits">
         <li><b>Kenney</b> (${link('https://kenney.nl', 'kenney.nl')}): Car Kit, Nature Kit, City Kit (Suburban), City Kit (Commercial), City Kit (Industrial), Fantasy Town Kit, Retro Urban Kit, Mini Skate, Watercraft Kit, Train Kit, Graveyard Kit, Blaster Kit, Mini Characters, Cube Pets</li>
@@ -74,6 +76,7 @@ function showCredits(app: App) {
       <div class="row"><button data-a="back">Zurück</button></div>
     </div>`);
   app.bind({ back: () => app.showMain() });
+  mountUpdate(document.getElementById('update'));
 }
 
 const PAD_THROTTLE: { id: PadThrottle; label: string }[] = [

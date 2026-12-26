@@ -4,6 +4,9 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+### Neu
+- **Update-Knopf in der Windows-App** (Hauptmenü → Credits): prüft auf GitHub, ob es eine neue Version gibt, lädt sie herunter, installiert sie und startet das Spiel neu
+
 ## [2.0.1] – 2026-12-26
 
 ### Geändert

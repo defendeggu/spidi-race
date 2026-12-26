@@ -110,7 +110,7 @@ Für Windows gibt es Spidi Race auch als normale App mit Installer: Spiel und Se
 - `F11` schaltet den Vollbildmodus ein und aus. Gamepads funktionieren wie im Browser.
 - **Netzwerkspiel:** Die App ist gleich auch der Server. Beim ersten Start fragt die Windows-Firewall, ob Spidi Race im Netzwerk erreichbar sein darf – für das Heimnetz (privates Netzwerk) zulassen. Die Lobby zeigt die Adresse, die die Mitspieler im Browser öffnen (oder sie starten die App selbst und öffnen die Adresse über den Browser). Ist Port 8090 schon belegt, nimmt die App einen freien Port.
 - Die **Rangliste** und die Einstellungen liegen unter `%APPDATA%\Spidi Race` und bleiben bei Updates und beim Deinstallieren erhalten.
-- Ein Update ist einfach die neue Setup-Datei: drüber installieren.
+- **Update:** Hauptmenü → **Credits** → **Nach Update suchen**. Gibt es eine neue Version, lädt und installiert sie ein zweiter Klick, danach startet das Spiel neu. Von selbst sucht oder installiert die App nichts. Alternativ die neue Setup-Datei herunterladen und drüber installieren.
 
 Gebaut wird der Installer automatisch von GitHub Actions auf einem Windows-Rechner, sobald eine neue Version getaggt wird. Selbst bauen und lokal ausprobieren: siehe [Entwicklung](#entwicklung).
 
@@ -365,7 +365,7 @@ scripts/  Asset-Download
 
 Das Projekt folgt [Semantic Versioning](https://semver.org/lang/de/). Die aktuelle Version ist **1.9.3**. Änderungen stehen im [CHANGELOG](CHANGELOG.md), Releases sind als Git-Tags `vX.Y.Z` markiert. Die Version steht auch unten rechts im Hauptmenü.
 
-Die Version steht in allen `package.json` (Root, `shared`, `client`, `server`, `desktop`). Jeder gepushte Tag `vX.Y.Z` startet den Workflow **Windows-App**: Er baut auf Windows den Installer und legt das GitHub-Release mit dem passenden CHANGELOG-Abschnitt und `Spidi-Race-Setup-X.Y.Z.exe` an.
+Die Version steht in allen `package.json` (Root, `shared`, `client`, `server`, `desktop`). Jeder gepushte Tag `vX.Y.Z` startet den Workflow **Windows-App**: Er baut auf Windows den Installer und legt das GitHub-Release mit dem passenden CHANGELOG-Abschnitt, `Spidi-Race-Setup-X.Y.Z.exe` und `latest.yml` an (daraus liest der Update-Knopf der Windows-App die neueste Version).
 
 ## Lizenz und Credits
 

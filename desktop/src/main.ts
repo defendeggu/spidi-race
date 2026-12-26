@@ -4,6 +4,7 @@ import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { DEFAULT_PORT } from '@spidi/shared';
 import { createApp } from '../../server/src/app';
+import { registerUpdater } from './updater';
 
 /**
  * Spidi Race as a Windows app: starts the game server inside the app (the same code as the Docker
@@ -91,6 +92,7 @@ app.whenReady().then(async () => {
   const ip = lanAddress();
   lanHost = ip ? `${ip}:${port}` : null;
   ipcMain.on('spidi:lan-host', (e) => (e.returnValue = lanHost));
+  registerUpdater();
   // pending leaderboard entries must not get lost when the app closes
   app.on('before-quit', () => leaderboard.flushSync());
   createWindow(port);
