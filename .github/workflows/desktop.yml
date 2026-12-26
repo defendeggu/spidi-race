@@ -48,7 +48,10 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: Spidi-Race-Windows
-          path: desktop/release/*.exe
+          path: |
+            desktop/release/*.exe
+            desktop/release/*.exe.blockmap
+            desktop/release/latest.yml
           if-no-files-found: error
 
       - name: Installer an das GitHub-Release hängen
@@ -64,5 +67,7 @@ jobs:
             on && /^## \[/ { exit }
             on { print }
           ' CHANGELOG.md > notes.md
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "Spidi Race $version" --notes-file notes.md
-          gh release upload "$tag" desktop/release/*.exe --clobber
+          # a draft until all files are there: the update button of installed apps reads latest.yml of the newest release
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --title "Spidi Race $version" --notes-file notes.md
+          gh release upload "$tag" desktop/release/*.exe desktop/release/*.exe.blockmap desktop/release/latest.yml --clobber
+          gh release edit "$tag" --draft=false --latest

@@ -58,6 +58,11 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Spidi Race",
       "deleteAppDataOnUninstall": false
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "defendeggu",
+      "repo": "spidi-race"
     }
   }
 }
