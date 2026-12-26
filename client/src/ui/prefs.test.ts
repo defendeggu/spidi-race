@@ -19,6 +19,12 @@ describe('saved settings', () => {
     expect([p.townPlayers, p.splitPlayers, p.onlineLocal]).toEqual([4, 2, 2]);
   });
 
+  it('keeps a valid volume, also off', () => {
+    expect(completePrefs().volume).toBe(0.6);
+    expect(completePrefs({ volume: 0 }).volume).toBe(0);
+    for (const v of [2, -1, null, 'laut', NaN]) expect(completePrefs({ volume: v } as unknown as Partial<Prefs>).volume).toBe(0.6);
+  });
+
   it('the default cars exist in their class', () => {
     for (const p of completePrefs().players) {
       for (const [cls, key] of Object.entries(CAR_PREF)) expect(carsForClass(cls as keyof typeof CAR_PREF).map((c) => c.id)).toContain(p[key]);

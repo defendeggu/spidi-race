@@ -1,10 +1,11 @@
 import { carsForClass, KART_TRACKS, MAX_CARS, RACE_TRACKS, TRACK_DEFS, type Slot } from '@spidi/shared';
+import { audio } from '../audio';
 import { Game, type LocalPlayerCfg } from '../game';
 import { setPadThrottle } from '../input';
 import type { PadThrottle } from '../padMapping';
 import type { App, Mode } from './app';
 import { html } from './html';
-import type { GraphicsLevel } from './prefs';
+import { VOLUMES, type GraphicsLevel } from './prefs';
 import { mountUpdate } from './update';
 import { deviceCheck, playerActions, playerCounts, playerPanels, settingsActions, settingsBlock } from './widgets';
 
@@ -28,6 +29,7 @@ export function showMain(app: App, error = '') {
         <span>Grafik</span>
         ${GRAPHICS.map((g) => html`<button class="${app.prefs.graphics === g.id ? 'sel' : ''}" data-a="gfx" data-id="${g.id}">${g.label}</button>`)}
       </div>
+      ${soundToggle(app)}
     </div>
     <div class="version">v${__APP_VERSION__}</div>`);
   app.bind({
@@ -39,6 +41,7 @@ export function showMain(app: App, error = '') {
     board: () => app.showLeaderboard({ trackId: app.prefs.trackId, sort: 'bestLap' }, () => app.showMain()),
     controls: () => showControls(app),
     credits: () => showCredits(app),
+    ...bindSound(),
     gfx: (el) => {
       const g = GRAPHICS.find((x) => x.id === el.dataset.id)?.id ?? 'auto';
       if (g === app.prefs.graphics) return;
@@ -49,6 +52,21 @@ export function showMain(app: App, error = '') {
     },
   });
 }
+
+/** Volume buttons (main menu and pause); the App marks the chosen one, also after the M key. */
+export function soundToggle(app: App) {
+  return html`<div class="toggle graphics" title="Taste M im Spiel: Ton aus / an">
+    <span>Ton</span>
+    ${VOLUMES.map((x) => html`<button class="${app.prefs.volume === x.v ? 'sel' : ''}" data-a="vol" data-v="${x.v}">${x.label}</button>`)}
+  </div>`;
+}
+
+export const bindSound = () => ({
+  vol: (el: HTMLElement) => {
+    audio.setVolume(Number(el.dataset.v));
+    audio.beep(700, 0.08);
+  },
+});
 
 const GRAPHICS: { id: GraphicsLevel; label: string }[] = [
   { id: 'auto', label: 'Auto' },

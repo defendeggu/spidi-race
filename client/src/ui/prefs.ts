@@ -39,6 +39,8 @@ export interface Prefs {
   kartMode: 'race' | 'battle';
   kartBots: number;
   graphics: GraphicsLevel;
+  /** volume 0 (off) .. 1 */
+  volume: number;
   /** Android app: address of the game server for the network game */
   server: string;
   /** gamepad gas: trigger / face button (default) or a stick */
@@ -63,6 +65,14 @@ export const SKILLS = [
   { v: 1.0, label: 'Schwer' },
 ];
 
+export const VOLUMES = [
+  { v: 0, label: 'Aus' },
+  { v: 0.25, label: 'Leise' },
+  { v: 0.6, label: 'Normal' },
+  { v: 1, label: 'Laut' },
+];
+const DEFAULT_VOLUME = 0.6;
+
 const KEY = 'spidi-race-prefs';
 
 /** Saved settings completed with the defaults (older versions stored only two players). */
@@ -78,7 +88,7 @@ export function completePrefs(saved: Partial<Prefs> = {}): Prefs {
     trackId: TRACK_DEFS[0].id, laps: 2, aiCount: 4, aiSkill: 0.93, onlineLocal: 1,
     townPlayers: 1, townTask: 'stars', townTraffic: 'few', townGoals: 10,
     kartPlayers: 1, kartTrackId: 'alpenpass', kartMode: 'race', kartBots: 3,
-    graphics: 'auto', server: '', padThrottle: 'buttons',
+    graphics: 'auto', volume: DEFAULT_VOLUME, server: '', padThrottle: 'buttons',
   };
   const p = { ...def, ...saved };
   const count = (v: unknown, min: number, max = MAX_LOCAL) => Math.max(min, Math.min(max, Math.round(Number(v)) || min));
@@ -88,6 +98,7 @@ export function completePrefs(saved: Partial<Prefs> = {}): Prefs {
     devices: def.devices.map((d, k) => DEVICE_CHOICES.find((c) => c === saved.devices?.[k]) ?? d),
     splitPlayers: count(p.splitPlayers, 2), townPlayers: count(p.townPlayers, 1), kartPlayers: count(p.kartPlayers, 1),
     onlineLocal: count(p.onlineLocal, 1, 2),
+    volume: typeof p.volume === 'number' && p.volume >= 0 && p.volume <= 1 ? p.volume : DEFAULT_VOLUME,
     server: String(p.server).slice(0, 200),
   };
 }

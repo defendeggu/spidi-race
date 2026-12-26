@@ -2,6 +2,16 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionierung nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+### Neu
+- **Lautstärke** im Hauptmenü und in der Pause: Aus, Leise, Normal, Laut. Die Wahl bleibt gespeichert, auch das Stummschalten mit `M`
+- Wechselt man den Tab oder die App, pausiert das Spiel von selbst. Im Netzwerkspiel läuft das Rennen weiter, nur der Ton verstummt
+
+### Behoben
+- Server: Abgebrochene Downloads liessen Dateien offen. Nach genügend Abbrüchen konnte das den Server zum Absturz bringen
+- Server: Fehlende Dateien unter `/assets/` geben jetzt 404 statt der Startseite. Ein alter Tab lud nach einem Update sonst HTML statt JavaScript
+
 ## [2.5.0] – 2026-12-26
 
 ### Neu

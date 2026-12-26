@@ -3,7 +3,12 @@ class AudioSystem {
   ctx: AudioContext | null = null;
   master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
-  muted = false;
+  /** master gain 0 (off) .. 1 */
+  private volume = 0.6;
+  /** volume the M key goes back to */
+  private loud = 0.6;
+  /** the volume has changed (menu or M key) */
+  onVolume: (v: number) => void = () => {};
 
   /** Must be called from a user gesture. */
   unlock() {
@@ -14,7 +19,7 @@ class AudioSystem {
         return;
       }
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.6;
+      this.master.gain.value = this.volume;
       this.master.connect(this.ctx.destination);
       const len = this.ctx.sampleRate * 2;
       this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -24,10 +29,17 @@ class AudioSystem {
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
 
+  setVolume(v: number) {
+    this.volume = Math.max(0, Math.min(1, v));
+    if (this.volume) this.loud = this.volume;
+    if (this.master) this.master.gain.value = this.volume;
+    this.onVolume(this.volume);
+  }
+
+  /** Off, or back to the volume from before; true = off now. */
   toggleMute() {
-    this.muted = !this.muted;
-    if (this.master) this.master.gain.value = this.muted ? 0 : 0.6;
-    return this.muted;
+    this.setVolume(this.volume ? 0 : this.loud);
+    return this.volume === 0;
   }
 
   noiseSource() {

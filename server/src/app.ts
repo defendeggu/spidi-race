@@ -1,6 +1,7 @@
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, isAbsolute, join, normalize, relative } from 'node:path';
+import { pipeline } from 'node:stream';
 import { createGzip } from 'node:zlib';
 import { WebSocketServer } from 'ws';
 import { APP_ORIGIN } from '@spidi/shared';
@@ -147,7 +148,14 @@ export function createApp({ staticDir, dataDir, updates }: AppOptions) {
       res.writeHead(403, SECURITY_HEADERS).end();
       return;
     }
-    if (!existsSync(file) || statSync(file).isDirectory()) file = join(staticDir, 'index.html');
+    if (!existsSync(file) || statSync(file).isDirectory()) {
+      // a missing build file is a real 404: an old tab after an update must not get HTML as JavaScript
+      if (/^\/assets\//.test(pathname)) {
+        res.writeHead(404, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }).end('Nicht gefunden');
+        return;
+      }
+      file = join(staticDir, 'index.html');
+    }
     if (!existsSync(file)) {
       res.writeHead(404, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8' })
         .end('Client nicht gebaut – bitte "npm run build" ausführen oder im Dev-Modus Port 5173 verwenden.');
@@ -171,13 +179,26 @@ export function createApp({ staticDir, dataDir, updates }: AppOptions) {
     }
     if (gzip) headers['content-encoding'] = 'gzip';
     else headers['content-length'] = String(st.size);
-    res.writeHead(200, headers);
     if (req.method === 'HEAD') {
-      res.end();
+      res.writeHead(200, headers).end();
       return;
     }
     const stream = createReadStream(file);
-    (gzip ? stream.pipe(createGzip()) : stream).pipe(res);
+    // unreadable, or too many open files: answer instead of crashing on an unhandled error
+    stream.once('error', () => {
+      if (!res.headersSent) res.writeHead(503, SECURITY_HEADERS).end();
+    });
+    stream.once('open', () => {
+      if (res.destroyed) {
+        stream.destroy();
+        return;
+      }
+      res.writeHead(200, headers);
+      // pipeline closes the file when the browser aborts the download (pipe() would leave it open)
+      const done = () => {};
+      if (gzip) pipeline(stream, createGzip(), res, done);
+      else pipeline(stream, res, done);
+    });
   }
 
   const server = createServer((req, res) => {

@@ -13,7 +13,7 @@ import { showBattleResults, startBattle } from './battle';
 import { Backdrop } from './backdrop';
 import { html, setHtml, type SafeHtml } from './html';
 import { leaveNet, showLobby, showOnlineSetup } from './lobby';
-import { showKartSetup, showMain, showSetup, startKart, startLocal } from './menus';
+import { bindSound, showKartSetup, showMain, showSetup, soundToggle, startKart, startLocal } from './menus';
 import { CAR_PREF, loadPrefs, savePrefs } from './prefs';
 import { showLeaderboard, showResults, type BoardView } from './results';
 import { showTownResults, showTownSetup, startTown } from './town';
@@ -43,6 +43,12 @@ export class App {
   private lostPads: number[] = [];
 
   constructor() {
+    audio.setVolume(this.prefs.volume);
+    audio.onVolume = (v) => {
+      this.prefs.volume = v;
+      this.savePrefs();
+      this.ui.querySelectorAll<HTMLElement>('[data-a="vol"]').forEach((b) => b.classList.toggle('sel', Number(b.dataset.v) === v));
+    };
     const unlock = () => audio.unlock();
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
@@ -53,6 +59,12 @@ export class App {
     const pads = () => setTimeout(() => this.padsChanged());
     window.addEventListener('gamepadconnected', pads);
     window.addEventListener('gamepaddisconnected', pads);
+    // another tab or app in front: pause and be silent; a network race goes on, so it gets no pause menu
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) void audio.ctx?.resume();
+      else if (this.net) void audio.ctx?.suspend();
+      else this.background();
+    });
     if (isAndroidApp) window.spidiApp = { back: () => this.goBack(), background: () => this.background() };
     this.showMain();
   }
@@ -219,9 +231,11 @@ export class App {
         ${online ? '' : html`<button class="big" data-a="restart">Neustart</button>`}
         ${online && host ? html`<button class="big danger" data-a="abort">Rennen für alle abbrechen</button>` : ''}
         <button class="big secondary" data-a="quit">${online ? 'Netzwerkspiel verlassen' : 'Hauptmenü'}</button>
+        ${soundToggle(this)}
       </div>`);
     this.ui.classList.add('dim');
     this.bind({
+      ...bindSound(),
       resume: () => this.resume(),
       reset: () => {
         if (g instanceof TownGame) g.resetCars();

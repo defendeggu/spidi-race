@@ -194,6 +194,8 @@ Das Skript fragt nach einem neuen **Update-Passwort** und richtet einen kleinen 
 | Steuerungshilfe ein/aus (Übungsfahrt) | `H` | |
 | Ton an/aus | `M` | |
 
+Die Lautstärke (Aus, Leise, Normal, Laut) lässt sich im Hauptmenü und in der Pause einstellen. Wechselt man den Tab oder die App, pausiert das Spiel; im Netzwerkspiel verstummt nur der Ton.
+
 - Im Einzelspieler funktionieren WASD und die Pfeiltasten gleichzeitig.
 - Gamepads werden automatisch verteilt, im Menü vor dem Start lässt sich das pro Spieler umstellen (**Steuerung**: Auto, WASD, Pfeiltasten, Gamepad 1–4):
   - zu zweit: jeder eine Tastaturhälfte und dazu ein Gamepad, sofern angeschlossen

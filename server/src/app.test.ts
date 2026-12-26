@@ -1,5 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { request } from 'node:http';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -18,6 +20,8 @@ beforeAll(async () => {
   mkdirSync(join(dist, 'assets'), { recursive: true });
   writeFileSync(join(dist, 'index.html'), '<!doctype html><title>Spidi</title>');
   writeFileSync(join(dist, 'assets', 'app.js'), 'console.log("spidi");\n'.repeat(200));
+  // big and incompressible, so an abort hits a running download
+  writeFileSync(join(dist, 'assets', 'big.js'), randomBytes(3_000_000).toString('base64'));
   // a sibling folder whose name starts like the static folder (security report S-5)
   mkdirSync(join(root, 'dist-secret'));
   writeFileSync(join(root, 'dist-secret', 'secret.txt'), 'geheim');
@@ -48,6 +52,39 @@ function raw(path: string, headers: Record<string, string> = {}) {
 }
 
 describe('http server', () => {
+  it('answers 404 for a missing build file instead of the start page', async () => {
+    const r = await raw('/assets/alt-1234.js');
+    expect(r.status).toBe(404);
+    expect(r.body.toString()).not.toContain('<!doctype');
+    // other paths still lead to the start page
+    expect((await raw('/irgendwo')).body.toString()).toContain('<!doctype');
+  });
+
+  // /proc exists on Linux only (CI and Docker)
+  it.skipIf(!existsSync('/proc/self/fd'))('closes the file when the browser aborts the download', async () => {
+    const abort = (gzip: boolean) =>
+      new Promise<void>((resolve, reject) => {
+        const s = connect(port, '127.0.0.1', () => s.write(`GET /assets/big.js HTTP/1.1\r\nHost: x\r\n${gzip ? 'Accept-Encoding: gzip\r\n' : ''}\r\n`));
+        s.once('data', () => {
+          s.destroy();
+          resolve();
+        });
+        s.once('error', reject);
+      });
+    for (let i = 0; i < 400; i += 20) await Promise.all(Array.from({ length: 20 }, (_, k) => abort(k % 2 === 0)));
+    const open = () =>
+      readdirSync('/proc/self/fd').filter((fd) => {
+        try {
+          return readlinkSync(`/proc/self/fd/${fd}`).endsWith('big.js');
+        } catch {
+          return false;
+        }
+      }).length;
+    for (let i = 0; i < 50 && open() > 0; i++) await new Promise((r) => setTimeout(r, 50));
+    expect(open()).toBe(0);
+    expect((await raw('/health')).status).toBe(200);
+  }, 60_000);
+
   it('answers malformed URLs with 400 instead of crashing (S-1)', async () => {
     expect((await raw('/%E0%A4%A')).status).toBe(400);
     expect((await raw('//')).status).toBe(400);
