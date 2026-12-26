@@ -2,7 +2,7 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionierung nach [Semantic Versioning](https://semver.org/lang/de/).
 
-## [Unreleased]
+## [2.5.0] – 2026-12-26
 
 ### Neu
 - **Android-App** (APK, ab Android 8): Einzelrennen, Karts, Splitscreen und Übungsstadt ohne Server und ohne Internet, mit Touch-Steuerung oder Gamepad. Die Rangliste liegt auf dem Gerät. Fürs Netzwerkspiel gibt man die Adresse eines Servers im Heimnetz ein (mindestens diese Version)
