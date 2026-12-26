@@ -104,6 +104,9 @@ describe('websocket', () => {
   it('rejects connections from foreign web pages (S-4)', async () => {
     expect(await connect('http://evil.example')).toBe('rejected');
     expect(await connect(`http://127.0.0.1:${port}`)).toBe('welcome');
+    // the Android app brings its own page
+    expect(await connect('http://spidi-race.localhost')).toBe('welcome');
+    expect(await connect('http://spidi-race.localhost.evil.example')).toBe('rejected');
     // tools without an Origin header (no browser) are fine
     expect(await connect()).toBe('welcome');
   });

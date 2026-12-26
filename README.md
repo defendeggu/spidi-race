@@ -6,7 +6,7 @@
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 ![Windows](https://img.shields.io/badge/windows-app-0078D4)
 
-Ein Arcade-Rennspiel für den Browser oder als Windows-App im Geist von 90er-Jahren Arcade Racing Games: Alpenpässe, Küstenstrassen, Stadtkurs, Superspeedway, Offroad-Pisten mit Sprüngen und ein Frühstückstisch im Micro-Machines-Stil, Splitscreen am selben Rechner und Rennen im Heimnetz. Dazu kommt eine offene Übungsstadt, in der Kinder ohne Rennstress das Fahren mit Tastatur oder Gamepad lernen. Gerendert wird mit Three.js, Modelle und Texturen stammen aus CC0-Paketen von Kenney und ambientCG.
+Ein Arcade-Rennspiel für den Browser, als Windows-App oder als Android-App im Geist von 90er-Jahren Arcade Racing Games: Alpenpässe, Küstenstrassen, Stadtkurs, Superspeedway, Offroad-Pisten mit Sprüngen und ein Frühstückstisch im Micro-Machines-Stil, Splitscreen am selben Rechner und Rennen im Heimnetz. Dazu kommt eine offene Übungsstadt, in der Kinder ohne Rennstress das Fahren mit Tastatur oder Gamepad lernen. Gerendert wird mit Three.js, Modelle und Texturen stammen aus CC0-Paketen von Kenney und ambientCG.
 
 ![Hauptmenü](docs/menu.jpg)
 
@@ -40,6 +40,7 @@ Und die Häuser in der Übungsstadt und an den Strecken:
 
 - [Features](#features)
 - [Windows-App](#windows-app)
+- [Android-App](#android-app)
 - [Schnellstart mit Docker](#schnellstart-mit-docker)
 - [Steuerung](#steuerung)
 - [Kart-Rennen mit Items](#kart-rennen-mit-items)
@@ -121,6 +122,18 @@ Für Windows gibt es Spidi Race auch als normale App mit Installer: Spiel und Se
 - **Update:** Hauptmenü → **Credits** → **Nach Update suchen**. Gibt es eine neue Version, lädt und installiert sie ein zweiter Klick, danach startet das Spiel neu. Von selbst sucht oder installiert die App nichts. Alternativ die neue Setup-Datei herunterladen und drüber installieren.
 
 Gebaut wird der Installer automatisch von GitHub Actions auf einem Windows-Rechner, sobald eine neue Version getaggt wird. Selbst bauen und lokal ausprobieren: siehe [Entwicklung](#entwicklung).
+
+## Android-App
+
+Für Handys und Tablets ab Android 8 gibt es Spidi Race als APK. Einzelrennen, Karts, Splitscreen und die Übungsstadt laufen ohne Server und ohne Internet.
+
+1. Bei den [Releases](https://github.com/defendeggu/spidi-race/releases) die Datei `Spidi-Race-<Version>.apk` auf dem Gerät herunterladen und öffnen.
+2. Android fragt beim ersten Mal, ob der Browser Apps installieren darf: erlauben und die Installation bestätigen.
+
+- Gelenkt wird mit den Knöpfen auf dem Bildschirm oder mit einem Gamepad. Die **Zurück-Taste** pausiert das Spiel und führt in den Menüs zurück.
+- **Netzwerkspiel:** Die App ist selbst kein Server. Unter **Netzwerkspiel** die Adresse eines Spidi-Race-Servers im Heimnetz eingeben (Docker oder [Windows-App](#windows-app), mindestens Version 2.5.0).
+- Die **Rangliste** und die Einstellungen liegen auf dem Gerät. Netzwerkrennen stehen in der Rangliste des Servers.
+- **Update:** Hauptmenü → **Credits** → **Nach Update suchen**. Der Browser lädt die neue APK, Android fragt vor der Installation nach. Von selbst sucht die App nichts.
 
 ## Schnellstart mit Docker
 
@@ -262,7 +275,7 @@ Hauptmenü → **Übungsfahrt in der Stadt**. Gedacht für Kinder und alle, die 
 ## Netzwerkspiel
 
 1. Den Server starten: Docker, `npm start` oder einfach die [Windows-App](#windows-app) öffnen (sie ist gleich auch der Server).
-2. Alle Mitspieler öffnen `http://<IP-des-Servers>:8090` und wählen **Netzwerkspiel**. Die genaue Adresse zeigt die Seite **Netzwerkspiel** bzw. die Lobby an.
+2. Alle Mitspieler öffnen `http://<IP-des-Servers>:8090` und wählen **Netzwerkspiel**. In der [Android-App](#android-app) gibt man die Adresse dort ein. Die genaue Adresse zeigt die Seite **Netzwerkspiel** bzw. die Lobby an.
 3. Pro Gerät meldet man 1 oder 2 Spieler mit Namen an. Bei 2 Spielern fahren beide im Splitscreen. Ein Fahrzeug wählt man hier noch nicht.
 4. Wer zuerst in der Lobby ist, ist **Host**. Er stellt die Rennart ein (**Autorennen**, **Kart-Rennen mit Items** oder **Kart-Battle in der Stadt**), dazu Strecke, Runden und KI-Gegner.
 5. In der Lobby wählt jeder sein Fahrzeug, und zwar immer aus der Klasse, die gerade eingestellt ist (Strasse, Offroad, Micro oder Kart). Wechselt der Host die Rennart, wechselt das Fahrzeug automatisch mit.
@@ -295,6 +308,7 @@ Jedes beendete Rennen eines menschlichen Fahrers landet in der permanenten Rangl
 - Der Server speichert alles in `data/leaderboard.json`. Diese Datei ist **git-ignoriert**. Im Repo liegt nur die leere Vorlage `data/leaderboard.template.json`, mit der ein neuer Server startet.
 - Mit Docker wird `./data` in den Container eingebunden. Die Rangliste übersteht Neustarts und Image-Updates und lässt sich einfach sichern.
 - In der Windows-App liegt die Rangliste in `%APPDATA%\Spidi Race\leaderboard.json`.
+- In der Android-App liegt sie auf dem Gerät (die 50 besten Einträge jeder Wertung).
 - Zurücksetzen: `data/leaderboard.json` (bzw. die Datei der Windows-App) löschen und den Server neu starten.
 - Die API ist `GET /api/leaderboard?track=<id>` (ohne `track`: die Top 50 jeder Wertung) und `POST /api/leaderboard` mit `{ entries: [...] }`.
 - Unplausible Zeiten werden abgewiesen: Keine Runde darf schneller sein, als das gewählte Auto die Strecke mit Höchstgeschwindigkeit durchfahren könnte, und das Auto muss zur Streckenklasse passen. Netzwerkrennen trägt nur der Server selbst ein, per HTTP gehen nur Einzel- und Splitscreen-Zeiten. Pro IP sind 10 Einträge pro Minute erlaubt. Einzel- und Splitscreen-Zeiten werden im Browser gemessen und lassen sich deshalb nicht völlig fälschungssicher prüfen.
@@ -325,6 +339,17 @@ npm run dist              # Installer bauen – nur unter Windows (unter Linux b
 ```
 
 Den Installer baut im Normalfall GitHub Actions (siehe [Versionierung](#versionierung)).
+
+**Android-App** (`android/`, braucht JDK 17 oder neuer und das Android SDK):
+
+```bash
+npm run build             # die App enthält client/dist
+cd android
+./gradlew assembleDebug   # app/build/outputs/apk/debug/app-debug.apk
+node ../scripts/android-smoke.mjs   # Test auf einem laufenden Emulator
+```
+
+Die Testversion lässt sich neben der richtigen App installieren. Signierte APKs für Releases baut GitHub Actions. Den Schlüssel dafür legt `scripts/android-key.sh` einmal an.
 
 **Neue Strecke anlegen:**
 1. In `shared/src/tracks.ts` eine Liste von Kontrollpunkten `[x, z, höhe, breite?]` hinzufügen. Dazu ein Theme wählen (`alpine`, `coast`, `city`, `speedway`, `desert`, `forest`, `table`, `airport`). Mit `modes: ['race']` bzw. `modes: ['kart']` erscheint eine Strecke nur im Autorennen bzw. nur im Kart-Rennen (ohne Angabe: alle im Autorennen, alle ausser Micro im Kart-Rennen). Optional kommen dazu: Galerien/Unterführungen, eine Kurvenüberhöhung (`banking`) für Micro `class: 'micro'` (mit `camera: 'topdown'`) und für Offroad `class: 'offroad'`, Untergründe (`surface`, `surfaces`) sowie Sprünge (`jumps`).
@@ -368,15 +393,18 @@ client/   Vite + Three.js
                 html.ts: Templates, die jede Einsetzung automatisch escapen
   src/game.ts   Spielschleife (feste 60 Hz), Splitscreen, Interpolation, Netz-Sync
   src/townGame.ts, townHud.ts, render/townWorld.ts   Übungsfahrt in der Stadt
-  src/render/buildingKit.ts   Gebäude der Übungsstadt: Farbvarianten per Shader, Häuser aus Bauteilen, Supermarkt
+  src/render/buildingKit.ts   Gebäude der Übungsstadt: Farbvarianten per Shader, Industriehallen, Supermarkt
+  src/render/ownBuildings.ts  Häuser, Läden und Hochhäuser aus den Grundrissen in shared/src/buildingPlans.ts
+  src/androidApp.ts, localBoard.ts   Android-App: Serveradresse, Update, Rangliste auf dem Gerät
   src/render/airportScenery.ts   Flughafen-Kulisse (drei gekreuzte Pisten, Docks, Tower, Hangars, Fracht, Rollwegbrücke, prozedurale Jets, startende Flugzeuge)
   src/render/townAirport.ts      Flugplatz der Übungsstadt (Piste, Rollweg, Vorfeld, Terminal, Fracht, Tower, Flugzeuge)
 scripts/footprints.mjs      misst die Grundflächen der Stadtgebäude (Kollision ohne Vordächer) → shared/src/townFootprints.ts
 server/   Node + ws: app.ts (HTTP, Statik, API, WebSocket-Upgrade), room.ts (Lobby, Rennstatus, KI), leaderboard.ts
 desktop/  Windows-App (Electron, eigenes package.json, kein Workspace): main.ts startet den Server im App-Prozess
           und öffnet das Spielfenster; preload.ts reicht nur die LAN-Adresse für die Lobby ans Spiel weiter
+android/  Android-App (eigenes Gradle-Projekt ohne weitere Bibliotheken): WebView im Vollbild mit den Dateien aus client/dist
 .github/  CI: Typecheck, Tests und Build bei jedem Push, dazu Typecheck und Bundle der Windows-App ·
-          Windows-App: Installer bei jedem Versions-Tag · Dependabot (ohne Major-Updates von TypeScript, @types/node, Node)
+          Windows-App: Installer, Docker-Image und APK bei jedem Versions-Tag · Android-App: Test auf einem Emulator · Dependabot (ohne Major-Updates von TypeScript, @types/node, Node)
 scripts/  Asset-Download
 ```
 
@@ -386,9 +414,9 @@ scripts/  Asset-Download
 
 ## Versionierung
 
-Das Projekt folgt [Semantic Versioning](https://semver.org/lang/de/). Die aktuelle Version ist **1.9.3**. Änderungen stehen im [CHANGELOG](CHANGELOG.md), Releases sind als Git-Tags `vX.Y.Z` markiert. Die Version steht auch unten rechts im Hauptmenü.
+Das Projekt folgt [Semantic Versioning](https://semver.org/lang/de/). Änderungen stehen im [CHANGELOG](CHANGELOG.md), Releases sind als Git-Tags `vX.Y.Z` markiert. Die Version steht auch unten rechts im Hauptmenü.
 
-Die Version steht in allen `package.json` (Root, `shared`, `client`, `server`, `desktop`). Jeder gepushte Tag `vX.Y.Z` startet den Workflow **Windows-App**: Er baut auf Windows den Installer und legt das GitHub-Release mit dem passenden CHANGELOG-Abschnitt, `Spidi-Race-Setup-X.Y.Z.exe` und `latest.yml` an (daraus liest der Update-Knopf der Windows-App die neueste Version).
+Die Version steht in allen `package.json` (Root, `shared`, `client`, `server`, `desktop`). Jeder gepushte Tag `vX.Y.Z` startet den Workflow **Windows-App**: Er baut auf Windows den Installer und baut das Docker-Image und die signierte APK und legt das GitHub-Release mit dem passenden CHANGELOG-Abschnitt, `Spidi-Race-Setup-X.Y.Z.exe`, `Spidi-Race-X.Y.Z.apk` und `latest.yml` an (daraus liest der Update-Knopf der Windows-App die neueste Version).
 
 ## Lizenz und Credits
 

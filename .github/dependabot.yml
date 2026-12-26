@@ -35,6 +35,15 @@ updates:
         patterns: ['*']
         exclude-patterns: [electron]
 
+  # Android app: Android Gradle plugin and Gradle itself
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+    groups:
+      android:
+        patterns: ['*']
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

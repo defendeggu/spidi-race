@@ -39,6 +39,8 @@ export interface Prefs {
   kartMode: 'race' | 'battle';
   kartBots: number;
   graphics: GraphicsLevel;
+  /** Android app: address of the game server for the network game */
+  server: string;
   /** gamepad gas: trigger / face button (default) or a stick */
   padThrottle: PadThrottle;
 }
@@ -76,7 +78,7 @@ export function completePrefs(saved: Partial<Prefs> = {}): Prefs {
     trackId: TRACK_DEFS[0].id, laps: 2, aiCount: 4, aiSkill: 0.93, onlineLocal: 1,
     townPlayers: 1, townTask: 'stars', townTraffic: 'few', townGoals: 10,
     kartPlayers: 1, kartTrackId: 'alpenpass', kartMode: 'race', kartBots: 3,
-    graphics: 'auto', padThrottle: 'buttons',
+    graphics: 'auto', server: '', padThrottle: 'buttons',
   };
   const p = { ...def, ...saved };
   const count = (v: unknown, min: number, max = MAX_LOCAL) => Math.max(min, Math.min(max, Math.round(Number(v)) || min));
@@ -86,6 +88,7 @@ export function completePrefs(saved: Partial<Prefs> = {}): Prefs {
     devices: def.devices.map((d, k) => DEVICE_CHOICES.find((c) => c === saved.devices?.[k]) ?? d),
     splitPlayers: count(p.splitPlayers, 2), townPlayers: count(p.townPlayers, 1), kartPlayers: count(p.kartPlayers, 1),
     onlineLocal: count(p.onlineLocal, 1, 2),
+    server: String(p.server).slice(0, 200),
   };
 }
 

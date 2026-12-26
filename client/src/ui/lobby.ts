@@ -1,6 +1,7 @@
 import { BATTLE_BOT_NAMES, BATTLE_MAX_KARTS, getCar, KART_TRACKS, MAX_CARS, RACE_TRACKS, type CarClass, type LobbySettings, type ServerMsg } from '@spidi/shared';
 import { BattleGame } from '../battleGame';
 import { Game, type LocalPlayerCfg } from '../game';
+import { isAndroidApp, serverSocket } from '../androidApp';
 import { shareHost } from '../desktop';
 import { Net } from '../net';
 import type { App } from './app';
@@ -12,6 +13,9 @@ import { playerActions, playerPanels, settingsActions, settingsBlock } from './w
 function lobbyClass(app: App, s: LobbySettings): CarClass {
   return s.kart ? 'kart' : app.classOf(s.trackId);
 }
+
+/** Address other players open in their browser. */
+const host = (app: App) => (isAndroidApp ? app.prefs.server : shareHost());
 
 /** Name field of local player k (the vehicle is chosen in the lobby, once the kind of race is known). */
 function nameField(app: App, k: number) {
@@ -27,7 +31,11 @@ export function showOnlineSetup(app: App, error = '') {
   app.setScreen('onlineSetup', html`
     <div class="menu panel">
       <h2>Netzwerkspiel</h2>
-      <p class="hint">Alle Mitspieler öffnen im Browser die Adresse dieses Servers: <b>${shareHost()}</b>.
+      ${isAndroidApp ? html`
+      <label class="name-field"><span>Adresse des Spidi-Race-Servers</span>
+        <input class="name" data-a="server" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="200" placeholder="z. B. 192.168.1.20" value="${app.prefs.server}" /></label>
+      <p class="hint">Der Server läuft im Heimnetz mit Docker oder in der Windows-App. Dort steht die Adresse unter <b>Netzwerkspiel</b>.` : html`
+      <p class="hint">Alle Mitspieler öffnen im Browser die Adresse dieses Servers: <b>${host(app)}</b>.`}
       Wer zuerst in der Lobby ist, ist <b>Host</b>: Er stellt Strecke und Rennart ein und startet das Rennen, sobald alle da sind.
       Dein Fahrzeug wählst du in der Lobby – passend zur Rennart.</p>
       ${error ? html`<div class="error">${error}</div>` : ''}
@@ -42,18 +50,26 @@ export function showOnlineSetup(app: App, error = '') {
     ...playerActions(app, refresh, () => 'road'),
     one: () => { app.prefs.onlineLocal = 1; app.savePrefs(); refresh(); },
     two: () => { app.prefs.onlineLocal = 2; app.savePrefs(); refresh(); },
+    server: (el) => { app.prefs.server = (el as HTMLInputElement).value.trim(); app.savePrefs(); },
     back: () => app.showMain(),
     connect: () => void connect(app),
   });
 }
 
 async function connect(app: App) {
+  const url = isAndroidApp ? serverSocket(app.prefs.server) : undefined;
+  if (url === null) {
+    app.showOnlineSetup('Bitte zuerst die Adresse des Servers eingeben, zum Beispiel 192.168.1.20.');
+    return;
+  }
   const net = new Net();
   app.setScreen('connecting', html`<div class="menu panel"><h2>Verbinde…</h2></div>`);
   try {
-    await net.connect();
+    await net.connect(url);
   } catch (e) {
-    app.showOnlineSetup(`${(e as Error).message}. Läuft der Server (npm run dev / docker compose up)?`);
+    app.showOnlineSetup(isAndroidApp
+      ? `${(e as Error).message}. Stimmt die Adresse, ist das Gerät im gleichen WLAN, und hat der Server mindestens Version 2.5.0?`
+      : `${(e as Error).message}. Läuft der Server (npm run dev / docker compose up)?`);
     return;
   }
   app.net = net;
@@ -156,7 +172,7 @@ export function showLobby(app: App) {
   app.setScreen('lobby', html`
     <div class="menu panel wide">
       <h2>Lobby <small class="kind">${kindLabel}</small></h2>
-      <p class="hint">Mitspieler öffnen <b>${shareHost()}</b> und wählen <b>Netzwerkspiel</b>.</p>
+      <p class="hint">Mitspieler öffnen <b>${host(app)}</b> und wählen <b>Netzwerkspiel</b>.</p>
       <div class="lobby">
         <div>
           <h3>Fahrer (${humans})</h3>

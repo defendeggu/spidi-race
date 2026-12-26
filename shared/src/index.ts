@@ -21,3 +21,4 @@ export * from './battle';
 export * from './airport';
 export * from './townTrailer';
 export * from './townHospital';
+export * from './appOrigin';

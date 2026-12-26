@@ -83,6 +83,8 @@ button.big {
 button.big:hover { transform: translateX(6px); }
 button.secondary { border-left-color: #8a94c4; }
 button.go { background: linear-gradient(var(--gold), var(--orange)); color: #1a1000; font-weight: bold; border: none; }
+a.button { display: inline-block; padding: 10px 16px; text-decoration: none; }
+a.button.go { background: linear-gradient(var(--gold), var(--orange)); color: #1a1000; font-weight: bold; }
 button.go:hover:not(:disabled) { background: linear-gradient(#ffe066, #ff9a2e); }
 
 .panel {

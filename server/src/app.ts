@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { extname, isAbsolute, join, normalize, relative } from 'node:path';
 import { createGzip } from 'node:zlib';
 import { WebSocketServer } from 'ws';
+import { APP_ORIGIN } from '@spidi/shared';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Leaderboard } from './leaderboard';
 import { Room } from './room';
@@ -209,8 +210,8 @@ export function createApp({ staticDir, dataDir, updates }: AppOptions) {
       socket.destroy();
       return;
     }
-    // only pages served by this server may connect (no foreign web page in a player's browser)
-    if (!sameOrigin(req)) {
+    // only pages served by this server and the Android app may connect (no foreign web page in a player's browser)
+    if (!sameOrigin(req) && req.headers.origin !== APP_ORIGIN) {
       socket.destroy();
       return;
     }

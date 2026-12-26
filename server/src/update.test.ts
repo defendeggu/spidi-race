@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app';
-import { hashPassword, newer, Updates } from './update';
+import { newer } from '@spidi/shared';
+import { hashPassword, Updates } from './update';
 
 let dir = '', now = 0, asked = 0;
 const make = (version = '2.2.0', docker = true) => new Updates({ dir, version, docker, now: () => now, latest: async () => { asked++; return '2.10.0'; } });

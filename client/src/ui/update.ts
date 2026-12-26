@@ -1,3 +1,4 @@
+import { isAndroidApp, newerApk } from '../androidApp';
 import type { UpdateCheck } from '../desktop';
 import { html, setHtml, type SafeHtml } from './html';
 
@@ -6,6 +7,8 @@ export type UpdateView =
   | { state: 'loading'; percent: number }
   /** Docker version: the update needs the password chosen when the helper was set up */
   | { state: 'password'; version: string; problem?: 'wrong' | 'locked' }
+  /** Android app: the browser downloads the APK, Android asks before installing it */
+  | { state: 'apk'; version: string; url: string }
   | UpdateCheck;
 
 /** The update area of the credits for one state. */
@@ -19,6 +22,8 @@ export function updateView(v: UpdateView): SafeHtml {
     case 'unsupported': return text('Updates gibt es nur in der installierten Windows-App.');
     case 'available': return html`<button class="go" data-u="install">Version ${v.version} installieren</button>
       ${text('Das Spiel lädt die neue Version und startet danach neu. Wer über diesen Rechner mitspielt, wird dabei getrennt.')}`;
+    case 'apk': return html`<a class="button go" href="${v.url}" target="_blank" rel="noopener">Version ${v.version} herunterladen</a>
+      ${text('Der Browser lädt die neue Version. Danach die Datei öffnen und die Installation bestätigen. Namen, Einstellungen und Rangliste bleiben erhalten.')}`;
     case 'password': return html`<form data-u="form" class="update">
         <input type="password" name="password" class="name" placeholder="Update-Passwort" aria-label="Update-Passwort" autocomplete="current-password" required />
         <button class="go">Version ${v.version} installieren</button></form>
@@ -54,7 +59,7 @@ function show(v: UpdateView) {
 async function check() {
   show({ state: 'checking' });
   try {
-    show(window.spidiDesktop?.update ? await window.spidiDesktop.update.check() : await checkDocker());
+    show(window.spidiDesktop?.update ? await window.spidiDesktop.update.check() : isAndroidApp ? await checkApk() : await checkDocker());
   } catch {
     show({ state: 'checkFailed' });
   }
@@ -78,6 +83,11 @@ async function api<T>(query = '', init?: RequestInit): Promise<T> {
   const res = await fetch(`/api/update${query}`, init);
   if (!res.ok) throw new Error(`update: ${res.status}`);
   return res.json() as Promise<T>;
+}
+
+async function checkApk(): Promise<UpdateView> {
+  const apk = await newerApk(__APP_VERSION__);
+  return apk ? { state: 'apk', ...apk } : { state: 'latest' };
 }
 
 async function checkDocker(): Promise<UpdateView> {
@@ -109,11 +119,11 @@ async function installDocker(version: string, password: string) {
   }
 }
 
-/** Show the update button in the credits: in the Windows app and in the Docker version. */
+/** Show the update button in the credits: in the Windows app, the Android app and the Docker version. */
 export async function mountUpdate(el: HTMLElement | null) {
   area = el;
   if (!el) return;
-  if (!window.spidiDesktop?.update) {
+  if (!window.spidiDesktop?.update && !isAndroidApp) {
     const s = await api<DockerStatus>().catch(() => null);
     if (!s?.docker || area !== el) return;
     if (!s.enabled) return show({ state: 'setup' });

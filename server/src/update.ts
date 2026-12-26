@@ -1,6 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { newer } from '@spidi/shared';
 
 const RELEASE_URL = 'https://api.github.com/repos/defendeggu/spidi-race/releases/latest';
 /** the answer of GitHub is kept this long: its API allows only 60 requests per hour */
@@ -26,13 +27,6 @@ export async function hashPassword(password: string, salt = randomBytes(16)) {
 
 function derive(password: string, salt: Buffer) {
   return new Promise<Buffer>((resolve, reject) => scrypt(password, salt, 32, (e, key) => (e ? reject(e) : resolve(key))));
-}
-
-/** true when version a (1.2.3) is newer than b */
-export function newer(a: string, b: string) {
-  const x = a.split('.').map(Number), y = b.split('.').map(Number);
-  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
-  return false;
 }
 
 async function latestRelease() {

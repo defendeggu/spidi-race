@@ -1,4 +1,5 @@
 import { carsForClass, getCar, getTrack, type CarClass, type LobbyClient, type LobbyPlayer, type LobbySettings, type ResultRow } from '@spidi/shared';
+import { isAndroidApp } from '../androidApp';
 import { audio } from '../audio';
 import { raceSpec, typeCheat } from '../cheats';
 import { assignDevices } from '../devices';
@@ -52,7 +53,22 @@ export class App {
     const pads = () => setTimeout(() => this.padsChanged());
     window.addEventListener('gamepadconnected', pads);
     window.addEventListener('gamepaddisconnected', pads);
+    if (isAndroidApp) window.spidiApp = { back: () => this.goBack(), background: () => this.background() };
     this.showMain();
+  }
+
+  /** Back button of Android; false in the main menu: the app may close. */
+  private goBack() {
+    if (this.screen === 'main') return false;
+    if (this.screen === 'game' || this.screen === 'pause') this.togglePause();
+    else this.ui.querySelector<HTMLElement>('[data-a=back], [data-a=leave], [data-a=menu]')?.click();
+    return true;
+  }
+
+  /** The app is no longer in front: pause the game and be silent (the next touch switches the sound on again). */
+  private background() {
+    if (this.screen === 'game') this.pauseGame();
+    void audio.ctx?.suspend();
   }
 
   savePrefs() {

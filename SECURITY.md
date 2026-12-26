@@ -13,4 +13,4 @@ Sicherheitskorrekturen gibt es nur für die jeweils neueste Version auf `main`.
 
 ## Einsatzbereich
 
-Spidi Race ist für das **Heimnetz** gedacht: Der Server hat keine Anmeldung, und jeder im Netz kann Netzwerkspiele eröffnen und Ranglisten-Einträge schicken. Einzig der Update-Knopf der Docker-Version verlangt ein Passwort. Den Server nicht ungeschützt ins Internet stellen.
+Spidi Race ist für das **Heimnetz** gedacht: Der Server hat keine Anmeldung, und jeder im Netz kann Netzwerkspiele eröffnen und Ranglisten-Einträge schicken. Netzwerkspiele nimmt der Server nur von seiner eigenen Seite und von der Android-App an. Einzig der Update-Knopf der Docker-Version verlangt ein Passwort. Den Server nicht ungeschützt ins Internet stellen.
