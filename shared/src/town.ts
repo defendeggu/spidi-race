@@ -494,7 +494,7 @@ export class TownMap {
         }
         for (let k = 0; k < 4; k++) {
           const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
-          this.addProp('ret-detail-bench', 3.5, cx + Math.cos(a) * 14, cz + Math.sin(a) * 14, -a - Math.PI / 2, 'box', 1.1);
+          this.addProp('ret-detail-bench', 2.7, cx + Math.cos(a) * 14, cz + Math.sin(a) * 14, -a - Math.PI / 2, 'box', 1.1);
         }
         this.starSpots.push({ x: cx + 18, z: cz, heading: 0 });
         break;

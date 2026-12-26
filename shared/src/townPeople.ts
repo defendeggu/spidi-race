@@ -15,7 +15,7 @@ export type PersonKind = 'adult' | 'child' | 'dog' | 'pram' | 'sitter' | 'police
 
 export interface PersonRoute {
   kind: PersonKind;
-  /** index into the people models (0–11: female a, male a, female b, …) */
+  /** index into the people models (0–11: even = woman, odd = man) */
   model: number;
   pts: { x: number; z: number }[];
   /** closed loop, or there and back (with a pause at both ends) */
@@ -36,7 +36,7 @@ export interface PersonPose {
 }
 
 export const PEOPLE_MODEL_COUNT = 12;
-/** the policeman among the Kenney Mini Characters (male c); the others are the passers-by */
+/** the policeman's model; the others are the passers-by */
 export const POLICE_MODEL = 5;
 
 function length(pts: { x: number; z: number }[], loop: boolean) {
@@ -174,10 +174,10 @@ export function townPeople(town: TownMap, seed = 4242): PersonRoute[] {
       if (pts) add(kind, pts, true);
     }
   }
-  // somebody sits on a few of the benches
+  // somebody sits on a few of the benches (their backrest is on the +z side)
   const benches = town.props.filter((p) => /bench/.test(p.model) && !p.model.startsWith('sk-'));
   for (const p of benches) {
-    if (rnd() < 0.7) out.push({ kind: 'sitter', model: model(), pts: [{ x: p.x, z: p.z }], loop: false, pause: 0, speed: 0, phase: 0, heading: p.rot });
+    if (rnd() < 0.7) out.push({ kind: 'sitter', model: model(), pts: [{ x: p.x, z: p.z }], loop: false, pause: 0, speed: 0, phase: rnd() * 1000, heading: p.rot + Math.PI });
   }
   // gardens of the houses: now and then someone out on the lawn
   for (const b of blocks.filter((x) => x.kind === 'house')) {

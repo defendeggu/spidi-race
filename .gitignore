@@ -8,3 +8,6 @@ data/*
 
 # Windows-App: Build-Ergebnisse
 desktop/release
+
+# Berichte von vitest
+.vitest

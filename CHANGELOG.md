@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+### Geändert
+- **Fussgänger neu gebaut**: Frauen, Männer und Kinder in eigener Low-Poly-Form mit verschiedenen Kleidern, Frisuren, Mützen und Rucksäcken, dazu Polizei, Feuerwehr und Ärzte in Uniform. Sie gehen, stehen und sitzen mit richtigen Bewegungen. Auch Hunde (vier Felle) und Kinderwagen sind neu
+- Wer auf einer Bank sitzt, sitzt jetzt richtig herum
+
 ## [2.3.0] – 2026-12-26
 
 ### Neu

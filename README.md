@@ -346,8 +346,6 @@ Alle Modelle und Texturen stehen unter **CC0 (Public Domain)** und liegen in [`c
 | [Kenney](https://kenney.nl/assets/train-kit) | Train Kit | S-Bahn, Lok und Güterwagen |
 | [Kenney](https://kenney.nl/assets/graveyard-kit) | Graveyard Kit | Grabsteine, Grüfte, Eisenzaun, Laternen und Kiefern des Friedhofs |
 | [Kenney](https://kenney.nl/assets/blaster-kit) | Blaster Kit | Blaster auf den Karts, Schaumstoffpfeile, Granaten als Minen |
-| [Kenney](https://kenney.nl/assets/mini-characters) | Mini Characters | Fussgänger in der Übungsstadt (Lauf- und Sitz-Animationen) |
-| [Kenney](https://kenney.nl/assets/cube-pets) | Cube Pets | Hunde der Spaziergänger |
 | [ambientCG](https://ambientcg.com) | Asphalt031, Grass004, Rock064, Snow010A, Ground080, Gravel043, Concrete034 | Strasse, Gelände, Bankett, Mauern |
 | [ambientCG](https://ambientcg.com) | Ground106, Ground037, Ground071, Ground093C, Rock029, Ground097 | Offroad: Waldweg, Waldboden, Schlamm, Dünen, roter Fels, Wüstenpiste |
 | [ambientCG](https://ambientcg.com) | Wood049 | Micro: Holztisch |

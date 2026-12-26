@@ -6,6 +6,7 @@ import { LIVERIES, planeGeometries, planeMaterial } from './render/airportScener
 import { CaravanVisual } from './render/caravan';
 import { CarVisual } from './render/carModel';
 import { addLighting, THEMES } from './render/lighting';
+import { Dog, doctorLook, fireLook, Person, policeLook, randomLook } from './render/personModel';
 import { streetColor } from './render/streetCars';
 import { applyShadows } from './render/shadows';
 import { renderer, renderViewports } from './renderer';
@@ -22,7 +23,7 @@ export async function preview(what: string) {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#a7adb2' }));
   floor.receiveShadow = true;
   scene.add(floor);
-  let size = 8, height = 0.95;
+  let size = 8, height = 0.95, animate: ((t: number, dt: number) => void) | undefined;
   if (what === 'plane') {
     const { body, livery } = planeGeometries();
     const plane = new THREE.Group();
@@ -33,6 +34,24 @@ export async function preview(what: string) {
     size = 45;
     height = 4;
   } else if (what === 'caravan') scene.add(new CaravanVisual().group);
+  else if (what === 'people') {
+    // passers-by in rows (walking, standing, sitting), uniforms, dogs
+    const people = Array.from({ length: 30 }, (_, i) => {
+      const child = i % 10 > 7, look = randomLook(i, i % 2 === 0, child);
+      const p = new Person(i === 20 ? policeLook(look) : i === 21 ? fireLook(look) : i === 22 ? doctorLook(look) : look, i === 23 ? 'pram' : 'free', i * 0.7);
+      p.obj.position.set(((i % 10) - 4.5) * -0.9, 0, 1.8 - Math.floor(i / 10) * 1.8);
+      scene.add(p.obj);
+      return p;
+    });
+    const dogs = Array.from({ length: 4 }, (_, i) => new Dog(i, i));
+    dogs.forEach((d, i) => { d.obj.position.set(3 - i * 1.5, 0, 3.2); scene.add(d.obj); });
+    animate = (t, dt) => {
+      people.forEach((p, i) => (i % 10 === 5 ? p.sit(t, 0.5) : p.update(t, dt, i < 20 ? 1.3 : 0)));
+      dogs.forEach((d, i) => d.update(t, dt, i < 3 ? 1.3 : 0));
+    };
+    for (let k = 0; k < 40; k++) animate(k / 30, 1 / 30);
+    size = 9;
+  }
   else if (what === 'street') {
     // all everyday cars in rows
     Object.entries({ 'sedan-sports': 4.5, 'hatchback-sports': 4.2, sedan: 4.3, taxi: 4.5, police: 4.8, suv: 4.3, 'suv-luxury': 4.8, truck: 5, van: 4.4, delivery: 4.9, firetruck: 6, ambulance: 4.6 }).forEach(([model, length], i) => {
@@ -51,7 +70,10 @@ export async function preview(what: string) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, height, 0);
   controls.update();
-  renderer.setAnimationLoop(() => {
+  let last = 0;
+  renderer.setAnimationLoop((ms) => {
+    if (last) animate?.(ms / 1000 + 2, Math.min(0.1, (ms - last) / 1000));
+    last = ms;
     renderViewports(scene, [{ camera, rect: [0, 0, 1, 1] }]);
     document.body.dataset.ready = String(renderer.info.render.calls);
   });
