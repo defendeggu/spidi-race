@@ -54,7 +54,8 @@ async function openPage() {
     if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') errors.push(`${m.params.entry.text} ${m.params.entry.url ?? ''}`);
   };
   const call = (method, params = {}) => new Promise((resolve, reject) => {
-    const n = ++id, timer = setTimeout(() => { waiting.delete(n); reject(new Error(`Keine Antwort der Seite: ${method}`)); }, 30_000);
+    // while it builds the scene the page does not answer: on an emulator without a graphics card that takes up to half a minute
+    const n = ++id, timer = setTimeout(() => { waiting.delete(n); reject(new Error(`Keine Antwort der Seite: ${method}`)); }, 120_000);
     waiting.set(n, (m) => { clearTimeout(timer); resolve(m); });
     ws.send(JSON.stringify({ id: n, method, params }));
   });
