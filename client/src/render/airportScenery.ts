@@ -258,12 +258,10 @@ function kitBuildings(group: THREE.Group) {
     else boxes.push({ m: new THREE.Matrix4().compose(new THREE.Vector3(h.x, 0, h.z), new THREE.Quaternion(), new THREE.Vector3(h.w, 22, h.d)), color: '#b8bcc2' });
   });
   // landside offices and car park buildings in a row behind the terminal (south of it)
-  const offices = ['building-e', 'building-k', 'building-j', 'building-i'];
   const t = AIRPORT.terminal;
   for (let k = 0; k < Math.floor((t.w - 20) / 75) + 1; k++) {
     const x = t.x - t.w / 2 + 30 + k * 75, z = t.z - t.d / 2 - 70;
-    const model = offices[k % offices.length];
-    if (assetsReady()) add(model, stretched(model, x, z, 50, 40, 18 + (k % 3) * 8, Math.PI), k);
+    if (assetsReady()) add(`office-${k % 3}`, new THREE.Matrix4().makeRotationY(Math.PI).setPosition(x, 0, z), k);
     else boxes.push({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(50, 20, 40)), color: '#c9c4ba' });
   }
   // containers on the cargo apron, in stacks of one or two

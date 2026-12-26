@@ -4,8 +4,6 @@ Alle Grafiken in diesem Ordner stehen unter **CC0 1.0 (Public Domain)** – http
 Sie wurden mit `npm run assets` (scripts/fetch-assets.mjs) heruntergeladen. Danke an die Urheber!
 
 - **Car Kit** von Kenney (www.kenney.nl), CC0 – https://kenney.nl/assets/car-kit → `cars/`
-- **City Kit (Suburban)** von Kenney (www.kenney.nl), CC0 – https://kenney.nl/assets/city-kit-suburban → `buildings/`
-- **City Kit (Commercial)** von Kenney (www.kenney.nl), CC0 – https://kenney.nl/assets/city-kit-commercial → `city/`
 - **City Kit (Industrial)** von Kenney (www.kenney.nl), CC0 – https://kenney.nl/assets/city-kit-industrial → `industrial/`
 - **Fantasy Town Kit** von Kenney (www.kenney.nl), CC0 – https://kenney.nl/assets/fantasy-town-kit → `fantasy/`
 - **Retro Urban Kit** von Kenney (www.kenney.nl), CC0 – https://kenney.nl/assets/retro-urban-kit → `retro/`

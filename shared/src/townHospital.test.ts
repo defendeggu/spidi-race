@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getTown, HOSPITAL_MODEL } from './town';
+import { HOSPITAL_MODEL } from './buildingPlans';
+import { getTown } from './town';
 import { Ambulances, ambulanceRoute, hospitalLayout } from './townHospital';
 
 const DT = 1 / 60;

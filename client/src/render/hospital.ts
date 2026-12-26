@@ -7,11 +7,11 @@ import { CarVisual } from './carModel';
 /**
  * The hospital (Spital) made unmistakable: a big sign on the facade and lettering on the roof,
  * "NOTFALL" over the ambulance bay, a blue H road sign on the sidewalk and a helipad on the roof.
- * Positions in model units of the hospital tower (see shared/townHospital), measured from its model.
+ * Positions in model units of the hospital tower (see shared/townHospital), as in its plan (shared/buildingPlans).
  */
 
 /** height of the main roof and of the canopy over the ambulance bay (model units above the base) */
-const ROOF = 2.0, CANOPY = 0.45;
+const ROOF = 2.0, CANOPY = 0.4;
 const RED = '#d0202a';
 
 function signTexture(text: string, opts: { bg: string; fg: string; cross?: string; w?: number; h?: number }) {
@@ -85,8 +85,8 @@ export function hospitalDecor(town: TownMap) {
   };
   const spital = signTexture('SPITAL', { bg: '#ffffff', fg: RED, cross: RED });
   // on the facade towards the street, high up, and on the back
-  panel(spital, 13, 3.25, 0.3 * s, ROOF * s - 3.6, 0.912 * s + 0.08);
-  panel(spital, 13, 3.25, 0.3 * s, ROOF * s - 3.6, -0.912 * s - 0.08, true);
+  panel(spital, 13, 3.25, 0.3 * s, ROOF * s - 3.6, 0.91 * s + 0.35);
+  panel(spital, 13, 3.25, 0.3 * s, ROOF * s - 3.6, -0.73 * s - 0.35, true);
   // big lettering standing on the roof (both sides), on two posts
   const frame = new THREE.MeshLambertMaterial({ color: '#555b63' });
   const board = new THREE.Mesh(new THREE.BoxGeometry(14.4, 3.3, 0.25), frame);
@@ -100,7 +100,7 @@ export function hospitalDecor(town: TownMap) {
   panel(spital, 14, 3.1, 0.3 * s, ROOF * s + 3.2, 0.72 * s + 0.14);
   panel(spital, 14, 3.1, 0.3 * s, ROOF * s + 3.2, 0.72 * s - 0.14, true);
   // NOTFALL over the mouth of the ambulance bay, on the front edge of the canopy
-  panel(signTexture('NOTFALL', { bg: RED, fg: '#ffffff' }), 7, 1.75, -0.82 * s, CANOPY * s + 1.0, 0.9 * s);
+  panel(signTexture('NOTFALL', { bg: RED, fg: '#ffffff' }), 7, 1.75, -0.82 * s, CANOPY * s + 0.9, 0.91 * s);
   // helipad on the roof (between the stair house and the vents)
   const pad = new THREE.Mesh(new THREE.CircleGeometry(5.2, 40).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: helipadTexture(), transparent: true }));
   pad.position.set(0.15 * s, ROOF * s + 0.04, -0.15 * s);

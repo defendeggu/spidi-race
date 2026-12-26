@@ -1,23 +1,20 @@
 import * as THREE from 'three';
 import { tiles } from './tiles';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { templateCells, type Building } from '@spidi/shared';
+import { buildingPlan, type Building } from '@spidi/shared';
 import { getModel, getTexture } from './assets';
+import { ownBuilding, ownMaterial } from './ownBuildings';
 
 /**
- * Buildings for the practice town: Kenney models (and houses assembled from kit parts) drawn as
+ * Buildings for the practice town: our own models (ownBuildings) and Kenney's industrial halls, drawn as
  * instanced meshes whose wall and roof colours are chosen per instance. A shader swaps the colours
  * of the wall / roof cells of the kit's palette texture, keeping the shading of each cell.
  */
 
-type Kit = 'suburban' | 'commercial' | 'industrial' | 'fantasy' | 'retro' | 'other';
+type Kit = 'industrial' | 'other';
 
 export function kitOf(model: string): Kit {
-  if (model.startsWith('building-type')) return 'suburban';
   if (model.startsWith('ind-')) return 'industrial';
-  if (model.startsWith('fan-') || model.startsWith('tpl-fantasy') || model.startsWith('tpl-church')) return 'fantasy';
-  if (model.startsWith('ret-') || model.startsWith('tpl-retro')) return 'retro';
-  if (model.startsWith('building-') || model.startsWith('low-detail')) return 'commercial';
   return 'other';
 }
 
@@ -25,8 +22,11 @@ export function kitOf(model: string): Kit {
 
 const WALLS = ['#f3e2c0', '#f0b88a', '#b8d0e8', '#d9896a', '#bcd0a8', '#f2d77a', '#f4f4f0', '#e8b8c0'];
 const ROOFS = ['#a8452f', '#4f5866', '#3f7a4a', '#7a5236', '#3d6a9a', '#8a3a3a', '#5e5e5e', '#b0703a'];
+/** our own houses: tiles, slate and a few painted roofs (also the colour of the shutters and awnings) */
+const HOUSE_ROOFS = ['#a5503a', '#565d68', '#7d4a34', '#4e6a58', '#8e3f36', '#5b5753', '#b0694a', '#48607c'];
 /** towers: stone and glass tones instead of pastels */
 const TOWER_WALLS = ['#d8dde4', '#c9b8a0', '#a8b8c8', '#e0d0c0', '#b0c4b8', '#c8c8d8', '#e8e2d8', '#9fb0c0'];
+const BRICK_WALLS = ['#a65a45', '#b87058', '#8f4f3e', '#c08a68', '#9a6a55', '#b9a48a', '#7f4a3c', '#a8765a'];
 const INDUSTRY_WALLS = ['#c8c0b0', '#b8a890', '#a8b0b8', '#d0c8b8', '#b0b8a0', '#c09078', '#d8d8d8', '#a0a8b0'];
 
 const CONTAINER_COLORS = ['#b8342c', '#2f5f9e', '#3f7f4a', '#d8862a', '#8a8f96', '#e8e4dc', '#c8a020', '#6a3f8a'];
@@ -42,9 +42,10 @@ export function variantColors(b: Building) {
   // the church is light stone with a slate roof
   if (b.model.startsWith('tpl-church')) return { wall: new THREE.Color('#e8e2d4'), roof: new THREE.Color('#4f5866') };
   const kit = kitOf(b.model);
-  const tower = b.model.startsWith('building-skyscraper') || /^building-[lmn]$/.test(b.model);
-  const walls = tower ? TOWER_WALLS : kit === 'industrial' ? INDUSTRY_WALLS : WALLS;
-  return { wall: new THREE.Color(walls[v % walls.length]), roof: new THREE.Color(ROOFS[(v * 3 + 1) % ROOFS.length]) };
+  const tower = /^(building-skyscraper|skyline|office)/.test(b.model) || /^building-[lmn]$/.test(b.model);
+  const walls = b.model.startsWith('tpl-retro') ? BRICK_WALLS : tower ? TOWER_WALLS : kit === 'industrial' ? INDUSTRY_WALLS : WALLS;
+  const roofs = buildingPlan(b.model) ? HOUSE_ROOFS : ROOFS;
+  return { wall: new THREE.Color(walls[v % walls.length]), roof: new THREE.Color(roofs[(v * 3 + 1) % roofs.length]) };
 }
 
 // ------------------------------------------------------------------ palette mask per kit
@@ -55,9 +56,6 @@ interface KitPalette {
   map: THREE.Texture;
   mask: THREE.DataTexture;
   material: THREE.MeshLambertMaterial;
-  /** uv in the middle of a wall / roof cell (for procedural roofs and gables) */
-  wallUv: [number, number];
-  roofUv: [number, number];
 }
 
 const palettes = new Map<Kit, KitPalette | null>();
@@ -128,7 +126,6 @@ function kitPalette(kit: Kit, sample: string[]): KitPalette | null {
   };
   const maxVert = Math.max(...vert), maxUp = Math.max(...up);
   const data = new Uint8Array(COLS * ROWS * 4);
-  let wallCell = -1, roofCell = -1;
   for (let k = 0; k < COLS * ROWS; k++) {
     const h = hsl(k);
     const wall = vert[k] > maxVert * 0.12 && h.s < 0.3 && h.l > 0.55;
@@ -136,24 +133,12 @@ function kitPalette(kit: Kit, sample: string[]): KitPalette | null {
     const [r, gg, bb] = cellRgb(k);
     const lum = 0.2126 * srgbToLinear(r) + 0.7152 * srgbToLinear(gg) + 0.0722 * srgbToLinear(bb);
     data.set([wall ? 255 : 0, roof ? 255 : 0, Math.round(Math.min(1, lum) * 255), 255], k * 4);
-    if (wall && (wallCell < 0 || vert[k] > vert[wallCell])) wallCell = k;
-    if (roof && (roofCell < 0 || up[k] > up[roofCell])) roofCell = k;
   }
   const mask = new THREE.DataTexture(data, COLS, ROWS, THREE.RGBAFormat);
   mask.magFilter = mask.minFilter = THREE.NearestFilter;
   mask.needsUpdate = true;
-  const cellUv = (k: number, fallbackK: number): [number, number] => {
-    const kk = k >= 0 ? k : fallbackK;
-    return [((kk % COLS) + 0.5) / COLS, (Math.floor(kk / COLS) + 0.5) / ROWS];
-  };
   const material = recolorMaterial(map, mask);
-  const pal: KitPalette = { map, mask, material, wallUv: cellUv(wallCell, 0), roofUv: cellUv(roofCell, 0) };
-  // procedural roofs need a roof cell even if the kit has none: mark the chosen cell as roof
-  if (roofCell < 0) {
-    const k = Math.floor(pal.roofUv[1] * ROWS) * COLS + Math.floor(pal.roofUv[0] * COLS);
-    data[k * 4 + 1] = 255;
-    mask.needsUpdate = true;
-  }
+  const pal: KitPalette = { map, mask, material };
   palettes.set(kit, pal);
   return pal;
 }
@@ -193,7 +178,7 @@ interface Part {
   geometry: THREE.BufferGeometry;
   /** source material (decides how the part is drawn) */
   material: THREE.Material;
-  /** apply the wall tint as instance colour (retro painted walls, procedural walls) */
+  /** colour of the instance that tints the part */
   tint?: 'wall' | 'roof' | 'accent';
 }
 
@@ -253,143 +238,7 @@ function mergeParts(parts: Part[]): Part[] {
   return out;
 }
 
-/** A geometry whose every vertex uses the same uv (one palette cell). */
-function withUv(g: THREE.BufferGeometry, uv: [number, number]) {
-  const ng = g.index ? g.toNonIndexed() : g;
-  const arr = new Float32Array(ng.attributes.position.count * 2);
-  for (let i = 0; i < arr.length; i += 2) {
-    arr[i] = uv[0];
-    arr[i + 1] = uv[1];
-  }
-  ng.setAttribute('uv', new THREE.BufferAttribute(arr, 2));
-  ng.computeVertexNormals();
-  return ng;
-}
-
-/** Gable roof over a w × d rectangle (ridge along x), with gable triangles. */
-function gableRoof(w: number, d: number, h: number, over: number) {
-  const x0 = -w / 2 - over, x1 = w / 2 + over, z0 = -d / 2 - over, z1 = d / 2 + over;
-  const slope = [
-    // south and north slope
-    x0, 0, z1, x1, 0, z1, x0, h, 0, x1, 0, z1, x1, h, 0, x0, h, 0,
-    x1, 0, z0, x0, 0, z0, x1, h, 0, x0, 0, z0, x0, h, 0, x1, h, 0,
-  ];
-  const gable = [
-    -w / 2, 0, -d / 2, -w / 2, 0, d / 2, -w / 2, h * (d / 2) / (d / 2 + over), 0,
-    w / 2, 0, d / 2, w / 2, 0, -d / 2, w / 2, h * (d / 2) / (d / 2 + over), 0,
-  ];
-  const mk = (a: number[]) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3));
-    return g;
-  };
-  return { slope: mk(slope), gable: mk(gable) };
-}
-
 const templateCache = new Map<string, Part[]>();
-
-/** Half-timbered old town house from Fantasy Town Kit walls with a procedural gable roof. */
-function fantasyHouse(name: string, cx: number, cz: number, floors: number): Part[] {
-  const pal = kitPalette('fantasy', ['fan-wall', 'fan-wall-wood', 'fan-roof', 'fan-wall-window-shutters']);
-  const parts: Part[] = [];
-  const hash = [...name].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  const marker = kitMarker('fantasy');
-  const place = (piece: string, x: number, y: number, z: number, rot: number) => {
-    q.setFromAxisAngle(up, rot);
-    m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(1, 1, 1));
-    // everything textured with the kit palette is merged into one part
-    for (const p of modelParts(piece, m.clone(), false)) parts.push((p.material as THREE.MeshStandardMaterial).map ? { ...p, material: marker } : p);
-  };
-  const sides = [
-    { n: [0, 1], rot: -Math.PI / 2 },
-    { n: [0, -1], rot: Math.PI / 2 },
-    { n: [1, 0], rot: 0 },
-    { n: [-1, 0], rot: Math.PI },
-  ];
-  for (let f = 0; f < floors; f++) {
-    for (const s of sides) {
-      const along = s.n[0] === 0 ? cx : cz;
-      for (let k = 0; k < along; k++) {
-        const x = s.n[0] === 0 ? -cx / 2 + 0.5 + k : (s.n[0] * (cx - 1)) / 2;
-        const z = s.n[0] === 0 ? (s.n[1] * (cz - 1)) / 2 : -cz / 2 + 0.5 + k;
-        const front = s.n[1] === 1;
-        let piece: string;
-        if (f === 0) {
-          if (front && k === Math.floor(cx / 2)) piece = hash % 2 ? 'fan-wall-door' : 'fan-wall-doorway-round';
-          else piece = (k + hash) % 3 === 0 ? 'fan-wall' : (k + hash) % 3 === 1 ? 'fan-wall-window-shutters' : 'fan-wall-window-glass';
-        } else {
-          const r = (k + f + hash) % 4;
-          piece = r === 0 ? 'fan-wall-wood-detail-cross' : r === 1 ? 'fan-wall-wood-window-glass' : 'fan-wall-wood-window-shutters';
-        }
-        place(piece, x, f, z, s.rot);
-      }
-    }
-  }
-  if (pal) {
-    const roof = gableRoof(cx, cz, 0.9, 0.15);
-    parts.push({ geometry: withUv(roof.slope, pal.roofUv).translate(0, floors, 0), material: marker });
-    parts.push({ geometry: withUv(roof.gable, pal.wallUv).translate(0, floors, 0), material: marker });
-  }
-  place('fan-chimney', cx / 2 - 0.9, floors - 0.2, 0, 0);
-  return parts;
-}
-
-/**
- * Church from Fantasy Town Kit stone walls: a nave of cx × (cz − 2) cells with round-arched windows and
- * a gable roof along its length, and a 2 × 2 tower of twice the height at the front (+z) with a portal,
- * a pyramid spire and a cross.
- */
-function churchHouse(cx: number, cz: number, floors: number): Part[] {
-  const pal = kitPalette('fantasy', ['fan-wall', 'fan-wall-wood', 'fan-roof', 'fan-wall-window-shutters']);
-  const parts: Part[] = [];
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  const marker = kitMarker('fantasy');
-  const place = (piece: string, x: number, y: number, z: number, rot: number) => {
-    q.setFromAxisAngle(up, rot);
-    m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(1, 1, 1));
-    for (const p of modelParts(piece, m.clone(), false)) parts.push((p.material as THREE.MeshStandardMaterial).map ? { ...p, material: marker } : p);
-  };
-  /** walls around a w × d rectangle centred at (ox, oz); piece(side, k, floor) picks the module */
-  const walls = (w: number, d: number, ox: number, oz: number, levels: number, piece: (front: boolean, k: number, f: number) => string) => {
-    const sides = [
-      { n: [0, 1], rot: -Math.PI / 2 },
-      { n: [0, -1], rot: Math.PI / 2 },
-      { n: [1, 0], rot: 0 },
-      { n: [-1, 0], rot: Math.PI },
-    ];
-    for (let f = 0; f < levels; f++) {
-      for (const s of sides) {
-        const along = s.n[0] === 0 ? w : d;
-        for (let k = 0; k < along; k++) {
-          const x = s.n[0] === 0 ? -w / 2 + 0.5 + k : (s.n[0] * (w - 1)) / 2;
-          const z = s.n[0] === 0 ? (s.n[1] * (d - 1)) / 2 : -d / 2 + 0.5 + k;
-          place(piece(s.n[1] === 1, k, f), ox + x, f, oz + z, s.rot);
-        }
-      }
-    }
-  };
-  const naveD = cz - 2, naveZ = -1;
-  // closed walls only: glazed windows below, round windows above (open arches let you see through the church)
-  walls(cx, naveD, 0, naveZ, floors, (_front, k, f) => (f === 1 && k % 2 === 0 ? 'fan-wall-window-round' : f === 0 && k % 3 === 1 ? 'fan-wall-window-glass' : 'fan-wall'));
-  const towerFloors = floors * 2, towerZ = cz / 2 - 1;
-  walls(2, 2, 0, towerZ, towerFloors, (front, k, f) =>
-    f === 0 && front ? (k === 0 ? 'fan-wall-door' : 'fan-wall') : f % 2 === 1 && f > 1 ? 'fan-wall-window-round' : 'fan-wall');
-  if (pal) {
-    const roof = gableRoof(naveD, cx, 1.8, 0.15);
-    const rot = (g: THREE.BufferGeometry) => g.rotateY(Math.PI / 2).translate(0, floors, naveZ);
-    parts.push({ geometry: withUv(rot(roof.slope), pal.roofUv), material: marker });
-    parts.push({ geometry: withUv(rot(roof.gable), pal.wallUv), material: marker });
-    const spire = new THREE.ConeGeometry(1.5, 3.6, 4).rotateY(Math.PI / 4).translate(0, towerFloors + 1.8, towerZ);
-    parts.push({ geometry: withUv(spire, pal.roofUv), material: marker });
-  }
-  const cross = mergeGeometries([
-    new THREE.BoxGeometry(0.08, 0.9, 0.08).translate(0, towerFloors + 3.95, towerZ),
-    new THREE.BoxGeometry(0.5, 0.08, 0.08).translate(0, towerFloors + 4.1, towerZ),
-  ])!;
-  parts.push({ geometry: cross, material: mats().gold });
-  return parts;
-}
 
 /** Corrugated steel for containers (the instance colour tints it). */
 let ribTex: THREE.Texture | null = null;
@@ -445,112 +294,6 @@ function semiTruck(): Part[] {
 /** Tunnel portal: a stone block (unit size, scaled per instance) – the dark opening is drawn by the town. */
 function portalUnit(): Part[] {
   return [{ geometry: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), material: mats().stone }];
-}
-
-const retroMats = new Map<string, THREE.Material>();
-/**
- * One material per retro texture name, so all parts with the same texture merge. Each kit file maps
- * into the texture atlas with its own uv transform (KHR_texture_transform); that transform is baked
- * into the part's uvs first (bakeUvTransform), so the shared material uses the untransformed texture.
- */
-function retroMat(m: THREE.Material) {
-  let r = retroMats.get(m.name);
-  if (!r) {
-    const src = m as THREE.MeshStandardMaterial;
-    r = src.clone();
-    const map = src.map?.clone();
-    if (map) {
-      map.offset.set(0, 0);
-      map.repeat.set(1, 1);
-      map.rotation = 0;
-      map.center.set(0, 0);
-      map.wrapS = map.wrapT = THREE.RepeatWrapping;
-      map.needsUpdate = true;
-      (r as THREE.MeshStandardMaterial).map = map;
-    }
-    retroMats.set(m.name, r);
-  }
-  return r;
-}
-
-function bakeUvTransform(g: THREE.BufferGeometry, map: THREE.Texture | null | undefined) {
-  const uv = g.attributes.uv;
-  if (!map || !uv) return;
-  map.updateMatrix();
-  const v = new THREE.Vector3();
-  for (let i = 0; i < uv.count; i++) {
-    v.set(uv.getX(i), uv.getY(i), 1).applyMatrix3(map.matrix);
-    uv.setXY(i, v.x, v.y);
-  }
-  uv.needsUpdate = true;
-}
-
-/** Retro Urban apartment / shop house from flat facade panels with a flat roof. */
-function retroHouse(name: string, cx: number, cz: number, floors: number): Part[] {
-  const parts: Part[] = [];
-  const hash = [...name].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 11);
-  const style = hash % 3; // 0 brick lines, 1 painted, 2 metal
-  const plain = ['ret-wall-a-flat', 'ret-wall-a-flat-painted', 'ret-wall-b-flat'][style];
-  const window = style === 2 ? 'ret-wall-b-flat-window' : 'ret-wall-a-flat-window';
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  const place = (piece: string, x: number, y: number, z: number, rot: number) => {
-    q.setFromAxisAngle(up, rot);
-    m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(1, 1, 1));
-    for (const p of modelParts(piece, m.clone(), false)) {
-      bakeUvTransform(p.geometry, (p.material as THREE.MeshStandardMaterial).map);
-      const mat = retroMat(p.material as THREE.Material);
-      parts.push({ ...p, material: mat, tint: mat.name === 'wall' ? 'wall' : undefined });
-    }
-  };
-  // the retro facade panels face -z (their normals point there), so each side is turned by 180°
-  const sides = [
-    { n: [0, 1], rot: Math.PI },
-    { n: [0, -1], rot: 0 },
-    { n: [1, 0], rot: -Math.PI / 2 },
-    { n: [-1, 0], rot: Math.PI / 2 },
-  ];
-  for (let f = 0; f < floors; f++) {
-    for (const s of sides) {
-      const count = s.n[0] === 0 ? cx : cz;
-      for (let k = 0; k < count; k++) {
-        const x = s.n[0] === 0 ? -cx / 2 + 0.5 + k : (s.n[0] * cx) / 2;
-        const z = s.n[0] === 0 ? (s.n[1] * cz) / 2 : -cz / 2 + 0.5 + k;
-        const front = s.n[1] === 1;
-        let piece = (k + f) % 2 === 0 || count === 1 ? window : plain;
-        if (f === 0 && front) piece = k === 0 && cx > 2 ? 'ret-wall-a-flat-garage' : 'ret-wall-a-flat-window';
-        place(piece, x, f, z, s.rot);
-        if (f === 0 && front && k > 0) place('ret-detail-awning-wide', x, 0.78, z + 0.15, Math.PI);
-      }
-    }
-  }
-  // flat roof with a parapet
-  const roofMat = roofConcrete();
-  const slab = new THREE.BoxGeometry(cx + 0.1, 0.12, cz + 0.1).translate(0, floors + 0.06, 0);
-  const rim = mergeGeometries([
-    new THREE.BoxGeometry(cx + 0.2, 0.3, 0.1).translate(0, floors + 0.15, cz / 2 + 0.05),
-    new THREE.BoxGeometry(cx + 0.2, 0.3, 0.1).translate(0, floors + 0.15, -cz / 2 - 0.05),
-    new THREE.BoxGeometry(0.1, 0.3, cz + 0.2).translate(cx / 2 + 0.05, floors + 0.15, 0),
-    new THREE.BoxGeometry(0.1, 0.3, cz + 0.2).translate(-cx / 2 - 0.05, floors + 0.15, 0),
-  ])!;
-  parts.push({ geometry: slab, material: roofMat, tint: 'roof' }, { geometry: rim, material: roofMat });
-  return parts;
-}
-
-let roofConcreteMat: THREE.MeshLambertMaterial | null = null;
-function roofConcrete() {
-  if (!roofConcreteMat) {
-    roofConcreteMat = new THREE.MeshLambertMaterial({ color: '#b8b4ac' });
-    roofConcreteMat.userData.keep = true;
-  }
-  return roofConcreteMat;
-}
-
-const markers = new Map<Kit, THREE.Material>();
-/** Placeholder material meaning "draw with the kit's recolour material". */
-function kitMarker(kit: Kit) {
-  let m = markers.get(kit);
-  if (!m) markers.set(kit, (m = new THREE.MeshBasicMaterial({ name: `kit:${kit}` })));
-  return m;
 }
 
 // ------------------------------------------------------------------ procedural specials
@@ -696,11 +439,8 @@ function fenceUnit(): Part[] {
 function partsFor(model: string): Part[] {
   let parts = templateCache.get(model);
   if (parts) return parts;
-  const tpl = templateCells(model);
-  if (tpl) {
-    parts = mergeParts(tpl.kit === 'fantasy' ? fantasyHouse(model, tpl.x, tpl.z, tpl.floors)
-      : tpl.kit === 'church' ? churchHouse(tpl.x, tpl.z, tpl.floors) : retroHouse(model, tpl.x, tpl.z, tpl.floors));
-  }
+  const plan = buildingPlan(model);
+  if (plan) parts = [{ geometry: ownBuilding(plan), material: ownMaterial() }];
   else if (model === 'supermarket') parts = supermarket();
   else if (model === 'firestation') parts = fireStation();
   else if (model === 'policestation') parts = policeStation();
@@ -725,10 +465,7 @@ export interface BuildingInstance {
 }
 
 const PALETTE_SAMPLES: Record<string, string[]> = {
-  suburban: ['building-type-a', 'building-type-b', 'building-type-c', 'building-type-f', 'building-type-n', 'building-type-t'],
-  commercial: ['building-a', 'building-b', 'building-e', 'building-skyscraper-a', 'building-skyscraper-b', 'building-l'],
   industrial: ['ind-building-a', 'ind-building-c', 'ind-building-e', 'ind-building-r', 'ind-building-t'],
-  fantasy: ['fan-wall', 'fan-wall-wood', 'fan-roof', 'fan-wall-window-shutters'],
 };
 
 /** Instanced meshes for all instances of one model; each instance gets its own wall and roof colour. */
@@ -744,11 +481,11 @@ function buildingTile(model: string, items: BuildingInstance[]): THREE.Object3D[
   const out: THREE.Object3D[] = [];
   for (const part of partsFor(model)) {
     const src = part.material as THREE.MeshStandardMaterial;
-    const usesPalette = !!pal && (src.name === `kit:${kit}` || !!src.map);
+    const own = part.material === ownMaterial(), usesPalette = !own && !!pal && (src.name === `kit:${kit}` || !!src.map);
     const geo = part.geometry.clone();
     let material: THREE.Material;
-    if (usesPalette) {
-      material = pal!.material;
+    if (own || usesPalette) {
+      material = own ? src : pal!.material;
       const wall = new Float32Array(items.length * 3), roof = new Float32Array(items.length * 3);
       items.forEach((it, i) => {
         wall.set([it.wall.r, it.wall.g, it.wall.b], i * 3);

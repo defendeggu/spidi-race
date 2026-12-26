@@ -398,7 +398,7 @@ export function getTownWorld(): TownWorld {
     colored(new THREE.BoxGeometry(WT, WH, wallZ).translate(minX - WT / 2, WH / 2, (maxZ + Q) / 2), '#b8b2a6'),
   );
   city.add(new THREE.Mesh(mergeGeometries(fences)!, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
-  const skyline: Variant[] = 'acfhl'.split('').map((c, i) => ({ model: `low-detail-building-${c}`, geo: towerGeo(40 + i * 6, '#8d97a3'), scale: 26 }));
+  const skyline: Variant[] = 'acfhl'.split('').map((c, i) => ({ model: `skyline-${c}`, geo: towerGeo(40 + i * 6, '#8d97a3'), scale: 26, kit: true }));
   const sky2 = skyline.map(() => [] as THREE.Matrix4[]);
   for (let k = 0; k < 90; k++) {
     const a = rnd() * Math.PI * 2, r = TOWN_HALF + 80 + rnd() * 250;

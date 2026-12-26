@@ -335,11 +335,9 @@ Alle Modelle und Texturen stehen unter **CC0 (Public Domain)** und liegen in [`c
 |---|---|---|
 | [Kenney](https://kenney.nl/assets/car-kit) | Car Kit | Formel- und Zukunftsrenner (`race`, `race-future`), Karts und Wrackteile. Alle anderen Autos und der Stadtverkehr sind eigene Modelle aus dem Code ([streetCars.ts](client/src/render/streetCars.ts), [bodywork.ts](client/src/render/bodywork.ts)) |
 | [Kenney](https://kenney.nl/assets/nature-kit) | Nature Kit | Bäume, Felsen, Büsche, Kakteen, Klippen, Baumstämme, Pilze, Zelt, Lagerfeuer |
-| [Kenney](https://kenney.nl/assets/city-kit-suburban) | City Kit (Suburban) | Häuser im Dorf, Chalets |
-| [Kenney](https://kenney.nl/assets/city-kit-commercial) | City Kit (Commercial) | Geschäftshäuser und Hochhäuser in Downtown und der Übungsstadt |
 | [Kenney](https://kenney.nl/assets/city-kit-industrial) | City Kit (Industrial) | Hallen, Fabriken, Wasserturm, Schornsteine, Container, Windrad (Übungsstadt) |
-| [Kenney](https://kenney.nl/assets/fantasy-town-kit) | Fantasy Town Kit | Fachwerkwände, Brunnen, Marktstände, Laternen der Altstadt; Steinwände und Rundbogenfenster der Kirche |
-| [Kenney](https://kenney.nl/assets/retro-urban-kit) | Retro Urban Kit | Fassaden, Markisen und Bänke des Backstein-Viertels |
+| [Kenney](https://kenney.nl/assets/fantasy-town-kit) | Fantasy Town Kit | Brunnen, Marktstände und Laternen der Altstadt |
+| [Kenney](https://kenney.nl/assets/retro-urban-kit) | Retro Urban Kit | Parkbänke |
 | [Kenney](https://kenney.nl/assets/food-kit) | Food Kit | Frühstückstisch: Müslischale, Tassen, Teller, Croissant, Besteck, Obst |
 | [Kenney](https://kenney.nl/assets/mini-skate) | Mini Skate | Rails, Grind-Boxen, Bänke und Skater im Skaterpark |
 | [Kenney](https://kenney.nl/assets/watercraft-kit) | Watercraft Kit | Frachter, Schlepper, Boote, Container und Bojen im Hafen |

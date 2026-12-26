@@ -15,20 +15,14 @@ export const NATURE_MODELS = [
   'cactus_short', 'cactus_tall', 'cliff_large_rock', 'log', 'log_large', 'log_stack', 'stump_old', 'stump_round',
   'mushroom_redGroup', 'mushroom_tanGroup', 'tent_detailedOpen', 'campfire_logs', 'fence_simple',
 ];
-export const BUILDING_MODELS = 'abcdefghijklmnopqrstu'.split('').map((c) => `building-type-${c}`);
-/** City Kit Industrial (registered with prefix 'ind-' because names clash with the commercial kit) */
+/** City Kit Industrial (prefix 'ind-') */
 export const INDUSTRIAL_MODELS = [
   ...'abcdefghijklmnopqrst'.split('').map((c) => `building-${c}`),
   'chimney-large', 'chimney-medium', 'chimney-small', 'detail-tank-large', 'detail-tank',
   'shipping-container-a', 'shipping-container-b', 'shipping-container-c', 'water-tower', 'windmill', 'solar-panel-landscape-group',
 ];
-/** Fantasy Town Kit parts (prefix 'fan-') */
-export const FANTASY_MODELS = [
-  'wall', 'wall-wood', 'wall-window-shutters', 'wall-wood-window-shutters', 'wall-window-glass', 'wall-wood-window-glass',
-  'wall-door', 'wall-wood-door', 'wall-doorway-round', 'wall-detail-cross', 'wall-wood-detail-cross', 'roof', 'roof-gable',
-  'roof-high', 'roof-high-gable', 'roof-point', 'chimney', 'fountain-round-detail', 'stall-red', 'stall-green', 'lantern',
-  'hedge-large', 'overhang', 'wall-window-round', 'wall-arch', 'roof-high-point',
-];
+/** Fantasy Town Kit: fountain, market stalls, lantern (prefix 'fan-') */
+export const FANTASY_MODELS = ['fountain-round-detail', 'stall-red', 'stall-green', 'lantern'];
 /** Mini Skate (prefix 'sk-') */
 export const SKATE_MODELS = [
   'rail-high', 'rail-low', 'rail-curve', 'obstacle-box', 'obstacle-box-grind', 'bench', 'benches',
@@ -53,17 +47,8 @@ export const GRAVEYARD_MODELS = [
 ];
 /** Blaster Kit (prefix 'bl-') */
 export const BLASTER_MODELS = ['blaster-a', 'blaster-d', 'blaster-h', 'blaster-l', 'bullet-foam', 'bullet-foam-thick', 'grenade-a', 'grenade-b', 'crate-small'];
-/** Retro Urban Kit parts (prefix 'ret-') */
-export const RETRO_MODELS = [
-  'wall-a-flat', 'wall-a-flat-window', 'wall-a-flat-painted', 'wall-a-flat-garage', 'wall-b-flat', 'wall-b-flat-window',
-  'detail-awning-wide', 'detail-bench', 'detail-dumpster-closed',
-];
-export const CITY_MODELS = [
-  ...'abcdefghijklmn'.split('').map((c) => `building-${c}`),
-  ...'abcde'.split('').map((c) => `building-skyscraper-${c}`),
-  ...'acfhl'.split('').map((c) => `low-detail-building-${c}`),
-  'low-detail-building-wide-a',
-];
+/** Retro Urban Kit (prefix 'ret-') */
+export const RETRO_MODELS = ['detail-bench'];
 export const FOOD_MODELS = [
   'bowl-cereal', 'cup-saucer', 'cup-coffee', 'mug', 'plate', 'croissant', 'bread', 'egg-cup', 'carton', 'honey',
   'peanut-butter', 'utensil-knife', 'utensil-spoon', 'utensil-fork', 'cutting-board', 'pancakes', 'banana', 'apple',
@@ -122,8 +107,6 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
     });
   CAR_MODELS.forEach((m) => addModel('cars', m));
   NATURE_MODELS.forEach((m) => addModel('nature', m));
-  BUILDING_MODELS.forEach((m) => addModel('buildings', m));
-  CITY_MODELS.forEach((m) => addModel('city', m));
   INDUSTRIAL_MODELS.forEach((m) => addModel('industrial', m, 'ind-'));
   FANTASY_MODELS.forEach((m) => addModel('fantasy', m, 'fan-'));
   RETRO_MODELS.forEach((m) => addModel('retro', m, 'ret-'));

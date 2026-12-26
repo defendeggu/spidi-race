@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BUILDING_VARIANTS, mulberry32, WALL_OFFSET, type Building, type Track } from '@spidi/shared';
+import { buildingPlan, BUILDING_VARIANTS, mulberry32, WALL_OFFSET, type Building, type Track } from '@spidi/shared';
 import { assetsReady, getModel, getTexture } from './assets';
 import { buildAirportScenery } from './airportScenery';
 import { buildingMeshes, variantColors } from './buildingKit';
@@ -290,6 +290,8 @@ export function buildScenery(track: Track, terrain: Terrain): THREE.Group {
 /** Footprint radius (m) of a variant at scale 1 of the placement matrix. */
 export function footprint(v: Variant) {
   if (v.radius) return v.radius;
+  const plan = v.model ? buildingPlan(v.model) : undefined;
+  if (plan && assetsReady()) return (Math.max(plan.w, plan.d) / 2) * v.scale;
   const model = v.model && assetsReady() ? getModel(v.model) : undefined;
   const box = new THREE.Box3();
   if (model) {
@@ -362,7 +364,7 @@ function cityScenery(track: Track, terrain: Terrain) {
     ...'abcde'.split('').map((c, i) => ({ model: `building-skyscraper-${c}`, geo: towerGeo(50 + i * 12, '#7f93a8'), scale: 15, kit: true })),
     ...'lmn'.split('').map((c) => ({ model: `building-${c}`, geo: towerGeo(36, '#a39c90'), scale: 14, kit: true })),
   ];
-  const background: Variant[] = 'acfhl'.split('').map((c, i) => ({ model: `low-detail-building-${c}`, geo: towerGeo(40 + i * 6, '#8d97a3'), scale: 26, kit: true }));
+  const background: Variant[] = 'acfhl'.split('').map((c, i) => ({ model: `skyline-${c}`, geo: towerGeo(40 + i * 6, '#8d97a3'), scale: 26, kit: true }));
   group.add(buildingRows(track, terrain, shops, placed, { gap: 1, spacing: 16, seed: seed + 1, jitter: 2 }));
   group.add(buildingRows(track, terrain, towers, placed, { gap: 26, spacing: 26, seed: seed + 2, jitter: 8 }));
   group.add(buildingRows(track, terrain, background, placed, { gap: 60, spacing: 34, seed: seed + 3, jitter: 40 }));

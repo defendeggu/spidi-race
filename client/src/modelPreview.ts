@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { getCar } from '@spidi/shared';
+import { buildingPlan, getCar, HOUSE_PLANS, SHOP_PLANS, TOWER_PLANS, type Building } from '@spidi/shared';
 import { loadAssets } from './render/assets';
 import { LIVERIES, planeGeometries, planeMaterial } from './render/airportScenery';
+import { buildingMeshes, variantColors } from './render/buildingKit';
 import { CaravanVisual } from './render/caravan';
 import { CarVisual } from './render/carModel';
 import { addLighting, THEMES } from './render/lighting';
@@ -51,6 +52,20 @@ export async function preview(what: string) {
     };
     for (let k = 0; k < 40; k++) animate(k / 30, 1 / 30);
     size = 9;
+  }
+  else if (what === 'houses') {
+    // ?set=0 family houses, 1 shops, 2 towers, 3 old town and brick; ?only=building-type-a
+    const only = q.get('only'), set = num('set', 0), all = [HOUSE_PLANS, SHOP_PLANS, TOWER_PLANS, ['tpl-fantasy-2x2x2', 'tpl-fantasy-3x2x3', 'tpl-fantasy-1x2x3', 'tpl-church-4x8x3', 'tpl-retro-3x2x3', 'tpl-retro-3x3x5', 'tpl-retro-4x2x4'].map((n) => buildingPlan(n)!)][set].filter((p) => !only || p.name === only);
+    const gap = [18, 34, 42, 28][set], cols = set ? 4 : 7;
+    all.forEach((p, i) => {
+      const m = new THREE.Matrix4().makeScale(p.unit, p.unit, p.unit).setPosition(only ? 0 : ((i % cols) - (cols - 1) / 2) * gap, 0, only ? 0 : -Math.floor(i / cols) * gap);
+      for (const o of buildingMeshes(p.name, [{ matrix: m, ...variantColors({ model: p.name, variant: num('v', i) } as Building) }])) {
+        o.castShadow = o.receiveShadow = true;
+        scene.add(o);
+      }
+    });
+    size = 70;
+    height = 3;
   }
   else if (what === 'street') {
     // all everyday cars in rows

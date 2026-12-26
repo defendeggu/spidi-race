@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Measures the "ground footprint" of the practice-town building models: the x/z extent of every
+ * Measures the "ground footprint" of the practice town's Kenney models (our own buildings have plans,
+ * see shared/src/buildingPlans.ts): the x/z extent of every
  * triangle that reaches into the band just above the ground (walls, posts), ignoring canopies,
  * eaves and floor slabs. The result (in model units, relative to the model's bounding-box centre,
  * which is where the client places it) is written to shared/src/townFootprints.ts and used for the
@@ -39,8 +40,6 @@ function topAt(tris, x, z) {
 }
 
 const SETS = [
-  { dir: 'buildings', prefix: '', match: /^building-type-/ },
-  { dir: 'city', prefix: '', match: /^building-/ },
   { dir: 'industrial', prefix: 'ind-', match: /^building-/ },
 ];
 
