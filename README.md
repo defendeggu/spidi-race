@@ -6,7 +6,7 @@
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 ![Windows](https://img.shields.io/badge/windows-app-0078D4)
 
-Ein Arcade-Rennspiel für den Browser, als Windows-App oder als Android-App im Geist von 90er-Jahren Arcade Racing Games: Alpenpässe, Küstenstrassen, Stadtkurs, Superspeedway, Offroad-Pisten mit Sprüngen und ein Frühstückstisch im Micro-Machines-Stil, Splitscreen am selben Rechner und Rennen im Heimnetz. Dazu kommt eine offene Übungsstadt, in der Kinder ohne Rennstress das Fahren mit Tastatur oder Gamepad lernen. Gerendert wird mit Three.js, Modelle und Texturen stammen aus CC0-Paketen von Kenney und ambientCG.
+Ein Arcade-Rennspiel für den Browser, als Windows-App oder als Android-App im Geist von 90er-Jahren Arcade Racing Games: Alpenpässe, Küstenstrassen, Stadtkurs, Superspeedway, Offroad-Pisten mit Sprüngen und ein Frühstückstisch im Micro-Machines-Stil, Splitscreen am selben Rechner und Rennen im Heimnetz. Dazu kommt eine offene Übungsstadt, in der Kinder ohne Rennstress das Fahren mit Tastatur oder Gamepad lernen. Gerendert wird mit Three.js, Autos, Menschen und Häuser sind eigene Low-Poly-Modelle, die übrigen Modelle und Texturen stammen aus CC0-Paketen von Kenney und ambientCG.
 
 ![Hauptmenü](docs/menu.jpg)
 
@@ -125,7 +125,9 @@ Gebaut wird der Installer automatisch von GitHub Actions auf einem Windows-Rechn
 
 ## Android-App
 
-Für Handys und Tablets ab Android 8 gibt es Spidi Race als APK. Einzelrennen, Karts, Splitscreen und die Übungsstadt laufen ohne Server und ohne Internet.
+Für Handys und Tablets ab Android 8 gibt es Spidi Race als APK. Einzelrennen, Karts, Splitscreen und die Übungsstadt laufen ohne Server und ohne Internet. Die APK liegt ab Version 2.5.0 bei jedem Release.
+
+![Android-App mit Touch-Steuerung](docs/android.jpg)
 
 1. Bei den [Releases](https://github.com/defendeggu/spidi-race/releases) die Datei `Spidi-Race-<Version>.apk` auf dem Gerät herunterladen und öffnen.
 2. Android fragt beim ersten Mal, ob der Browser Apps installieren darf: erlauben und die Installation bestätigen.
