@@ -8,6 +8,9 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 - **Android-App** (APK, ab Android 8): Einzelrennen, Karts, Splitscreen und Übungsstadt ohne Server und ohne Internet, mit Touch-Steuerung oder Gamepad. Die Rangliste liegt auf dem Gerät. Fürs Netzwerkspiel gibt man die Adresse eines Servers im Heimnetz ein (mindestens diese Version)
 - Update-Knopf in der Android-App (Hauptmenü → Credits)
 
+### Behoben
+- Touch-Steuerung: Gedrückte Knöpfe leuchten gelb, und die Symbole für Kamera und Pause sitzen in der Mitte
+
 ## [2.4.0] – 2026-12-26
 
 ### Geändert
