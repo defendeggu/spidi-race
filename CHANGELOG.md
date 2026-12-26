@@ -6,6 +6,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ### Geändert
 - Abhängigkeiten aktualisiert: three.js 0.188 (mit @types/three 0.188), Server: `ws` 8.23.4
+- Windows-App: Electron auf 45.8.2 aktualisiert
 
 ## [2.0.0] – 2026-12-24
 
