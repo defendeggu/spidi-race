@@ -10,7 +10,7 @@ import { buildAventador } from './aventador';
 import { buildRoki } from './roki';
 import { rocketRollAngle } from './rocketRoll';
 import { lowGraphics } from './quality';
-import { applyShadows } from './shadows';
+import { applyShadows, groundPatch } from './shadows';
 
 interface Section {
   z: number;
@@ -306,12 +306,12 @@ export class CarVisual {
     const sh = spec.shape;
     const shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(sh.width + 0.7, sh.length + 0.6),
-      // with sun shadows only a faint contact shadow is left
-      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: lowGraphics ? 1 : 0.45 }),
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 1 }),
     );
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.04;
     shadow.renderOrder = 1;
+    groundPatch(shadow, 1, 0.45);
     this.group.add(shadow);
 
     applyShadows(this.group);

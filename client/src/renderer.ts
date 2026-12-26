@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { RENDER_SCALE, RenderScale } from './render/renderScale';
-import { lowGraphics, shaderTime } from './render/quality';
+import { lowGraphics, movingShadows, shaderTime } from './render/quality';
 import { sky, type Lighting } from './render/lighting';
-import { followShadow } from './render/shadows';
+import { drawFixedShadow, followShadow, stopMovingShadow } from './render/shadows';
 
 /** One WebGL renderer for the whole app (menus and races). */
 export const renderer = new THREE.WebGLRenderer({ antialias: !lowGraphics, powerPreference: 'high-performance' });
 const pixelRatio = lowGraphics ? (window.innerWidth >= 1400 ? 0.75 : 1) : Math.min(window.devicePixelRatio, 1.5);
 renderer.setPixelRatio(pixelRatio);
 renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.shadowMap.enabled = !lowGraphics;
+renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.domElement.id = 'view';
 document.getElementById('app')!.prepend(renderer.domElement);
@@ -69,7 +69,7 @@ function reflections(scene: THREE.Scene) {
 
 /**
  * Safety net for weak graphics cards: when the frame rate stays below SLOW_FPS for some seconds (and with
- * three or four views the resolution is already at its lowest), the sun shadows go off until the page reloads.
+ * three or four views the resolution is already at its lowest), the moving shadows go off until the page reloads.
  */
 const SLOW_FPS = 38, SLOW_WINDOWS = 4;
 /** the camera views for screenshots (ui/backdrop.ts) always show the full graphics */
@@ -77,8 +77,8 @@ const fixedQuality = /[?&](view|townview|fixedgfx)\b/.test(location.search);
 const guard = { last: 0, time: 0, frames: 0, slow: 0, off: false };
 
 function guardShadows(sun: THREE.DirectionalLight) {
-  if (guard.off) sun.castShadow = false;
-  if (!sun.castShadow || fixedQuality) return;
+  if (!movingShadows || !sun.shadow.autoUpdate || fixedQuality) return;
+  if (guard.off) return stopMovingShadow(sun);
   const now = performance.now(), dt = (now - guard.last) / 1000;
   guard.last = now;
   if (dt > 0.5) return;
@@ -98,6 +98,7 @@ export function renderViewports(scene: THREE.Scene, views: Viewport[]) {
   const sun = scene.userData.sun as THREE.DirectionalLight | undefined;
   if (sun) guardShadows(sun);
   const size = renderer.getSize(new THREE.Vector2());
+  if (views.length) drawFixedShadow(renderer, scene, views[0].camera);
   renderer.setScissorTest(true);
   for (const v of views) {
     const [fx, fy, fw, fh] = v.rect;

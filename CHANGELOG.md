@@ -2,6 +2,14 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionierung nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+### Geändert
+- **Bäume und Felsen neu gebaut**: Fichten, Lärchen, Föhren, Eichen, Linden, Ahorne, Birken, Pappeln, Palmen, Büsche, Felsen, Kakteen, Holzstapel, Pilze, Zelt und Lagerfeuer in eigener Low-Poly-Form. In der Wüste sind die Felsen aus rotem Sandstein
+- **Schatten bis zum Horizont**: Bäume, Felsen und Häuser werfen jetzt auf der ganzen Strecke Schatten, auch mit der Grafik **Niedrig**. Bisher endeten sie rund 100 m vor dem Auto
+- **Schatten auf Handys und Tablets**: Mit der Grafik **Auto** werfen auch Autos und Menschen Schatten. Wird das Spiel dadurch zu langsam, schaltet es sie selbst ab
+- Kräftigerer Unterschied zwischen Sonne und Schatten
+
 ## [2.5.0] – 2026-12-26
 
 ### Neu

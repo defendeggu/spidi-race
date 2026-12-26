@@ -4,6 +4,7 @@ import { buildingPlan, BUILDING_VARIANTS, mulberry32, WALL_OFFSET, type Building
 import { assetsReady, getModel, getTexture } from './assets';
 import { buildAirportScenery } from './airportScenery';
 import { buildingMeshes, variantColors } from './buildingKit';
+import { isPlant, natureGeometry, type NatureModel } from './nature';
 import { lowGraphics, shaderTime } from './quality';
 import { coastline, type Terrain } from './terrain';
 import { tiles } from './tiles';
@@ -47,8 +48,11 @@ export const fallback = {
 
 // ------------------------------------------------------------------ instancing
 
-/** One kind of object: a Kenney model (scaled) or a procedural fallback geometry. */
+/** One kind of object: one of our nature models, a Kenney model (scaled) or a procedural fallback geometry. */
 export interface Variant {
+  nature?: NatureModel;
+  /** rocks of red sandstone */
+  desert?: boolean;
   model?: string;
   geo?: () => THREE.BufferGeometry;
   /** scale applied to the Kenney model (its units are ~1 m) */
@@ -65,33 +69,7 @@ export const kitHouse = (model: string, scale: number, wall: string, roof: strin
 
 let kitSeed = 0;
 
-/** Kenney's Nature Kit uses pastel/teal colours; map them to natural tones by material name. */
-const NATURE_COLORS: Record<string, string> = {
-  leafsDark: '#2e5e34',
-  leafsGreen: '#4f8a35',
-  woodBark: '#6e4a2f',
-  woodBarkDark: '#4f3524',
-  grass: '#5e8c3a',
-  dirt: '#857565',
-  stone: '#9b978f',
-  _defaultMat: '#8f8a82',
-  wood: '#8a5a36',
-  woodDark: '#5e3d24',
-  woodInner: '#d8b98f',
-};
-
-/** In the desert, rocks and cliffs are red sandstone. */
-const DESERT_COLORS: Record<string, string> = {
-  dirt: '#a8583a',
-  stone: '#b8724a',
-  grass: '#c98a55',
-  _defaultMat: '#a0583a',
-  leafsGreen: '#5b7d3a',
-};
-
-let colorTheme: 'default' | 'desert' = 'default';
-
-/** Leaves sway gently in the wind: the higher above the ground, the more (model units, about 1 m). */
+/** Leaves sway gently in the wind: the higher above the ground, the more (metres). */
 function sway(m: THREE.MeshLambertMaterial) {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = shaderTime;
@@ -100,8 +78,8 @@ function sway(m: THREE.MeshLambertMaterial) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING
           float ph = instanceMatrix[3].x * 0.11 + instanceMatrix[3].z * 0.07;
-          float bend = max(0.0, position.y) * 0.014;
-          transformed.x += bend * (sin(uTime * 1.3 + ph) + 0.4 * sin(uTime * 3.1 + ph * 2.0 + position.y * 3.0));
+          float bend = max(0.0, position.y - 1.0) * 0.016;
+          transformed.x += bend * (sin(uTime * 1.3 + ph) + 0.4 * sin(uTime * 3.1 + ph * 2.0 + position.y * 0.45));
           transformed.z += bend * 0.7 * cos(uTime * 1.1 + ph);
         #endif`);
   };
@@ -109,20 +87,19 @@ function sway(m: THREE.MeshLambertMaterial) {
 
 const lambertCache = new Map<string, THREE.MeshLambertMaterial>();
 function lambertFrom(m: THREE.Material) {
-  const key = `${m.uuid}|${colorTheme}`;
-  let l = lambertCache.get(key);
+  let l = lambertCache.get(m.uuid);
   if (!l) {
     const s = m as THREE.MeshStandardMaterial;
-    const natural = (colorTheme === 'desert' ? DESERT_COLORS[s.name] : undefined) ?? NATURE_COLORS[s.name];
-    l = new THREE.MeshLambertMaterial({ color: natural ? new THREE.Color(natural) : s.color, map: s.map ?? null, flatShading: !s.map });
-    if (!lowGraphics && s.name.startsWith('leafs')) sway(l);
-    lambertCache.set(key, l);
+    l = new THREE.MeshLambertMaterial({ color: s.color, map: s.map ?? null, flatShading: !s.map });
+    lambertCache.set(m.uuid, l);
   }
   return l;
 }
 
+const plantMat = new THREE.MeshLambertMaterial({ vertexColors: true }), stoneMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+if (!lowGraphics) sway(plantMat);
+
 /** Trees and bushes: each one a slightly different shade. */
-const isPlant = (model?: string) => !!model && /^(tree|plant)/.test(model);
 const SHADES = ['#ffffff', '#eef4d8', '#dfeccc', '#fff3d0', '#d6e6d2', '#f6ffe6'].map((c) => new THREE.Color(c));
 
 export function instanced(variant: Variant, matrices: THREE.Matrix4[]): THREE.Object3D[] {
@@ -133,6 +110,14 @@ export function instanced(variant: Variant, matrices: THREE.Matrix4[]): THREE.Ob
 
 function instancedTile(variant: Variant, matrices: THREE.Matrix4[]): THREE.Object3D[] {
   const scaleM = new THREE.Matrix4().makeScale(variant.scale, variant.scale, variant.scale);
+  if (variant.nature) {
+    const plant = isPlant(variant.nature), tmp = new THREE.Matrix4();
+    const im = new THREE.InstancedMesh(natureGeometry(variant.nature, variant.desert), plant ? plantMat : stoneMat, matrices.length);
+    matrices.forEach((m, i) => im.setMatrixAt(i, tmp.copy(m).multiply(scaleM)));
+    if (plant) matrices.forEach((m, i) => im.setColorAt(i, SHADES[Math.abs(Math.round(m.elements[12] * 7 + m.elements[14] * 3)) % SHADES.length]));
+    im.computeBoundingSphere();
+    return [im];
+  }
   const model = variant.model && assetsReady() ? getModel(variant.model) : undefined;
   const out: THREE.Object3D[] = [];
   if (variant.kit && variant.model && assetsReady()) {
@@ -150,7 +135,6 @@ function instancedTile(variant: Variant, matrices: THREE.Matrix4[]): THREE.Objec
       const im = new THREE.InstancedMesh(o.geometry, lambertFrom(o.material as THREE.Material), matrices.length);
       const tmp = new THREE.Matrix4();
       matrices.forEach((m, i) => im.setMatrixAt(i, tmp.copy(m).multiply(scaleM).multiply(o.matrixWorld)));
-      if (isPlant(variant.model)) matrices.forEach((m, i) => im.setColorAt(i, SHADES[Math.abs(Math.round(m.elements[12] * 7 + m.elements[14] * 3)) % SHADES.length]));
       im.computeBoundingSphere();
       out.push(im);
     });
@@ -209,18 +193,17 @@ export function scatter(track: Track, terrain: Terrain, variants: Variant[], cou
 
 export function buildScenery(track: Track, terrain: Terrain): THREE.Group {
   const group = new THREE.Group();
-  colorTheme = track.def.theme === 'desert' ? 'desert' : 'default';
   const seed = track.def.seed;
   kitSeed = seed;
   const rocks: Variant[] = [
-    { model: 'rock_largeA', geo: fallback.rock, scale: 5 },
-    { model: 'rock_largeB', geo: fallback.rock, scale: 4.5 },
-    { model: 'rock_largeC', geo: fallback.rock, scale: 5 },
-    { model: 'rock_tallA', geo: fallback.rock, scale: 4 },
+    { nature: 'rockFlat', scale: 1 },
+    { nature: 'rockRound', scale: 0.9 },
+    { nature: 'rockWide', scale: 1 },
+    { nature: 'rockTall', scale: 1 },
   ];
 
   if (track.def.theme === 'desert') {
-    group.add(desertScenery(track, terrain, rocks));
+    group.add(desertScenery(track, terrain, rocks.map((r) => ({ ...r, desert: true }))));
   } else if (track.def.theme === 'forest') {
     group.add(forestScenery(track, terrain));
   } else if (track.def.theme === 'city') {
@@ -231,24 +214,26 @@ export function buildScenery(track: Track, terrain: Terrain): THREE.Group {
     group.add(buildAirportScenery(track, terrain));
   } else if (track.def.theme === 'alpine') {
     const pines: Variant[] = [
-      { model: 'tree_pineTallA', geo: fallback.pine, scale: 7.5 },
-      { model: 'tree_pineTallB', geo: fallback.pine, scale: 6.5 },
-      { model: 'tree_pineDefaultA', geo: fallback.pine, scale: 7 },
-      { model: 'tree_pineRoundA', geo: fallback.pine, scale: 7 },
-      { model: 'tree_pineSmallA', geo: fallback.pine, scale: 7 },
+      { nature: 'spruceTall', scale: 1 },
+      { nature: 'spruceSlim', scale: 1 },
+      { nature: 'spruceWide', scale: 1 },
+      { nature: 'larch', scale: 1 },
+      { nature: 'spruceYoung', scale: 1 },
+      { nature: 'scotsPine', scale: 1 },
     ];
     group.add(scatter(track, terrain, pines, 1800, seed + 1, { minDist: 14, maxDist: 320, scale: [0.8, 1.4], ok: (_x, y) => y < 115 }));
-    group.add(scatter(track, terrain, rocks.concat({ model: 'stone_tallA', geo: fallback.rock, scale: 4 }), 300, seed + 2, {
+    group.add(scatter(track, terrain, rocks.concat({ nature: 'boulders', scale: 1 }), 300, seed + 2, {
       minDist: 14, maxDist: 220, scale: [0.6, 1.8], ok: () => true,
     }));
-    group.add(scatter(track, terrain, [{ model: 'plant_bushLarge', geo: fallback.round, scale: 7 }], 300, seed + 7, {
+    group.add(scatter(track, terrain, [{ nature: 'bush', scale: 1 }], 300, seed + 7, {
       minDist: 13, maxDist: 80, scale: [0.7, 1.3], ok: (_x, y) => y < 100,
     }));
     // leafy trees down in the valley
     group.add(scatter(track, terrain, [
-      { model: 'tree_default', geo: fallback.round, scale: 7 },
-      { model: 'tree_oak', geo: fallback.round, scale: 7 },
-      { model: 'tree_fat', geo: fallback.round, scale: 7 },
+      { nature: 'linden', scale: 1 },
+      { nature: 'oak', scale: 1 },
+      { nature: 'maple', scale: 1 },
+      { nature: 'birch', scale: 1 },
     ], 260, seed + 8, { minDist: 14, maxDist: 200, scale: [0.8, 1.3], ok: (_x, y) => y < 25 }));
     // colourful chalets and farmhouses on the lower slopes
     const chalets: Variant[] = ['a', 'c', 'e', 'g', 'k', 'o', 'r', 'u'].map((t) => kitHouse(`building-type-${t}`, 7.5, '#7a5233', '#4a3a30'));
@@ -259,21 +244,21 @@ export function buildScenery(track: Track, terrain: Terrain): THREE.Group {
   } else {
     const land = (x: number, y: number, z: number) => y > 2.5 && z < coastline(x) - 15;
     const trees: Variant[] = [
-      { model: 'tree_oak', geo: fallback.round, scale: 7 },
-      { model: 'tree_default', geo: fallback.round, scale: 6.5 },
-      { model: 'tree_fat', geo: fallback.round, scale: 7 },
-      { model: 'tree_thin', geo: fallback.cypress, scale: 7 },
+      { nature: 'oak', scale: 1 },
+      { nature: 'linden', scale: 0.93 },
+      { nature: 'maple', scale: 1 },
+      { nature: 'poplar', scale: 1 },
     ];
     group.add(scatter(track, terrain, trees, 1100, seed + 1, { minDist: 14, maxDist: 260, scale: [0.8, 1.4], ok: land }));
     const palms: Variant[] = [
-      { model: 'tree_palmTall', geo: fallback.cypress, scale: 8 },
-      { model: 'tree_palmBend', geo: fallback.cypress, scale: 8 },
+      { nature: 'palm', scale: 1 },
+      { nature: 'palmBent', scale: 1 },
     ];
     group.add(scatter(track, terrain, palms, 260, seed + 2, {
       minDist: 13, maxDist: 160, scale: [0.8, 1.3], ok: (x, y, z) => y > 1.5 && z > coastline(x) - 120 && z < coastline(x) - 8,
     }));
     group.add(scatter(track, terrain, rocks, 220, seed + 4, { minDist: 14, maxDist: 160, scale: [0.6, 2], ok: (_x, y) => y > -1 }));
-    group.add(scatter(track, terrain, [{ model: 'plant_bushLarge', geo: fallback.round, scale: 7 }], 250, seed + 8, {
+    group.add(scatter(track, terrain, [{ nature: 'bush', scale: 1 }], 250, seed + 8, {
       minDist: 13, maxDist: 80, scale: [0.7, 1.3], ok: land,
     }));
     // colourful fishing village along the start straight: all house types and a few old-town houses
@@ -371,11 +356,11 @@ function cityScenery(track: Track, terrain: Terrain) {
   group.add(buildingRows(track, terrain, background, placed, { gap: 120, spacing: 40, seed: seed + 4, jitter: 80 }));
   // a few trees on the sidewalks and in parks
   group.add(scatter(track, terrain, [
-    { model: 'tree_default', geo: fallback.round, scale: 6 },
-    { model: 'tree_oak', geo: fallback.round, scale: 6 },
-    { model: 'tree_fat', geo: fallback.round, scale: 6 },
-    { model: 'tree_thin', geo: fallback.cypress, scale: 6 },
-    { model: 'plant_bushLarge', geo: fallback.round, scale: 5 },
+    { nature: 'linden', scale: 0.86 },
+    { nature: 'oak', scale: 0.86 },
+    { nature: 'maple', scale: 0.86 },
+    { nature: 'poplar', scale: 0.86 },
+    { nature: 'bush', scale: 0.71 },
   ], 220, seed + 5, {
     minDist: 13, maxDist: 60, scale: [0.8, 1.1], ok: (x, _y, z) => !placed.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 3),
   }));
@@ -418,12 +403,12 @@ function speedwayScenery(track: Track, terrain: Terrain) {
   const group = new THREE.Group();
   const seed = track.def.seed;
   const trees: Variant[] = [
-    { model: 'tree_default', geo: fallback.round, scale: 7 },
-    { model: 'tree_oak', geo: fallback.round, scale: 7 },
-    { model: 'tree_fat', geo: fallback.round, scale: 7 },
-    { model: 'tree_thin', geo: fallback.cypress, scale: 7 },
-    { model: 'tree_pineRoundA', geo: fallback.pine, scale: 7 },
-    { model: 'tree_pineTallA', geo: fallback.pine, scale: 7 },
+    { nature: 'linden', scale: 1 },
+    { nature: 'oak', scale: 1 },
+    { nature: 'maple', scale: 1 },
+    { nature: 'poplar', scale: 1 },
+    { nature: 'larch', scale: 1 },
+    { nature: 'spruceTall', scale: 0.93 },
   ];
   // the paddock in the infield behind the start/finish straight stays free
   const paddock = (x: number, z: number) => Math.abs(x) < 360 && z < 0 && z > -230;
@@ -523,15 +508,15 @@ function desertScenery(track: Track, terrain: Terrain, rocks: Variant[]) {
   const group = new THREE.Group();
   const seed = track.def.seed;
   const cacti: Variant[] = [
-    { model: 'cactus_tall', geo: fallback.cypress, scale: 6 },
-    { model: 'cactus_short', geo: fallback.cypress, scale: 6 },
+    { nature: 'cactusTall', scale: 1 },
+    { nature: 'cactusShort', scale: 1 },
   ];
   group.add(scatter(track, terrain, cacti, 500, seed + 1, { minDist: 13, maxDist: 160, scale: [0.7, 1.4], ok: () => true }));
   group.add(scatter(track, terrain, rocks, 500, seed + 2, { minDist: 13, maxDist: 260, scale: [0.8, 1.8], ok: () => true, maxSlope: 1.5 }));
-  group.add(scatter(track, terrain, [{ model: 'cliff_large_rock', geo: fallback.rock, scale: 9 }], 90, seed + 3, {
+  group.add(scatter(track, terrain, [{ nature: 'cliff', scale: 1, desert: true }], 90, seed + 3, {
     minDist: 30, maxDist: 300, scale: [0.7, 1.4], ok: () => true, maxSlope: 2.5,
   }));
-  group.add(scatter(track, terrain, [{ model: 'tree_palmTall', geo: fallback.cypress, scale: 8 }], 30, seed + 4, {
+  group.add(scatter(track, terrain, [{ nature: 'palm', scale: 1 }], 30, seed + 4, {
     minDist: 16, maxDist: 60, scale: [0.8, 1.2], ok: () => true,
   }));
   // rocks lining the berms mark the edge of the piste
@@ -543,30 +528,31 @@ function forestScenery(track: Track, terrain: Terrain) {
   const group = new THREE.Group();
   const seed = track.def.seed;
   const trees: Variant[] = [
-    { model: 'tree_pineTallA', geo: fallback.pine, scale: 8 },
-    { model: 'tree_pineTallB', geo: fallback.pine, scale: 7 },
-    { model: 'tree_pineDefaultA', geo: fallback.pine, scale: 7.5 },
-    { model: 'tree_oak', geo: fallback.round, scale: 7 },
-    { model: 'tree_default', geo: fallback.round, scale: 7 },
+    { nature: 'spruceTall', scale: 1.07 },
+    { nature: 'spruceSlim', scale: 1.08 },
+    { nature: 'spruceWide', scale: 1.07 },
+    { nature: 'oak', scale: 1 },
+    { nature: 'linden', scale: 1 },
+    { nature: 'birch', scale: 1.1 },
   ];
   group.add(scatter(track, terrain, trees, 3600, seed + 1, { minDist: 12, maxDist: 240, scale: [0.8, 1.5], ok: () => true }));
   const deadwood: Variant[] = [
-    { model: 'log', geo: fallback.rock, scale: 6 },
-    { model: 'log_large', geo: fallback.rock, scale: 4 },
-    { model: 'log_stack', geo: fallback.rock, scale: 5 },
-    { model: 'stump_old', geo: fallback.rock, scale: 5 },
-    { model: 'stump_round', geo: fallback.rock, scale: 5 },
+    { nature: 'log', scale: 1 },
+    { nature: 'logMossy', scale: 1 },
+    { nature: 'logStack', scale: 1 },
+    { nature: 'stumpOld', scale: 1 },
+    { nature: 'stump', scale: 1 },
   ];
   group.add(scatter(track, terrain, deadwood, 260, seed + 2, { minDist: 12, maxDist: 45, scale: [0.8, 1.3], ok: () => true }));
   group.add(scatter(track, terrain, [
-    { model: 'mushroom_redGroup', geo: fallback.rock, scale: 5 },
-    { model: 'mushroom_tanGroup', geo: fallback.rock, scale: 5 },
-    { model: 'plant_bushLarge', geo: fallback.round, scale: 7 },
+    { nature: 'mushroomsRed', scale: 1 },
+    { nature: 'mushroomsBrown', scale: 1 },
+    { nature: 'bush', scale: 1 },
   ], 400, seed + 3, { minDist: 12, maxDist: 40, scale: [0.7, 1.3], ok: () => true }));
   // a camp near the start
   group.add(scatter({ ...track, n: Math.min(track.n, 120) } as Track, terrain, [
-    { model: 'tent_detailedOpen', geo: () => fallback.house('#c84a3a', '#c84a3a'), scale: 7 },
-    { model: 'campfire_logs', geo: fallback.rock, scale: 6 },
+    { nature: 'tent', scale: 1 },
+    { nature: 'campfire', scale: 1 },
   ], 6, seed + 4, { minDist: 16, maxDist: 30, scale: [0.9, 1.1], ok: () => true }));
   return group;
 }

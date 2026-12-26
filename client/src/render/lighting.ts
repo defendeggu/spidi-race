@@ -19,14 +19,14 @@ export interface Lighting {
 }
 
 export const THEMES: Record<TrackTheme, Lighting> = {
-  alpine: { skyTop: '#2f74cf', horizon: '#d3e6f5', fog: '#cbdfee', sun: '#fff0d2', ground: '#6d8a55', fogFar: 1500, sunAt: [-2.2, 47], sunPower: 3.3, skyPower: 1.9, clouds: 0.5 },
-  coast: { skyTop: '#2386dc', horizon: '#f4ead6', fog: '#ece7da', sun: '#ffedc8', ground: '#97a262', fogFar: 1700, sunAt: [-2.4, 44], sunPower: 3.4, skyPower: 1.9, clouds: 0.35 },
-  city: { skyTop: '#4a7cc0', horizon: '#f6dcc0', fog: '#e2d3c2', sun: '#ffdfb0', ground: '#8a857c', fogFar: 1300, sunAt: [-2.2, 42], sunPower: 3.2, skyPower: 2.0, clouds: 0.45 },
-  speedway: { skyTop: '#2278dc', horizon: '#e0edf8', fog: '#d8e7f3', sun: '#fff4da', ground: '#7ea058', fogFar: 2600, sunAt: [-2.2, 52], sunPower: 3.3, skyPower: 1.9, clouds: 0.4 },
-  desert: { skyTop: '#3280d6', horizon: '#f7ddb4', fog: '#eed2ab', sun: '#ffeccb', ground: '#c47a50', fogFar: 1400, sunAt: [-2.0, 50], sunPower: 3.3, skyPower: 1.7, clouds: 0.18 },
-  forest: { skyTop: '#4a86c8', horizon: '#d3e4cd', fog: '#bfd2b8', sun: '#fff0d0', ground: '#64804c', fogFar: 850, sunAt: [-2.2, 50], sunPower: 3.3, skyPower: 1.9, clouds: 0.45 },
-  table: { skyTop: '#e9dcc8', horizon: '#f5ead8', fog: '#efe3cf', sun: '#fff1d8', ground: '#b98d62', fogFar: 1100, sunAt: [-2.2, 55], sunPower: 2.6, skyPower: 1.8, clouds: 0 },
-  airport: { skyTop: '#3a80d2', horizon: '#e2edf5', fog: '#dae7ef', sun: '#fff4dc', ground: '#a9ac9c', fogFar: 2600, sunAt: [-2.2, 46], sunPower: 3.2, skyPower: 1.9, clouds: 0.5 },
+  alpine: { skyTop: '#2f74cf', horizon: '#d3e6f5', fog: '#cbdfee', sun: '#fff0d2', ground: '#6d8a55', fogFar: 1500, sunAt: [-2.2, 47], sunPower: 3.8, skyPower: 1.52, clouds: 0.5 },
+  coast: { skyTop: '#2386dc', horizon: '#f4ead6', fog: '#ece7da', sun: '#ffedc8', ground: '#97a262', fogFar: 1700, sunAt: [-2.4, 44], sunPower: 3.9, skyPower: 1.52, clouds: 0.35 },
+  city: { skyTop: '#4a7cc0', horizon: '#f6dcc0', fog: '#e2d3c2', sun: '#ffdfb0', ground: '#8a857c', fogFar: 1300, sunAt: [-2.2, 42], sunPower: 3.7, skyPower: 1.60, clouds: 0.45 },
+  speedway: { skyTop: '#2278dc', horizon: '#e0edf8', fog: '#d8e7f3', sun: '#fff4da', ground: '#7ea058', fogFar: 2600, sunAt: [-2.2, 52], sunPower: 3.8, skyPower: 1.52, clouds: 0.4 },
+  desert: { skyTop: '#3280d6', horizon: '#f7ddb4', fog: '#eed2ab', sun: '#ffeccb', ground: '#c47a50', fogFar: 1400, sunAt: [-2.0, 50], sunPower: 3.8, skyPower: 1.36, clouds: 0.18 },
+  forest: { skyTop: '#4a86c8', horizon: '#d3e4cd', fog: '#bfd2b8', sun: '#fff0d0', ground: '#64804c', fogFar: 850, sunAt: [-2.2, 50], sunPower: 3.8, skyPower: 1.52, clouds: 0.45 },
+  table: { skyTop: '#e9dcc8', horizon: '#f5ead8', fog: '#efe3cf', sun: '#fff1d8', ground: '#b98d62', fogFar: 1100, sunAt: [-2.2, 55], sunPower: 3.0, skyPower: 1.44, clouds: 0 },
+  airport: { skyTop: '#3a80d2', horizon: '#e2edf5', fog: '#dae7ef', sun: '#fff4dc', ground: '#a9ac9c', fogFar: 2600, sunAt: [-2.2, 46], sunPower: 3.7, skyPower: 1.52, clouds: 0.5 },
 };
 
 function sunDirection([compass, elevation]: [number, number]) {

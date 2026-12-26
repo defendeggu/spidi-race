@@ -1,8 +1,8 @@
 import type { Matrix4 } from 'three';
-import { lowGraphics } from './quality';
+import { lowGraphics, movingShadows } from './quality';
 
 /** Edge length of a tile (m; larger in low graphics, where draw calls cost more than triangles) and the number of instances below which splitting does not pay off. */
-const TILE = lowGraphics ? 520 : 260, MIN_ITEMS = 24;
+const TILE = !lowGraphics ? 260 : movingShadows ? 380 : 520, MIN_ITEMS = 24;
 
 /**
  * Splits the instances of a model by place, so that views (and the shadow box) can skip the tiles they
