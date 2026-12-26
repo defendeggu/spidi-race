@@ -123,8 +123,10 @@ Gebaut wird der Installer automatisch von GitHub Actions auf einem Windows-Rechn
 ```bash
 git clone https://github.com/defendeggu/spidi-race.git
 cd spidi-race
-docker compose up -d --build
+docker compose up -d
 ```
+
+Das holt das fertige Image von GitHub (für PC und Raspberry Pi, amd64 und arm64). Selbst bauen: `docker compose up -d --build`.
 
 Danach im Browser **http://localhost:8090** öffnen.
 
@@ -132,10 +134,27 @@ Danach im Browser **http://localhost:8090** öffnen.
 |---|---|
 | Port im Container | 8090 |
 | Anderer Host-Port | `SPIDI_PORT=9000 docker compose up -d` |
+| Anderes Image | `SPIDI_IMAGE=…` (Standard: `ghcr.io/defendeggu/spidi-race:latest`) |
 | Healthcheck | `GET /health` |
 | Rangliste | `./data/leaderboard.json` (als Volume eingebunden) |
 
-Das Image ist zweistufig aufgebaut (Node 22). Beim Build laufen die Tests und der Produktionsbuild. Zur Laufzeit braucht das Image nur Node, ohne `node_modules`. Die Assets liegen im Repo, der Build braucht also kein Internet ausser für npm.
+Das Image ist zweistufig aufgebaut (Node 24). Beim Build laufen die Tests und der Produktionsbuild. Zur Laufzeit braucht das Image nur Node, ohne `node_modules`. Die Assets liegen im Repo, der Build braucht also kein Internet ausser für npm.
+
+### Update-Knopf für Docker
+
+Auf einem Linux-Server mit systemd lässt sich das Spiel direkt aus dem Browser aktualisieren: Hauptmenü → **Credits** → **Nach Update suchen**. Dafür einmal auf dem Server einrichten:
+
+```bash
+scripts/docker-update.sh setup
+```
+
+Das Skript fragt nach einem neuen **Update-Passwort** und richtet einen kleinen Helfer ein (systemd-Dienst des Benutzers). Nur wer das Passwort kennt, kann das Update auslösen.
+
+- **Ablauf:** Nach dem richtigen Passwort holt der Helfer das neueste Image und startet den Container neu. Wer gerade mitspielt, wird dabei getrennt. Startet die neue Version nicht, läuft danach wieder die bisherige.
+- **Sicherheit:** Der Container hat keinen Zugriff auf Docker. Er legt nur eine leere Auftragsdatei in `data/update` ab, der Helfer kann nichts anderes als das offizielle Image holen. Nach zehn falschen Passwörtern ist der Knopf eine Viertelstunde gesperrt. Das Passwort ist nur als Hash gespeichert, geht im Heimnetz aber ohne TLS über die Leitung: also keines nehmen, das du auch anderswo brauchst.
+- **Voraussetzungen:** Benutzer-ID 1000 mit Zugriff auf Docker. Damit der Helfer auch ohne Anmeldung läuft: `sudo loginctl enable-linger $USER`.
+- **Passwort ändern:** `setup` nochmals ausführen. **Abschalten:** `scripts/docker-update.sh remove`. **Protokoll:** `journalctl --user -u spidi-race-update`.
+- **Von Hand aktualisieren** geht immer: `docker compose pull && docker compose up -d`.
 
 **Sicherheit und Betrieb**
 - Der Container läuft als Benutzer `node`, mit schreibgeschütztem Dateisystem (nur `./data` ist beschreibbar), ohne Linux-Capabilities und mit höchstens 512 MB Speicher (`docker-compose.yml`). Der Ordner `./data` muss für die Benutzer-ID 1000 beschreibbar sein.

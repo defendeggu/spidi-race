@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+### Neu
+- **Update-Knopf für Docker** (Hauptmenü → Credits), geschützt mit einem Passwort: Ein kleiner Helfer auf dem Server holt die neueste Version und startet den Container neu. Startet sie nicht, läuft wieder die bisherige. Einrichten mit `scripts/docker-update.sh setup`
+- Fertiges Docker-Image bei jedem Release: `ghcr.io/defendeggu/spidi-race` für amd64 und arm64
+
+### Geändert
+- `docker compose up -d` holt das fertige Image, statt es selbst zu bauen. Selbst bauen: `docker compose up -d --build`
+
 ## [2.2.0] – 2026-12-26
 
 ### Geändert

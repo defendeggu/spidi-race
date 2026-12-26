@@ -18,6 +18,14 @@ describe('update button in the credits', () => {
     expect(updateView({ state: 'installFailed' }).value).toContain('data-u="check"');
   });
 
+  it('asks for the password in the Docker version', () => {
+    const v = updateView({ state: 'password', version: '2.3.0' }).value;
+    expect(v).toContain('type="password"');
+    expect(v).toContain('Version 2.3.0 installieren');
+    expect(updateView({ state: 'password', version: '2.3.0', problem: 'wrong' }).value).toContain('stimmt nicht');
+    expect(updateView({ state: 'setup' }).value).not.toContain('<button');
+  });
+
   it('escapes the version from the network', () => {
     expect(updateView({ state: 'available', version: '<b>' }).value).not.toContain('<b>');
   });

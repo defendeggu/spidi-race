@@ -1,6 +1,6 @@
 name: Windows-App
 
-# Builds the Windows installer (Electron) for every version tag and attaches it to the GitHub Release.
+# Builds the Windows installer (Electron) and the Docker image for every version tag and publishes the GitHub Release.
 # Can also be started by hand (Actions → Windows-App → Run workflow): the installer is then only
 # available as a build artifact of that run.
 on:
@@ -67,7 +67,35 @@ jobs:
             on && /^## \[/ { exit }
             on { print }
           ' CHANGELOG.md > notes.md
-          # a draft until all files are there: the update button of installed apps reads latest.yml of the newest release
+          # a draft until the Docker image is there too (job "release")
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --title "Spidi Race $version" --notes-file notes.md
           gh release upload "$tag" desktop/release/*.exe desktop/release/*.exe.blockmap desktop/release/latest.yml --clobber
-          gh release edit "$tag" --draft=false --latest
+
+  # Docker image for amd64 and arm64 (Raspberry Pi); the build runs the tests
+  docker:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Image bauen und zu ghcr.io hochladen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/$GITHUB_REPOSITORY"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use
+          docker buildx build --platform linux/amd64,linux/arm64 --provenance=false \
+            -t "$image:${GITHUB_REF_NAME#v}" -t "$image:latest" --push .
+
+  # Only now the update buttons may see the new version: installer and image are both there
+  release:
+    needs: [windows, docker]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest

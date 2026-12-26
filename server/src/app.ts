@@ -6,6 +6,7 @@ import { WebSocketServer } from 'ws';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Leaderboard } from './leaderboard';
 import { Room } from './room';
+import type { Updates } from './update';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -38,10 +39,12 @@ const MAX_ENTRIES = 4;
 export interface AppOptions {
   staticDir: string;
   dataDir: string;
+  /** update button of the Docker version */
+  updates?: Updates;
 }
 
 /** HTTP server (static client, leaderboard API) with the WebSocket lobby attached; not yet listening. */
-export function createApp({ staticDir, dataDir }: AppOptions) {
+export function createApp({ staticDir, dataDir, updates }: AppOptions) {
   const leaderboard = new Leaderboard(join(dataDir, 'leaderboard.json'));
   const room = new Room(leaderboard);
   const posts = new Map<string, { count: number; reset: number }>();
@@ -78,6 +81,13 @@ export function createApp({ staticDir, dataDir }: AppOptions) {
       json(res, 429, { error: 'too many requests' });
       return;
     }
+    readJson(req, res, (data) => {
+      const entries = Array.isArray(data?.entries) ? data.entries.slice(0, MAX_ENTRIES) : [];
+      json(res, 200, { ranks: leaderboard.add(entries) });
+    });
+  }
+
+  function readJson(req: IncomingMessage, res: ServerResponse, done: (data: any) => void) {
     let body = '';
     req.on('data', (chunk) => {
       body += chunk;
@@ -85,12 +95,46 @@ export function createApp({ staticDir, dataDir }: AppOptions) {
     });
     req.on('end', () => {
       try {
-        const data = JSON.parse(body);
-        const entries = Array.isArray(data?.entries) ? data.entries.slice(0, MAX_ENTRIES) : [];
-        json(res, 200, { ranks: leaderboard.add(entries) });
+        done(JSON.parse(body));
       } catch {
         json(res, 400, { error: 'invalid json' });
       }
+    });
+  }
+
+  /** false for requests from a page of another server */
+  function sameOrigin(req: IncomingMessage) {
+    const origin = req.headers.origin;
+    if (!origin) return true;
+    try {
+      return new URL(origin).host === req.headers.host;
+    } catch {
+      return false;
+    }
+  }
+
+  /** GET /api/update: status, with ?check also the newest version – POST /api/update { password }: start the update */
+  async function updateApi(req: IncomingMessage, res: ServerResponse, url: URL) {
+    if (!updates) return json(res, 200, { enabled: false, docker: false });
+    if (req.method === 'GET') {
+      const status = updates.status();
+      if (!url.searchParams.has('check') || !status.enabled) return json(res, 200, status);
+      try {
+        return json(res, 200, { ...status, available: await updates.available() });
+      } catch {
+        return json(res, 502, { error: 'github not reachable' });
+      }
+    }
+    if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' });
+    if (!sameOrigin(req)) return json(res, 403, { error: 'foreign origin' });
+    readJson(req, res, (data) => {
+      updates.start(typeof data?.password === 'string' ? data.password : '').then(
+        (result) => json(res, 200, { result }),
+        (e) => {
+          console.error('Update:', e);
+          json(res, 502, { error: 'update failed' });
+        },
+      );
     });
   }
 
@@ -148,6 +192,10 @@ export function createApp({ staticDir, dataDir }: AppOptions) {
       leaderboardApi(req, res, url);
       return;
     }
+    if (url.pathname === '/api/update') {
+      void updateApi(req, res, url);
+      return;
+    }
     if (url.pathname === '/health') {
       res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
       return;
@@ -162,18 +210,9 @@ export function createApp({ staticDir, dataDir }: AppOptions) {
       return;
     }
     // only pages served by this server may connect (no foreign web page in a player's browser)
-    const origin = req.headers.origin;
-    if (origin) {
-      let host = '';
-      try {
-        host = new URL(origin).host;
-      } catch {
-        /* invalid origin */
-      }
-      if (host !== req.headers.host) {
-        socket.destroy();
-        return;
-      }
+    if (!sameOrigin(req)) {
+      socket.destroy();
+      return;
     }
     wss.handleUpgrade(req, socket, head, (ws) => room.add(ws));
   });

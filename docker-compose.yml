@@ -1,7 +1,8 @@
 services:
   spidi-race:
     build: .
-    image: spidi-race:latest
+    # fertiges Image von GitHub; „docker compose build“ baut es stattdessen aus diesem Ordner
+    image: ${SPIDI_IMAGE:-ghcr.io/defendeggu/spidi-race:latest}
     container_name: spidi-race
     restart: unless-stopped
     ports:
