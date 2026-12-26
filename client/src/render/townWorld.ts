@@ -11,6 +11,7 @@ import { TownPeople } from './townPeople';
 import { buildingMeshes, variantColors, type BuildingInstance } from './buildingKit';
 import { colored, fallback, instanced, towerGeo, type Variant } from './scenery';
 import { buildTownAirport, TOWN_AIRPORT_MODELS } from './townAirport';
+import { parkedCars } from './streetCars';
 import { TownLife } from './townLife';
 import { addLighting, THEMES } from './lighting';
 import { applyShadows } from './shadows';
@@ -447,23 +448,15 @@ export function getTownWorld(): TownWorld {
   instanced({ geo: () => pole, scale: 1 }, lamps).forEach((m) => city.add(m));
   instanced({ geo: () => cone, scale: 1 }, cones).forEach((m) => city.add(m));
   instanced({ geo: () => bollard, scale: 1 }, bollards).forEach((m) => city.add(m));
-  const parkedVariants: Variant[] = PARKED_MODELS.map((m) => ({
-    model: m,
-    geo: () => mergeGeometries([
-      colored(new THREE.BoxGeometry(2, 0.8, 4.4).translate(0, 0.65, 0), ['#c8102e', '#2f6fd0', '#e0e0e0', '#3f8a3a'][m.length % 4]),
-      colored(new THREE.BoxGeometry(1.7, 0.6, 2.2).translate(0, 1.35, -0.2), '#2a3440'),
-    ])!,
-    scale: 1.65,
-  }));
-  const parked = parkedVariants.map(() => [] as THREE.Matrix4[]);
+  const parked = PARKED_MODELS.map(() => [] as THREE.Matrix4[]);
   for (const bay of town.bays) {
     if (bay.parked < 0) continue;
     o.position.set(bay.x, 0, bay.z);
     o.rotation.set(0, bay.heading, 0);
     o.updateMatrix();
-    parked[bay.parked % parkedVariants.length].push(o.matrix.clone());
+    parked[bay.parked % PARKED_MODELS.length].push(o.matrix.clone());
   }
-  addVariants(city, parkedVariants, parked);
+  PARKED_MODELS.forEach((model, i) => parkedCars(model, parked[i]).forEach((m) => city.add(m)));
   scene.add(city);
 
   scene.add(hospitalDecor(town));

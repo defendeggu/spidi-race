@@ -4,8 +4,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 const BASE = `${import.meta.env.BASE_URL}cc0/`;
 
 export const CAR_MODELS = [
-  'sedan-sports', 'race-future', 'race', 'hatchback-sports', 'suv', 'suv-luxury', 'truck',
-  'sedan', 'taxi', 'police', 'firetruck', 'van', 'delivery',
+  'race-future', 'race',
   'kart-oobi', 'kart-oodi', 'kart-ooli', 'kart-oopi', 'kart-oozi',
   'debris-bolt', 'debris-tire', 'debris-plate-small-a', 'debris-spoiler-a', 'debris-door',
 ];

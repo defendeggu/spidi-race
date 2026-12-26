@@ -5,6 +5,7 @@ import { assetsReady, getModel, getTexture, type TextureName } from './assets';
 import { buildingMeshes, type BuildingInstance } from './buildingKit';
 import { curve } from './bodywork';
 import { colored, fallback, instanced, type Variant } from './scenery';
+import { parkedCars } from './streetCars';
 import type { Terrain } from './terrain';
 
 /**
@@ -697,10 +698,7 @@ function aircraft(group: THREE.Group) {
 // ------------------------------------------------------------------ apron vehicles, windsocks, fence, trees
 
 function apronVehicles(group: THREE.Group, rand: () => number) {
-  const variants: Variant[] = [
-    { model: 'van', geo: () => colored(new THREE.BoxGeometry(2, 2.2, 5).translate(0, 1.1, 0), '#f2f2f2'), scale: 1.9 },
-    { model: 'delivery', geo: () => colored(new THREE.BoxGeometry(2.2, 2.6, 6).translate(0, 1.3, 0), '#e8c22a'), scale: 1.9 },
-  ];
+  const variants = [{ model: 'van', color: '#f2f2f2' }, { model: 'delivery', color: '#e8c22a' }];
   const buckets: THREE.Matrix4[][] = variants.map(() => []);
   const o = new THREE.Object3D();
   for (const p of AIRPORT.planes) {
@@ -716,7 +714,7 @@ function apronVehicles(group: THREE.Group, rand: () => number) {
       buckets[Math.floor(rand() * variants.length)].push(o.matrix.clone());
     }
   }
-  variants.forEach((v, i) => instanced(v, buckets[i]).forEach((m) => group.add(m)));
+  variants.forEach((v, i) => parkedCars(v.model, buckets[i], v.color).forEach((m) => group.add(m)));
 }
 
 /** Pole with a striped, tapering sock blowing towards +x. */

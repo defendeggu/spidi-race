@@ -15,6 +15,7 @@ import { Particles } from './render/particles';
 import { CaravanVisual, towBar } from './render/caravan';
 import { AmbulanceVisual } from './render/hospital';
 import { carColor, CarVisual } from './render/carModel';
+import { streetColor, streetLength } from './render/streetCars';
 import { getTownWorld, type TownWorld } from './render/townWorld';
 import { renderViewports, type Viewport } from './renderer';
 import { viewPan, viewRect, viewVolume } from './splitLayout';
@@ -226,8 +227,8 @@ export class TownGame {
 
     this.traffic = new Traffic(opts.traffic, Math.floor(Math.random() * 1e9), Array.from({ length: Math.max(2, views) }, (_, k) => this.session.spawn(k)));
     const base = getCar('familie');
-    for (const car of this.traffic.cars) {
-      const spec: CarSpec = { ...base, id: car.state.id, model: car.model, keepPaint: true, shape: { ...base.shape, length: car.model === 'delivery' ? 4.9 : 4.4 } };
+    for (const [i, car] of this.traffic.cars.entries()) {
+      const spec: CarSpec = { ...base, id: car.state.id, model: car.model, color: streetColor(car.model, i * 5), shape: { ...base.shape, length: streetLength(car.model) } };
       const visual = new CarVisual(spec);
       this.world.dynamic.add(visual.group);
       this.trafficVisuals.push({ car, visual, prev: { x: car.state.x, y: 0, z: car.state.z, heading: car.state.heading } });

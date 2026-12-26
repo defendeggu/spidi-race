@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { type CarSpec, type CarState, forwardSpeed } from '@spidi/shared';
+import { glassMat as tintedGlass, paintMat, plasticMat } from './carPaint';
+import { isStreetCar, streetCar } from './streetCars';
 import { assetsReady, carColormapImage, getModel } from './assets';
 import { blobShadowTexture } from './textures';
 import { buildCamper } from './camper';
@@ -58,6 +60,9 @@ const rimGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.27, 6).rotateZ(Math.PI / 2
 const wheelMat = new THREE.MeshLambertMaterial({ color: '#1a1a1a', flatShading: true });
 const rimMat = new THREE.MeshLambertMaterial({ color: '#b9b9b9', flatShading: true });
 const glassMat = new THREE.MeshPhongMaterial({ color: '#18222c', shininess: 120, specular: '#88a', flatShading: true });
+/** shared by all everyday cars (streetCars.ts) */
+const streetGlass = tintedGlass('#141e26'), streetDetail = plasticMat('#ffffff');
+streetDetail.vertexColors = true;
 const headMat = new THREE.MeshBasicMaterial({ color: '#fff6d8' });
 
 /** Paint colour; duplicates of the same model (variant > 0) get a darker / lighter shade. */
@@ -283,6 +288,7 @@ export class CarVisual {
       this.wheels.push(...pickup.wheels);
       this.group.add(...pickup.wheels);
     }
+    else if (isStreetCar(spec.model)) this.buildStreetCar(color);
     else if (model) this.buildFromModel(model, color);
     else this.buildProcedural(color);
     this.group.add(this.body);
@@ -310,6 +316,29 @@ export class CarVisual {
 
     applyShadows(this.group);
     if (name) this.setLabel(name);
+  }
+
+  /** One of our everyday cars (streetCars.ts), scaled to the spec length. */
+  private buildStreetCar(color: string) {
+    const car = streetCar(this.spec.model), s = this.spec.shape.length / car.length;
+    const paint = paintMat(color);
+    this.ownedMaterials.push(paint);
+    const scaled = new THREE.Group();
+    scaled.scale.setScalar(s);
+    scaled.add(new THREE.Mesh(car.paint, paint), new THREE.Mesh(car.glass, streetGlass), new THREE.Mesh(car.detail, streetDetail), new THREE.Mesh(car.tail, this.tailMat));
+    this.body.add(scaled);
+    this.height = car.height * s;
+    this.wheelRadius = car.axles.r * s;
+    for (const [x, z] of [[1, car.axles.front], [-1, car.axles.front], [1, car.axles.rear], [-1, car.axles.rear]]) {
+      const holder = new THREE.Group(), spinner = new THREE.Group(), wheel = new THREE.Mesh(car.wheel, streetDetail);
+      holder.position.set(x * car.axles.x * s, this.wheelRadius, z * s);
+      holder.scale.setScalar(s);
+      if (x < 0) wheel.rotation.y = Math.PI;
+      spinner.add(wheel);
+      holder.add(spinner);
+      this.group.add(holder);
+      this.wheels.push(holder);
+    }
   }
 
   /** Kenney Car Kit model: scaled to the spec length, paint recoloured, wheels animated. */

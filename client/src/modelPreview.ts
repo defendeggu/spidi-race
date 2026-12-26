@@ -6,6 +6,7 @@ import { LIVERIES, planeGeometries, planeMaterial } from './render/airportScener
 import { CaravanVisual } from './render/caravan';
 import { CarVisual } from './render/carModel';
 import { addLighting, THEMES } from './render/lighting';
+import { streetColor } from './render/streetCars';
 import { applyShadows } from './render/shadows';
 import { renderer, renderViewports } from './renderer';
 
@@ -32,7 +33,15 @@ export async function preview(what: string) {
     size = 45;
     height = 4;
   } else if (what === 'caravan') scene.add(new CaravanVisual().group);
-  else {
+  else if (what === 'street') {
+    // all everyday cars in rows
+    Object.entries({ 'sedan-sports': 4.5, 'hatchback-sports': 4.2, sedan: 4.3, taxi: 4.5, police: 4.8, suv: 4.3, 'suv-luxury': 4.8, truck: 5, van: 4.4, delivery: 4.9, firetruck: 6, ambulance: 4.6 }).forEach(([model, length], i) => {
+      const base = getCar('familie'), car = new CarVisual({ ...base, model, color: model === 'ambulance' ? '#f6f6f2' : streetColor(model, i * 5 + 5), shape: { ...base.shape, length } });
+      car.group.position.set(((i % 4) - 1.5) * -3.6, 0, 7 - Math.floor(i / 4) * 7);
+      scene.add(car.group);
+    });
+    size = 27;
+  } else {
     await loadAssets(() => {});
     scene.add(new CarVisual(getCar(what)).group);
   }

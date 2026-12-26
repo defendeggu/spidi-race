@@ -54,15 +54,28 @@ export interface ShellSpec {
   open?: boolean;
   /** z values where the top line has a corner */
   corners?: number[];
+  /**
+   * light version for the many cars in the streets: heights with a row of points on the side (the waist line …),
+   * few points everywhere else; the corners of the top line have to be in `corners`
+   */
+  levels?: number[];
   /** moves the finished points (curved nose, raked tail) */
   bend?: (p: THREE.Vector3) => void;
 }
 
-const SIDE_ROWS = 12, EDGE_ROWS = 5, TOP_ROWS = 7;
+const SIDE_ROWS = 12;
+/** points of the rounded edge and the top, across the front, along the car (m) and around a wheel */
+const FINE = { edge: 5, top: 7, cap: 10, step: 0.09, arch: 20 }, LIGHT = { edge: 2, top: 2, cap: 4, step: 0.7, arch: 8 };
+
+const same = (a: THREE.Vector3, b: THREE.Vector3) => a.distanceToSquared(b) < 1e-10;
 
 /** A body shell: side, rounded edge and top in one smooth surface, closed at the front and the rear. */
 export class Shell {
-  constructor(private s: ShellSpec) {}
+  private n: typeof FINE;
+
+  constructor(private s: ShellSpec) {
+    this.n = s.levels ? LIGHT : FINE;
+  }
 
   /** lower edge including the wheel openings */
   low(z: number) {
@@ -109,17 +122,19 @@ export class Shell {
   private section(z: number) {
     const { top, edge, half, open, crown = 0 } = this.s;
     const r = edge(z), y1 = top(z) - r, y0 = Math.min(this.low(z), y1 - 0.001), pts: THREE.Vector3[] = [];
-    for (let i = 0; i <= SIDE_ROWS; i++) {
-      const y = y0 + ((y1 - y0) * i) / SIDE_ROWS;
+    const ys = this.s.levels
+      ? [y0, ...this.s.levels.map((y) => Math.min(y1, Math.max(y0, y))), y1]
+      : Array.from({ length: SIDE_ROWS + 1 }, (_, i) => y0 + ((y1 - y0) * i) / SIDE_ROWS);
+    for (const y of ys) {
       pts.push(new THREE.Vector3(half(z, y), y, z));
     }
     const w = half(z, y1) - r;
-    for (let i = 1; i <= EDGE_ROWS; i++) {
-      const a = (i / EDGE_ROWS) * (Math.PI / 2);
+    for (let i = 1; i <= this.n.edge; i++) {
+      const a = (i / this.n.edge) * (Math.PI / 2);
       pts.push(new THREE.Vector3(w + r * Math.cos(a), y1 + r * Math.sin(a), z));
     }
-    if (!open) for (let i = 1; i <= TOP_ROWS; i++) {
-      const x = w * (1 - i / TOP_ROWS);
+    if (!open) for (let i = 1; i <= this.n.top; i++) {
+      const x = w * (1 - i / this.n.top);
       pts.push(new THREE.Vector3(x, top(z) + crown * (1 - (x / w) ** 2), z));
     }
     return pts;
@@ -127,18 +142,20 @@ export class Shell {
 
   private stations() {
     const { rear, front, arches = [], corners = [] } = this.s, zs = new Set<number>([rear, front, ...corners]);
-    const n = Math.ceil((front - rear) / 0.09);
+    const n = Math.ceil((front - rear) / this.n.step);
     for (let i = 1; i < n; i++) zs.add(rear + ((front - rear) * i) / n);
     for (const a of arches) {
-      for (let i = 0; i <= 20; i++) zs.add(a.z - a.r * Math.cos((i / 20) * Math.PI));
+      for (let i = 0; i <= this.n.arch; i++) zs.add(a.z - a.r * Math.cos((i / this.n.arch) * Math.PI));
     }
     return [...zs].filter((z) => z >= rear && z <= front).sort((a, b) => a - b).filter((z, i, l) => i === 0 || z - l[i - 1] > 0.004);
   }
 
   geometry(crease = 0.6) {
-    const rings = this.stations().map((z) => this.section(z)), tris: number[] = [];
+    const cap = this.n.cap, rings = this.stations().map((z) => this.section(z)), tris: number[] = [];
     const quad = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3) => {
-      for (const p of [a, b, c, a, c, d]) tris.push(p.x, p.y, p.z);
+      // rows that lie on each other (light version) give no triangle
+      if (!same(a, b) && !same(b, c) && !same(a, c)) for (const p of [a, b, c]) tris.push(p.x, p.y, p.z);
+      if (!same(a, c) && !same(c, d) && !same(a, d)) for (const p of [a, c, d]) tris.push(p.x, p.y, p.z);
     };
     const mirror = (p: THREE.Vector3) => new THREE.Vector3(-p.x, p.y, p.z);
     for (let i = 1; i < rings.length; i++) for (let k = 1; k < rings[i].length; k++) {
@@ -148,8 +165,8 @@ export class Shell {
     }
     // front and rear: a grid between the left and the right half, so they can be curved too
     if (!this.s.open) for (const [ring, out] of [[rings[0], -1], [rings[rings.length - 1], 1]] as const) {
-      const at = (k: number, i: number) => ring[k].clone().setX(ring[k].x * (1 - (2 * i) / 10));
-      for (let k = 1; k < ring.length; k++) for (let i = 0; i < 10; i++) {
+      const at = (k: number, i: number) => ring[k].clone().setX(ring[k].x * (1 - (2 * i) / cap));
+      for (let k = 1; k < ring.length; k++) for (let i = 0; i < cap; i++) {
         const a = at(k - 1, i), b = at(k, i), c = at(k, i + 1), d = at(k - 1, i + 1);
         if (out > 0) quad(a, b, c, d);
         else quad(d, c, b, a);

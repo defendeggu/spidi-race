@@ -19,8 +19,7 @@ const KENNEY = [
     dir: 'Models/GLB format/',
     out: 'cars',
     files: [
-      'sedan-sports.glb', 'race-future.glb', 'race.glb', 'hatchback-sports.glb', 'suv.glb', 'suv-luxury.glb', 'truck.glb',
-      'sedan.glb', 'taxi.glb', 'police.glb', 'firetruck.glb', 'van.glb', 'delivery.glb',
+      'race-future.glb', 'race.glb',
       'kart-oobi.glb', 'kart-oodi.glb', 'kart-ooli.glb', 'kart-oopi.glb', 'kart-oozi.glb',
       'debris-bolt.glb', 'debris-tire.glb', 'debris-plate-small-a.glb', 'debris-spoiler-a.glb', 'debris-door.glb',
       'Textures/colormap.png',

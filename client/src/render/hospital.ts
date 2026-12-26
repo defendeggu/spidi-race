@@ -123,21 +123,12 @@ export class AmbulanceVisual {
 
   constructor() {
     const base = getCar('familie');
-    const spec: CarSpec = { ...base, id: 'ambulance', model: 'van', color: '#f6f6f2', keepPaint: false, shape: { ...base.shape, length: 4.6, roof: 2.2 } };
+    const spec: CarSpec = { ...base, id: 'ambulance', model: 'ambulance', color: '#f6f6f2', shape: { ...base.shape, length: 4.6, roof: 2.2 } };
     this.car = new CarVisual(spec);
     const g = this.car.group;
-    const red = new THREE.MeshLambertMaterial({ color: RED });
-    const dark = new THREE.MeshLambertMaterial({ color: '#22262c' });
-    this.extras.push(red, dark);
-    // red band with a yellow line and a red cross on both sides
-    const yellow = new THREE.MeshLambertMaterial({ color: '#f2c81e' }), white = new THREE.MeshLambertMaterial({ color: '#f6f6f2' });
-    this.extras.push(yellow, white);
+    const dark = new THREE.MeshLambertMaterial({ color: '#22262c' }), white = new THREE.MeshLambertMaterial({ color: '#f6f6f2' });
+    this.extras.push(dark, white);
     const parts = new THREE.Group(), p = new Parts(parts);
-    p.pair(0.03, 0.22, 3.9, 0.99, 0.95, -0.15, red, 0.01);
-    p.pair(0.03, 0.06, 3.9, 0.992, 0.79, -0.15, yellow, 0.01);
-    p.pair(0.03, 0.5, 0.5, 0.996, 1.08, -1.2, white, 0.01);
-    p.pair(0.03, 0.4, 0.14, 1.002, 1.08, -1.2, red, 0.005);
-    p.pair(0.03, 0.14, 0.4, 1.003, 1.08, -1.2, red, 0.005);
     // light bar with two blue lamps on the roof
     p.box(1.5, 0.1, 0.34, 0, this.car.height + 0.06, 1.1, dark, 0.03);
     p.box(0.2, 0.13, 0.28, 0, this.car.height + 0.18, 1.1, white, 0.03);
