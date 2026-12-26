@@ -1,7 +1,7 @@
 {
   "name": "spidi-race-desktop",
   "productName": "Spidi Race",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "Spidi Race als Windows-App (Electron): Spiel und Server in einem Fenster",
   "author": "Adi S.",

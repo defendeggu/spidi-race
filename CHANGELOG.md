@@ -4,10 +4,13 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+## [2.2.0] – 2026-12-26
+
 ### Geändert
 - **Autos und Stadtverkehr neu gebaut**: Limousine, Sportlimousine, Kompaktsportler, zwei SUV, Pickup, Taxi, Polizei, Feuerwehr, Van, Lieferwagen und Ambulanz sind jetzt eigene Low-Poly-Modelle mit dunkel getönten Scheiben, Scheinwerfern, Spiegeln, Kennzeichen und richtigen Rädern. Sie ersetzen die Modelle von Kenney im Rennen, in der Stadt und am Flughafen
 - Verkehr und geparkte Autos haben viel mehr verschiedene Lackfarben
 - Geparkte Autos brauchen weniger Zeichenaufrufe (zwei statt fünf pro Modell)
+- README: neue Bilder mit den neuen Autos
 
 ## [2.1.0] – 2026-12-26
 

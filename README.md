@@ -1,6 +1,6 @@
 # Spidi Race 🏁
 
-![Version](https://img.shields.io/badge/version-2.1.0-ffcc00)
+![Version](https://img.shields.io/badge/version-2.2.0-ffcc00)
 ![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
 ![Lizenz Assets](https://img.shields.io/badge/assets-CC0-green)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
@@ -27,6 +27,10 @@ Ein Arcade-Rennspiel für den Browser oder als Windows-App im Geist von 90er-Jah
 Eigene Modelle: Roki, Steinbock DC, Weltenbummler, Toro Fulmine, Wohnwagen und Flugzeug.
 
 ![Eigene Fahrzeuge](docs/fahrzeuge.jpg)
+
+Dazu die Alltagsautos im Verkehr, auf den Parkplätzen und im Rennen:
+
+![Strassenautos](docs/strassenautos.jpg)
 
 ## Inhalt
 
