@@ -4,6 +4,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+## [2.3.0] – 2026-12-26
+
 ### Neu
 - **Update-Knopf für Docker** (Hauptmenü → Credits), geschützt mit einem Passwort: Ein kleiner Helfer auf dem Server holt die neueste Version und startet den Container neu. Startet sie nicht, läuft wieder die bisherige. Einrichten mit `scripts/docker-update.sh setup`
 - Fertiges Docker-Image bei jedem Release: `ghcr.io/defendeggu/spidi-race` für amd64 und arm64
