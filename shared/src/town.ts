@@ -78,6 +78,8 @@ export const TOWN_AIRPORT = {
   cargo: { x: 520, z: -300, w: 40, d: 80 },
   tower: { x: 515, z: 190, r: 7 },
   windsock: { x: 748, z: 0 },
+  /** landing pad of the rescue helicopter, on the free part of the apron (see townHelicopter) */
+  helipad: { x: 572, z: -180, r: 9 },
   planes: [
     // at the terminal gates, noses towards the building
     { x: 541, z: -35, heading: -Math.PI / 2, livery: 0 },

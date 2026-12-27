@@ -101,6 +101,55 @@ class AudioSystem {
 
 export const audio = new AudioSystem();
 
+/** Rescue helicopter: noise chopped by the blades and the whine of the turbine, louder when it is near. */
+export class HelicopterVoice {
+  private out: GainNode;
+  private volume: GainNode;
+  private srcs: AudioScheduledSourceNode[];
+  private blades: OscillatorNode;
+  private whine: OscillatorNode;
+
+  constructor() {
+    const ctx = audio.ctx!, chop = ctx.createGain(), low = ctx.createBiquadFilter(), depth = ctx.createGain(), thin = ctx.createGain(), noise = audio.noiseSource();
+    this.volume = ctx.createGain();
+    this.out = ctx.createGain();
+    this.out.gain.value = 0;
+    low.type = 'lowpass';
+    low.frequency.value = 420;
+    chop.gain.value = 0.5;
+    depth.gain.value = 0.5;
+    thin.gain.value = 0.008;
+    this.blades = ctx.createOscillator();
+    this.blades.type = 'sawtooth';
+    this.blades.frequency.value = 17;
+    this.whine = ctx.createOscillator();
+    this.whine.type = 'triangle';
+    this.blades.connect(depth).connect(chop.gain);
+    noise.connect(low).connect(chop).connect(this.out);
+    this.whine.connect(thin).connect(this.out);
+    this.out.connect(this.volume).connect(audio.master!);
+    this.srcs = [noise, this.blades, this.whine];
+    for (const s of this.srcs) s.start();
+  }
+
+  /** power of the rotor 0 .. 1, distance to the nearest player (m) */
+  update(power: number, distance: number) {
+    const t = audio.ctx!.currentTime, near = Math.max(0, 1 / (1 + (distance / 40) ** 2) - 0.02);
+    this.out.gain.setTargetAtTime(1.3 * power * near, t, 0.15);
+    this.blades.frequency.setTargetAtTime(4 + 13 * power, t, 0.2);
+    this.whine.frequency.setTargetAtTime(400 + 750 * power, t, 0.2);
+  }
+
+  setVolume(v: number) {
+    this.volume.gain.setTargetAtTime(v, audio.ctx!.currentTime, 0.1);
+  }
+
+  dispose() {
+    for (const s of this.srcs) s.stop();
+    this.volume.disconnect();
+  }
+}
+
 /** Engine + tyre noise for one car. */
 export class EngineVoice {
   private oscA: OscillatorNode;

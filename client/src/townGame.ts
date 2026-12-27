@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { updateRocketHud } from './rocketHud';
 import {
   collideCars, createTownCar, formatTime, forwardSpeed, getCar, HARBOR, idleCar, lerp, lerpAngle, NO_INPUT, PARKING_BAY,
-  Ambulances, CARAVAN, canTow, collideMoving, FoulWatch, towingSpec, Trailer, PEOPLE_STRIKES, planeBoxes, planesAt, trainBoxes, stepCarTown, TownSession, Traffic, trainsAt,
+  Ambulances, CARAVAN, canTow, collideMoving, FoulWatch, towingSpec, Trailer, PEOPLE_STRIKES, helicopterBoxes, planeBoxes, planesAt, trainBoxes, stepCarTown, TownSession, Traffic, trainsAt,
   type OutReason,
   type CarInput, type CarSpec, type CarState, type TaskTracker, type TownMap, type TownResult, type TownTask, type TrafficCar,
 } from '@spidi/shared';
-import { audio, EngineVoice } from './audio';
+import { audio, EngineVoice, HelicopterVoice } from './audio';
 import { townSpec } from './cheats';
 import { freeView, hudView } from './hudView';
 import { input, type KeyMap } from './input';
@@ -154,6 +154,7 @@ export class TownGame {
   private time = 0;
   /** real time since the start (also while paused the trains and boats keep moving) */
   private clock = 0;
+  private heliVoice = audio.ctx ? new HelicopterVoice() : null;
   private particles = new Particles();
   /** players that drove into the water */
   private sunk = new Set<number>();
@@ -375,7 +376,7 @@ export class TownGame {
       for (const t of this.ambulances.cars) if (!a.state.airborne || a.state.y < 2) collideCars(a.state, t.state, a.spec.mass, Infinity);
     }
     // the trains run on open tracks, the departing aircraft rolls along the runway: they push cars aside
-    const movers = [...trainBoxes(trainsAt(this.clock)), ...planesAt(this.clock).flatMap(planeBoxes)];
+    const movers = [...trainBoxes(trainsAt(this.clock)), ...planesAt(this.clock).flatMap(planeBoxes), ...(this.world.life.helicopter ? helicopterBoxes(this.world.life.helicopter) : [])];
     for (const p of this.players) p.state.impact = Math.max(p.state.impact, collideMoving(p.state, p.spec, movers));
     const scored = this.session.step(dt, this.players.map((p) => p.state));
     for (const k of scored) {
@@ -491,6 +492,8 @@ export class TownGame {
   private render(alpha: number, dt: number) {
     const town = this.world.town;
     this.world.life.update(this.clock);
+    const heli = this.world.life.helicopter;
+    if (heli) this.heliVoice?.update(heli.power, Math.min(...this.players.map((p) => Math.hypot(p.state.x - heli.x, p.state.y - heli.y, p.state.z - heli.z))));
     // running into people: a warning, the third one ends the run
     const hits = this.world.people.update(this.clock, dt, this.players.map((p) => p.state));
     for (const k of hits) {
@@ -593,10 +596,12 @@ export class TownGame {
   /** Mute engines while paused. */
   setEngineVolume(v: number) {
     for (const p of this.players) p.voice?.setVolume(v);
+    this.heliVoice?.setVolume(v);
   }
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    this.heliVoice?.dispose();
     for (const p of this.players) {
       p.visual.dispose();
       p.hud.dispose();

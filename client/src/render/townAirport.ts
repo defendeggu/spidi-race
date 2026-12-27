@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { TOWN_AIRPORT, type TownMap } from '@spidi/shared';
 import { glassFront, jetBridge, LIVERIES, numberTexture, planeGeometries, planeMaterial, roofDetails, signTexture, stretched, towerGeometry, windsockGeometry } from './airportScenery';
 import { assetsReady } from './assets';
+import { helipadTexture } from './hospital';
 import { buildingMeshes } from './buildingKit';
 import { colored } from './scenery';
 import { ground, Quads } from './townWorld';
@@ -91,6 +92,22 @@ function paving(group: THREE.Group) {
   group.add(lm);
 }
 
+/** Landing pad of the rescue helicopter with a ring of green lights. */
+function helipad(group: THREE.Group) {
+  const { x, z, r } = TOWN_AIRPORT.helipad, n = 16;
+  const pad = new THREE.Mesh(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), overlay(new THREE.MeshLambertMaterial({ map: helipadTexture(), alphaTest: 0.5 })));
+  // the H is read from the town side, where the cars come from
+  pad.rotation.y = -Math.PI / 2;
+  pad.position.set(x, Y_MARK, z);
+  const lights = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.2, 0.14, 8), new THREE.MeshBasicMaterial({ color: '#5fe08a' }), n);
+  for (let k = 0; k < n; k++) {
+    const a = ((k + 0.5) / n) * Math.PI * 2;
+    lights.setMatrixAt(k, new THREE.Matrix4().setPosition(x + Math.sin(a) * (r + 0.4), 0.07, z + Math.cos(a) * (r + 0.4)));
+  }
+  lights.computeBoundingSphere();
+  group.add(pad, lights);
+}
+
 function buildings(group: THREE.Group) {
   const A = TOWN_AIRPORT, t = A.terminal, c = A.cargo;
   const parts: THREE.BufferGeometry[] = [];
@@ -159,6 +176,7 @@ function planes(group: THREE.Group, town: TownMap) {
 export function buildTownAirport(town: TownMap): THREE.Group {
   const group = new THREE.Group();
   paving(group);
+  helipad(group);
   buildings(group);
   planes(group, town);
   return group;

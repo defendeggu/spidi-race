@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getCar, hospitalLayout, type Ambulance, type CarSpec, type TownMap } from '@spidi/shared';
+import { getCar, helicopterPads, HOSPITAL_ROOF as ROOF, hospitalLayout, type Ambulance, type CarSpec, type TownMap } from '@spidi/shared';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeParts, Parts } from './bodywork';
 import { CarVisual } from './carModel';
@@ -10,8 +10,8 @@ import { CarVisual } from './carModel';
  * Positions in model units of the hospital tower (see shared/townHospital), as in its plan (shared/buildingPlans).
  */
 
-/** height of the main roof and of the canopy over the ambulance bay (model units above the base) */
-const ROOF = 2.0, CANOPY = 0.4;
+/** height of the canopy over the ambulance bay (model units above the base; ROOF: the main roof) */
+const CANOPY = 0.4;
 const RED = '#d0202a';
 
 function signTexture(text: string, opts: { bg: string; fg: string; cross?: string; w?: number; h?: number }) {
@@ -42,7 +42,8 @@ function signTexture(text: string, opts: { bg: string; fg: string; cross?: strin
   return tex;
 }
 
-function helipadTexture() {
+/** Round landing pad with the H, for the roof and the airfield. */
+export function helipadTexture() {
   const s = 512, c = document.createElement('canvas');
   c.width = c.height = s;
   const g = c.getContext('2d')!;
@@ -102,8 +103,9 @@ export function hospitalDecor(town: TownMap) {
   // NOTFALL over the mouth of the ambulance bay, on the front edge of the canopy
   panel(signTexture('NOTFALL', { bg: RED, fg: '#ffffff' }), 7, 1.75, -0.82 * s, CANOPY * s + 0.9, 0.91 * s);
   // helipad on the roof (between the stair house and the vents)
-  const pad = new THREE.Mesh(new THREE.CircleGeometry(5.2, 40).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: helipadTexture(), transparent: true }));
-  pad.position.set(0.15 * s, ROOF * s + 0.04, -0.15 * s);
+  const pad = new THREE.Mesh(new THREE.CircleGeometry(6.6, 40).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: helipadTexture(), transparent: true }));
+  const at = helicopterPads(town)!.hospital;
+  pad.position.set(at.x - b.x, ROOF * s + 0.04, at.z - b.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -b.rot);
   group.add(pad);
   // blue H road sign (hospital) on the sidewalk next to the bay
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3, 8), new THREE.MeshLambertMaterial({ color: '#9aa1a8' }));

@@ -482,7 +482,7 @@ export function getTownWorld(): TownWorld {
   scene.add(hospitalDecor(town));
   const dynamic = moving(new THREE.Group());
   scene.add(dynamic);
-  const life = new TownLife();
+  const life = new TownLife(town);
   scene.add(moving(life.group));
   for (const w of windmills) life.addWindmill(w.x, w.z, w.rot);
   // steam from the cooling towers of the power plant

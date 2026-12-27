@@ -1,10 +1,10 @@
 import {
-  applyNetBattle, applyNetCar, BATTLE_BOT_NAMES, FoulWatch, PEOPLE_STRIKES, type OutReason, collideMoving, planeBoxes, planesAt, trainBoxes, ItemMirror, trainsAt, BattleBot, BattleSession, battleSpawn, collideCars,
+  applyNetBattle, applyNetCar, BATTLE_BOT_NAMES, FoulWatch, PEOPLE_STRIKES, type OutReason, collideMoving, helicopterBoxes, planeBoxes, planesAt, trainBoxes, ItemMirror, trainsAt, BattleBot, BattleSession, battleSpawn, collideCars,
   createTownCar, forwardSpeed, getCar, HARBOR, idleCar, ItemWorld, lerp, lerpAngle, NO_INPUT, stepCarTown, stepKartWith,
   toNetCar, toNetKart, townArena,
   type BattleRow, type CarInput, type CarSpec, type CarState, type ItemEvent, type ItemKind, type NetCar, type ServerMsg, type Slot,
 } from '@spidi/shared';
-import { audio, EngineVoice } from './audio';
+import { audio, EngineVoice, HelicopterVoice } from './audio';
 import { freeView, hudView } from './hudView';
 import { input, type KeyMap } from './input';
 import type { Net } from './net';
@@ -101,6 +101,7 @@ export class BattleGame {
   private last = 0;
   private raf = 0;
   private clock = 0;
+  private heliVoice = audio.ctx ? new HelicopterVoice() : null;
   private stepCount = 0;
   private lastBeep = -1;
   private finishTimer = -1;
@@ -318,7 +319,7 @@ export class BattleGame {
       }
     }
     // the trains on the open tracks and the departing aircraft push the own karts aside
-    const movers = [...trainBoxes(trainsAt(this.clock)), ...planesAt(this.clock).flatMap(planeBoxes)];
+    const movers = [...trainBoxes(trainsAt(this.clock)), ...planesAt(this.clock).flatMap(planeBoxes), ...(this.world.life.helicopter ? helicopterBoxes(this.world.life.helicopter) : [])];
     for (const k of this.karts) if (!k.remote) k.state.impact = Math.max(k.state.impact, collideMoving(k.state, k.spec, movers));
     if (se.phase !== 'running') return;
     for (let a = 0; a < alive.length; a++) {
@@ -440,6 +441,8 @@ export class BattleGame {
   private render(alpha: number, dt: number) {
     const se = this.session;
     this.world.life.update(this.clock);
+    const heli = this.world.life.helicopter;
+    if (heli) this.heliVoice?.update(heli.power, Math.min(...this.players.map((p) => Math.hypot(p.kart.state.x - heli.x, p.kart.state.y - heli.y, p.kart.state.z - heli.z))));
     // running into people: a warning, the third one puts the kart out
     const hits = this.world.people.update(this.clock, dt, this.players.map((p) => p.kart.state));
     for (const i of hits) {
@@ -538,10 +541,12 @@ export class BattleGame {
 
   setEngineVolume(v: number) {
     for (const p of this.players) p.voice?.setVolume(v);
+    this.heliVoice?.setVolume(v);
   }
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    this.heliVoice?.dispose();
     this.offNet?.();
     this.visuals.dispose();
     this.particles.dispose();

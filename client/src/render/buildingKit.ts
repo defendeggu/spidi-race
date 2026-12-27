@@ -155,23 +155,6 @@ function containerUnit(): Part[] {
   ];
 }
 
-/** Articulated lorry 2.55 × 4 × 16.5 m with a 40 ft container on the trailer, cab at +z. */
-function semiTruck(): Part[] {
-  containerMat ??= containerMaterial();
-  const m = mats();
-  const wheels: THREE.BufferGeometry[] = [];
-  for (const z of [6.3, 3.6, -4.6, -5.9]) {
-    for (const x of [-1.05, 1.05]) wheels.push(new THREE.CylinderGeometry(0.5, 0.5, 0.4, 12).rotateZ(Math.PI / 2).translate(x, 0.5, z));
-  }
-  return [
-    { geometry: new THREE.BoxGeometry(2.5, 2.6, 2.3).translate(0, 2.05, 6.95), material: m.cab, tint: 'accent' },
-    { geometry: new THREE.BoxGeometry(2.3, 1.1, 0.1).translate(0, 2.6, 8.12), material: m.glass },
-    { geometry: new THREE.BoxGeometry(2.3, 0.35, 15.6).translate(0, 0.95, 0.2), material: m.chassis },
-    { geometry: mergeGeometries(wheels)!, material: m.tyre },
-    { geometry: new THREE.BoxGeometry(2.44, 2.59, 12.19).translate(0, 1.2 + 1.3, -1.6), material: containerMat, tint: 'wall' },
-  ];
-}
-
 /** Tunnel portal: a stone block (unit size, scaled per instance) – the dark opening is drawn by the town. */
 function portalUnit(): Part[] {
   return [{ geometry: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), material: mats().stone }];
@@ -216,9 +199,6 @@ function mats() {
     fence: new THREE.MeshLambertMaterial({ color: '#6f767c', transparent: true, opacity: 0.85 }),
     gold: new THREE.MeshLambertMaterial({ color: '#d8b040', emissive: '#3a2a00' }),
     stone: new THREE.MeshLambertMaterial({ color: '#8f8a80', map: wallMap }),
-    cab: new THREE.MeshLambertMaterial({ color: '#ffffff' }),
-    chassis: new THREE.MeshLambertMaterial({ color: '#2a2c30' }),
-    tyre: new THREE.MeshLambertMaterial({ color: '#1a1a1a' }),
   };
   for (const m of Object.values(specialMats)) m.userData.keep = true;
   return specialMats;
@@ -331,7 +311,6 @@ function partsFor(model: string): Part[] {
   else if (model === 'fence') parts = fenceUnit();
   else if (model === 'tunnel-portal') parts = portalUnit();
   else if (model === 'container') parts = containerUnit();
-  else if (model === 'semi-truck') parts = semiTruck();
   else parts = mergeParts(modelParts(model));
   templateCache.set(model, parts);
   return parts;

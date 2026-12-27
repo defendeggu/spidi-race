@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+## [2.10.0] – 2026-12-27
+
+### Neu
+- **Rettungshelikopter** aus Spidi Ski in der Übungsstadt: Er startet auf einem eigenen Helipad am Flughafen, landet auf dem Dach des Spitals und fliegt wieder zurück, immer im Kreis. Man hört ihn, wenn er in der Nähe ist
+
+### Geändert
+- **Sattelschlepper** im Hafen und im Fahrerlager des Speedways sind neu gebaut: Kabine mit Fenstern, Spiegeln und Kühlergrill, Auflieger mit drei Achsen, Container aus Wellblech mit Türen und Aufschrift
+- Der Landeplatz auf dem Dach des Spitals ist etwas grösser
+
 ## [2.9.0] – 2026-12-27
 
 ### Geändert
@@ -587,7 +596,8 @@ Erste stabile Version: Das Spiel ist auf echter Hardware getestet.
 - HUD mit Minimap, synthetischer Sound, 3 Kameras
 - Docker-Image und docker-compose (Port 8090)
 
-[Unreleased]: https://github.com/defendeggu/spidi-race/compare/v1.9.3...HEAD
+[Unreleased]: https://github.com/defendeggu/spidi-race/compare/v2.10.0...HEAD
+[2.10.0]: https://github.com/defendeggu/spidi-race/compare/v2.9.0...v2.10.0
 [1.9.3]: https://github.com/defendeggu/spidi-race/compare/v1.9.2...v1.9.3
 [1.9.2]: https://github.com/defendeggu/spidi-race/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/defendeggu/spidi-race/compare/v1.9.0...v1.9.1

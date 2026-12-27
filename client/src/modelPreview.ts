@@ -114,7 +114,7 @@ export async function preview(what: string) {
     height = 18;
   }
   else if (what === 'props') {
-    // ?set=wc ships and boats, gy cemetery, sk skate park; ?only=wc-buoy&v=2 (colours)
+    // ?set=wc ships and boats, gy cemetery, sk skate park, semi lorry; ?only=wc-buoy&v=2 (colours)
     const only = q.get('only'), set = q.get('set') ?? 'wc', all = PROP_MODELS.filter((n) => (only ? n === only : n.startsWith(set) && !n.startsWith('wc-ship')));
     const gap = set === 'wc' ? 16 : 5, cols = set === 'sk' ? 3 : 5;
     all.forEach((n, i) => {

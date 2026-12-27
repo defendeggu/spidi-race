@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { HARBOR, planesAt, trainsAt, type Building } from '@spidi/shared';
+import { HARBOR, helicopterAt, helicopterPads, planesAt, trainsAt, type Building, type HelicopterPads, type HelicopterPose, type TownMap } from '@spidi/shared';
 import { LIVERIES, planeGeometries, planeMaterial } from './airportScenery';
 import { buildingMeshes, variantColors } from './buildingKit';
 import { windTurbine } from './halls';
+import { Helicopter } from './helicopter';
 import { trainCars } from './trains';
 
 let puff: THREE.Texture | null = null;
@@ -29,7 +30,7 @@ interface TrainModel {
 
 /**
  * Moving scenery of the practice town, driven by the game time: the trains of the timetable (see
- * townRail – their collisions are in the game) and boats in the harbour basin.
+ * townRail – their collisions are in the game), the aircraft, the rescue helicopter and boats in the harbour basin.
  */
 export class TownLife {
   readonly group = new THREE.Group();
@@ -38,6 +39,12 @@ export class TownLife {
   private rotors: THREE.Object3D[] = [];
   /** the moving aircraft (see townPlane): departing and taxiing */
   private planes: { obj: THREE.Group; livery: THREE.MeshPhongMaterial }[] = [];
+
+  /** the rescue helicopter (see townHelicopter) and where it is now */
+  private heli = new Helicopter();
+  private pads: HelicopterPads | null;
+  helicopter: HelicopterPose | null = null;
+  private last = 0;
 
   private steam: { sprite: THREE.Sprite; x: number; z: number; top: number; r: number; phase: number }[] = [];
 
@@ -66,7 +73,11 @@ export class TownLife {
     this.rotors.push(blades);
   }
 
-  constructor() {
+  constructor(town: TownMap) {
+    this.pads = helicopterPads(town);
+    this.heli.group.rotation.order = 'YXZ';
+    if (this.pads) this.group.add(this.heli.group);
+
     const trainMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     for (const id of ['sbahn', 'freight'] as const) {
       this.trains.push({
@@ -124,6 +135,15 @@ export class TownLife {
       obj.rotation.set(-p.pitch, p.heading, 0);
       livery.color.set(LIVERIES[p.livery % LIVERIES.length]);
     });
+    if (this.pads) {
+      const p = (this.helicopter = helicopterAt(this.pads, t));
+      // in the air it rocks a little; the model looks along its -z
+      const air = p.place === 'air' ? Math.min(1, (p.y - (Math.hypot(p.x - this.pads.airport.x, p.z - this.pads.airport.z) < 60 ? 0 : this.pads.hospital.y)) / 8) : 0;
+      this.heli.group.position.set(p.x, p.y, p.z);
+      this.heli.group.rotation.set(-p.pitch, p.heading + Math.PI, Math.sin(t * 0.8) * 0.03 * Math.max(0, air));
+      this.heli.update(Math.max(0, Math.min(0.1, t - this.last)), p.power);
+    }
+    this.last = t;
     for (const r of this.rotors) r.rotation.x = t * 1.4;
     for (const b of this.boats) {
       const [x, z, h] = b.path(t);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getTown } from '@spidi/shared';
+import { getTown, SEMI_TRUCK } from '@spidi/shared';
 import { describe, expect, it } from 'vitest';
 import { PROP_MODELS, isOwnProp, propGeometry } from './props';
 
@@ -8,7 +8,7 @@ describe('ships, cemetery and skate park', () => {
     for (const n of PROP_MODELS) {
       const g = propGeometry(n), p = g.attributes.position, nor = g.attributes.normal;
       expect((p.array as Float32Array).every(Number.isFinite), n).toBe(true);
-      expect(p.count / 3, n).toBeLessThan(n.startsWith('wc-ship') ? 6000 : n.startsWith('wc-') ? 2600 : 900);
+      expect(p.count / 3, n).toBeLessThan(n.startsWith('wc-ship') ? 6000 : n === 'semi-truck' ? 8000 : n.startsWith('wc-') ? 2600 : 900);
       for (let i = 0; i < nor.count; i += 97) expect(Math.hypot(nor.getX(i), nor.getY(i), nor.getZ(i)), n).toBeCloseTo(1, 3);
     }
   });
@@ -33,6 +33,18 @@ describe('ships, cemetery and skate park', () => {
         if (hit) expect(hit.face!.normal.dot(d), `${n} ${k}`).toBeLessThan(0.01);
       }
     }
+  });
+
+  it('the lorry stands on its wheels and fits its collision box (only the mirrors stick out)', () => {
+    const g = propGeometry('semi-truck'), [w, l, h] = SEMI_TRUCK;
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox!;
+    expect(min.y).toBeCloseTo(0, 1);
+    expect(max.y).toBeLessThanOrEqual(h);
+    expect(max.z).toBeLessThanOrEqual(l / 2 + 0.05);
+    expect(min.z).toBeGreaterThanOrEqual(-l / 2 - 0.05);
+    expect(max.x).toBeLessThan(w / 2 + 0.35);
+    expect(max.x).toBeCloseTo(-min.x, 1);
   });
 
   it('every ship, grave and skate obstacle of the town has a model that fits its box', () => {
