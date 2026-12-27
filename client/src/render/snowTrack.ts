@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { fbm, GATE_PENALTY, lerp, mulberry32, smoothstep, WALL_OFFSET, type Track } from '@spidi/shared';
+import { fbm, RAILWAY, GATE_PENALTY, lerp, mulberry32, smoothstep, WALL_OFFSET, type Track } from '@spidi/shared';
+import { buildBridge, buildRailway } from './railway';
 import { kitHouse, scatter, type Variant } from './scenery';
 import type { Terrain } from './terrain';
 import { gateSignTexture } from './textures';
@@ -90,13 +91,19 @@ export function snowScenery(track: Track, terrain: Terrain) {
   const group = new THREE.Group(), seed = track.def.seed;
   // the forest thins out towards the tree line
   const rand = mulberry32(seed + 40);
-  const forest = (_x: number, y: number) => y < TREELINE && rand() > smoothstep(TREELINE * 0.45, TREELINE, y);
+  // nothing stands on the railway line or in the stream
+  const free = (x: number, z: number, room: number) => track.landmarks.every((m) => {
+    const [u, v] = track.landmarkAxes(m, x, z);
+    return m.type === 'bridge' ? Math.abs(v) > 7 + room || Math.abs(u) > 75 : Math.abs(v) > 9 + room || u < RAILWAY.from - 12 || u > RAILWAY.to + 12;
+  });
+  const forest = (x: number, y: number, z: number) => y < TREELINE && free(x, z, 3) && rand() > smoothstep(TREELINE * 0.45, TREELINE, y);
   const trees: Variant[] = (['spruceTall', 'spruceSlim', 'spruceWide', 'spruceYoung', 'larch'] as const).map((nature) => ({ nature, scale: 1, snow: true }));
   group.add(scatter(track, terrain, trees, 3000, seed + 1, { minDist: 15, maxDist: 330, scale: [0.8, 1.45], ok: forest, maxSlope: 6 }));
   const rocks: Variant[] = (['rockFlat', 'rockRound', 'rockWide', 'rockTall', 'boulders'] as const).map((nature) => ({ nature, scale: 1, snow: true }));
-  group.add(scatter(track, terrain, rocks, 420, seed + 2, { minDist: 15, maxDist: 260, scale: [0.6, 2.2], ok: () => true, maxSlope: 7 }));
+  group.add(scatter(track, terrain, rocks, 420, seed + 2, { minDist: 15, maxDist: 260, scale: [0.6, 2.2], ok: (x, _y, z) => free(x, z, 3), maxSlope: 7 }));
   const chalets: Variant[] = ['a', 'c', 'e', 'g', 'k', 'o', 'r', 'u'].map((t) => ({ ...kitHouse(`building-type-${t}`, 7.5, '#7a5233', '#f2f6fa'), snow: true }));
-  group.add(scatter(track, terrain, chalets, 46, seed + 3, { minDist: 26, maxDist: 190, scale: [0.9, 1.1], ok: (_x, y) => y < 330, square: true, maxSlope: 3 }));
+  group.add(scatter(track, terrain, chalets, 46, seed + 3, { minDist: 26, maxDist: 190, scale: [0.9, 1.1], ok: (x, y, z) => y < 330 && free(x, z, 12), square: true, maxSlope: 3 }));
+  for (const m of track.landmarks) group.add(m.type === 'bridge' ? buildBridge(track, m, terrain) : buildRailway(track, m));
   group.add(panorama(track, terrain));
   return group;
 }

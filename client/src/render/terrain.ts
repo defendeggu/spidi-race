@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AIRPORT, fbm, lerp, mulberry32, smoothstep, WALL_OFFSET, type Track, type TrackTheme } from '@spidi/shared';
+import { AIRPORT, fbm, lerp, mulberry32, RAILWAY, smoothstep, WALL_OFFSET, type Track, type TrackTheme } from '@spidi/shared';
 import { getTexture, type TextureName } from './assets';
 
 export interface Terrain {
@@ -24,6 +24,31 @@ function measured(m: NonNullable<Track['def']['heightmap']>, x: number, z: numbe
 
 export function coastline(x: number) {
   return 395 + 25 * Math.sin(x / 130) + 12 * Math.sin(x / 47);
+}
+
+/** Embankment and cutting of a railway that crosses the track. */
+function railwayBed(track: Track, x: number, z: number, ground: number) {
+  for (const m of track.landmarks) {
+    if (m.type !== 'underpass') continue;
+    const [u, v] = track.landmarkAxes(m, x, z), bed = track.py[m.idx] + RAILWAY.level - 0.9;
+    const slope = 8 + Math.abs(bed - ground) * 1.4;
+    const ends = smoothstep(RAILWAY.from - 45, RAILWAY.from - 8, u) * smoothstep(RAILWAY.to + 45, RAILWAY.to + 8, u);
+    ground = lerp(ground, bed, ends * smoothstep(8 + slope, 8, Math.abs(v)));
+  }
+  return ground;
+}
+
+/** How much deeper the ground lies in the gully under a bridge; `d`: distance to the road, `idx`: nearest sample. */
+function gully(track: Track, x: number, z: number, d: number, idx: number, near: number) {
+  let deep = 0;
+  for (const m of track.landmarks) {
+    if (m.type !== 'bridge') continue;
+    const [u, v] = track.landmarkAxes(m, x, z);
+    // beside the bridge itself, or far enough from the rest of the road
+    const free = track.onBridge(idx) ? 1 : smoothstep(near, near + 12, d);
+    deep = Math.max(deep, 7 * free * smoothstep(m.length * 0.62, m.length * 0.2, Math.abs(v)) * smoothstep(75, 38, Math.abs(u)));
+  }
+  return deep;
 }
 
 function naturalHeight(track: Track, x: number, z: number, d: number, hRef: number) {
@@ -54,7 +79,7 @@ function naturalHeight(track: Track, x: number, z: number, d: number, hRef: numb
       return hRef - 4 + fbm(x * 0.006, z * 0.006, seed, 4) * (10 + Math.min(d, 500) * 0.12);
     case 'snow':
       // the real mountain, a little rougher than its 30 m grid
-      return measured(track.def.heightmap!, x, z) + (fbm(x * 0.02, z * 0.02, seed, 3) - 0.5) * 5;
+      return railwayBed(track, x, z, measured(track.def.heightmap!, x, z) + (fbm(x * 0.02, z * 0.02, seed, 3) - 0.5) * 5);
     case 'table':
       return 0;
     case 'airport':
@@ -117,7 +142,7 @@ export function buildTerrain(track: Track): Terrain {
       const below = hRef - 1.3 - Math.abs(track.bank[bestIdx]) * near;
       // the table top is perfectly flat, the road lies directly on it
       const h = track.def.theme === 'table' ? 0 : track.def.theme === 'airport' ? AIRPORT_GROUND : lerp(below, naturalHeight(track, x, z, d, hRef), t);
-      heights[iz * N + ix] = h;
+      heights[iz * N + ix] = track.landmarks.length ? h - gully(track, x, z, d, bestIdx, near) : h;
       dists[iz * N + ix] = d;
     }
   }

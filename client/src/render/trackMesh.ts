@@ -272,7 +272,7 @@ export function buildTrackMesh(track: Track): THREE.Group {
       group.add(new THREE.Mesh(strip(track, (i) => [[L(i), 0.15], [L(i) + side * 5, 0.15]], () => verge), surface('concrete', 3, true)));
       group.add(new THREE.Mesh(strip(track, (i) => [[L(i) + side * 5, 0.15], [L(i) + side * 6, -drop(i)]], () => verge), surface('concrete', 3, true)));
     } else {
-      group.add(new THREE.Mesh(strip(track, (i) => [[L(i), 0], [L(i) + side * 3.5, -drop(i)]], () => verge), surface(style.vergeTex, 4, true)));
+      group.add(new THREE.Mesh(strip(track, (i) => [[L(i), 0], [L(i) + side * 3.5, -drop(i)]], () => verge, (i) => !track.onBridge(i)), surface(style.vergeTex, 4, true)));
     }
   }
 

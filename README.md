@@ -23,8 +23,8 @@ Ein Arcade-Rennspiel für den Browser, als Windows-App oder als Android-App im G
 | ![Kart-Rennen](docs/kart.jpg) | ![Kart-Battle](docs/battle.jpg) |
 | **Flughafen (Autorennen)** | **Flughafen Kart** |
 | ![Flughafen](docs/flughafen.jpg) | ![Flughafen Kart](docs/flughafen-kart.jpg) |
-| **Lauberhorn (Offroad)** | |
-| ![Lauberhorn](docs/lauberhorn.jpg) | |
+| **Lauberhorn (Offroad)** | **Lauberhorn: Wengernalpbahn** |
+| ![Lauberhorn](docs/lauberhorn.jpg) | ![Unterführung der Wengernalpbahn](docs/lauberhorn-bahn.jpg) |
 
 Eigene Modelle: Roki, Steinbock DC, Weltenbummler, Toro Fulmine, Wohnwagen und Flugzeug.
 
@@ -70,7 +70,7 @@ Und die Häuser in der Übungsstadt und an den Strecken:
   | Frühstückstisch | Micro | Auto | 0,9 km | Spielzeugautos auf dem Küchentisch: Müslischale, Kaffeetasse, Croissant, Strohhalme als Banden |
   | Flughafen | Strasse | nur Auto | 5,2 km | Nach dem Luftbild des Zürcher Flughafens: lange Gerade auf der Schräg-Piste 14/32, Rollweg über die Querpiste, Haken ins Vorfeld vor den Docks, Schleife über die Hauptpiste, Parallelrollweg, Haarnadel am Pistenende; startende Flugzeuge |
   | Flughafen Kart | Strasse | nur Kart | 3,4 km | Kurze Pistengerade, dann Rollwege und Vorfeld: schneller Bogen, Schikane, S-Kurven, Haarnadel am Tower, Hangars |
-  | Lauberhorn | Offroad | nur Auto | 4,0 km | Von A nach B: die Weltcup-Abfahrt verkehrt herum, 1000 Höhenmeter hinauf im Schnee, 28 Super-G-Tore (verpasst: +2 s), 5 Sprünge |
+  | Lauberhorn | Offroad | nur Auto | 4,0 km | Von A nach B: die Weltcup-Abfahrt verkehrt herum, 1000 Höhenmeter hinauf im Schnee, Super-G-Tore (verpasst: +2 s), 5 Sprünge, Unterführung der Wengernalpbahn, Brücke im Brüggli-S |
 
 - **24 Fahrzeuge** mit eigenen Fahrwerten, je nach Streckenklasse bzw. Modus:
 
@@ -362,7 +362,7 @@ Die Testversion lässt sich neben der richtigen App installieren. Signierte APKs
 
 **Neue Strecke anlegen:**
 1. In `shared/src/tracks.ts` eine Liste von Kontrollpunkten `[x, z, höhe, breite?]` hinzufügen. Dazu ein Theme wählen (`alpine`, `coast`, `city`, `speedway`, `desert`, `forest`, `table`, `airport`, `snow`). Mit `modes: ['race']` bzw. `modes: ['kart']` erscheint eine Strecke nur im Autorennen bzw. nur im Kart-Rennen (ohne Angabe: alle im Autorennen, alle ausser Micro im Kart-Rennen). Optional kommen dazu: Galerien/Unterführungen, eine Kurvenüberhöhung (`banking`) für Micro `class: 'micro'` (mit `camera: 'topdown'`) und für Offroad `class: 'offroad'`, Untergründe (`surface`, `surfaces`) sowie Sprünge (`jumps`).
-   Eine Strecke von A nach B bekommt `open: { start, finish }` (Start- und Ziellinie in Kontrollpunkten), dazu wahlweise `gates` (Tore), `sections` (Namen der Abschnitte) und `heightmap` (gemessene Höhen). Beispiel: `shared/src/lauberhorn.ts`.
+   Eine Strecke von A nach B bekommt `open: { start, finish }` (Start- und Ziellinie in Kontrollpunkten), dazu wahlweise `gates` (Tore), `sections` (Namen der Abschnitte), `landmarks` (Brücke, Bahn-Unterführung) und `heightmap` (gemessene Höhen). Beispiel: `shared/src/lauberhorn.ts`.
 2. `npm test` ausführen. Der Test prüft, dass sich die Strecke nicht selbst schneidet und dass KI-Fahrer sie komplett befahren können.
 3. Mit `http://localhost:5173/?view=<strecken-id>@<meter>` fährt die Kamera langsam ab der gewünschten Stelle über die Strecke, das ist praktisch zum Begutachten der Szenerie.
 
@@ -409,6 +409,7 @@ client/   Vite + Three.js
   src/render/lorry.ts            Sattelschlepper
   src/render/containers.ts       Container: auf dem Sattelschlepper und gestapelt
   src/render/snowTrack.ts        Lauberhorn: Tore, Starthaus, verschneiter Wald, Bergpanorama
+  src/render/railway.ts          Lauberhorn: Wengernalpbahn mit Unterführung, Brüggli-Brücke
 server/   Node + ws: app.ts (HTTP, Statik, API, WebSocket-Upgrade), room.ts (Lobby, Rennstatus, KI), leaderboard.ts
 desktop/  Windows-App (Electron, eigenes package.json, kein Workspace): main.ts startet den Server im App-Prozess
           und öffnet das Spielfenster; preload.ts reicht nur die LAN-Adresse für die Lobby ans Spiel weiter

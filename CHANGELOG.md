@@ -6,6 +6,7 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ### Neu
 - **Neue Strecke Lauberhorn** (Offroad, nur Autorennen): die Weltcup-Abfahrt aus Spidi Ski verkehrt herum, vom Ziel bei Wengen 1000 Höhenmeter hinauf zum Starthaus. Linie und Gelände sind echt, im Hintergrund stehen Eiger, Mönch und Jungfrau
+- An der Wasserstation fährt man durch die **Unterführung der Wengernalpbahn**, oben pendelt ein Zug zwischen zwei Lawinengalerien. Im Brüggli-S führt eine **Brücke** über einen Bach
 - Die Strecke führt von A nach B statt im Kreis. Man fährt sie einmal und zwischen **Super-G-Toren** hindurch, jedes verpasste Tor kostet 2 Sekunden. Fünf Sprünge, die Namen der Abschnitte erscheinen beim Durchfahren
 
 ### Geändert

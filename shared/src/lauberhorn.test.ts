@@ -4,7 +4,7 @@ import { carsForClass, getCar } from './cars';
 import { kartBoardTrack, KART_PREFIX, sanitizeSubmission } from './leaderboard';
 import { createCarState, forwardSpeed, stepCar } from './physics';
 import { GATE_PENALTY, Race, type Slot } from './race';
-import { gridPosition, WALL_OFFSET } from './track';
+import { gridPosition, RAILWAY, WALL_OFFSET } from './track';
 import { getTrack } from './tracks';
 
 const DT = 1 / 60;
@@ -54,6 +54,21 @@ describe('Lauberhorn: an open track', () => {
     });
   });
 
+  it('bridge and underpass leave room: no gate or jump there, the rest of the piste stays clear of the railway', () => {
+    expect(t.landmarks.map((m) => m.type)).toEqual(['bridge', 'underpass']);
+    for (const m of t.landmarks) {
+      const half = m.length / 2;
+      expect(t.gates.every((g) => Math.abs(g.s - m.s) > half + 20), m.type).toBe(true);
+      for (let i = m.idx - 8; i <= m.idx + 8; i++) expect(t.jumpH[i]).toBe(0);
+      expect(t.hw[m.idx]).toBeLessThan(8);
+    }
+    const rail = t.landmarks[1];
+    for (let i = 0; i < t.n; i++) {
+      const [u, v] = t.landmarkAxes(rail, t.px[i], t.pz[i]);
+      if (Math.abs(i * t.ds - rail.s) > 40 && u > RAILWAY.from - 20 && u < RAILWAY.to + 20) expect(Math.abs(v), `sample ${i}`).toBeGreaterThan(25);
+    }
+  });
+
   it('is driven once; missed gates cost time', () => {
     const clean = run((g) => t.gates[g]?.lat ?? 0), sloppy = run((g) => (t.gates[g]?.lat ?? 0) + (g < 3 ? 5 : 0));
     expect(clean.laps).toBe(1);
@@ -84,6 +99,8 @@ describe('Lauberhorn: an open track', () => {
         if (time > 12) slowest = Math.min(slowest, forwardSpeed(c));
         // no car is thrown high into the air on the steep slope
         expect(c.y - t.py[c.idx], `${spec.id} at ${c.s.toFixed(0)} m`).toBeLessThan(9);
+        // below the arch of the railway
+        if (Math.abs(c.s - t.landmarks[1].s) < 6) expect(c.y - t.py[c.idx]).toBeLessThan(3);
         const g = t.gates[gate];
         if (g && c.s >= g.s) {
           gate++;

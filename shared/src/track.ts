@@ -69,9 +69,26 @@ export interface TrackDef {
   gates?: { first: number; every: number; halfWidth: number };
   /** names of the sections: [fraction of the race distance where it begins, name] */
   sections?: [number, string][];
+  /** structures at a control-point position, `length` metres along the track; `slant`: metres along per metre across */
+  landmarks?: { type: Landmark['type']; u: number; length: number; slant?: number }[];
   /** measured altitudes of the landscape on a grid; `base` metres are subtracted */
   heightmap?: { x0: number; z0: number; cell: number; nx: number; nz: number; h: number[]; base: number };
 }
+
+/** `bridge`: the track crosses a gully on it; `underpass`: a railway crosses above the track. */
+export interface Landmark {
+  type: 'bridge' | 'underpass';
+  idx: number;
+  s: number;
+  length: number;
+  slant: number;
+}
+
+/**
+ * The railway above an underpass: height of the track bed above the road, its two ends in metres across the road
+ * (left negative) and the length of the avalanche gallery at each end.
+ */
+export const RAILWAY = { level: 9.6, from: -230, to: 130, gallery: 42 };
 
 /** A gate to drive through. */
 export interface Gate {
@@ -154,6 +171,7 @@ export class Track {
   readonly startS: number;
   readonly raceLength: number;
   readonly gates: Gate[] = [];
+  readonly landmarks: Landmark[] = [];
   readonly px: Float64Array;
   readonly py: Float64Array;
   readonly pz: Float64Array;
@@ -288,6 +306,10 @@ export class Track {
     const lineAt = (at: number) => this.ds * Math.max(0, u.findIndex((v) => v >= at));
     this.startS = def.open ? lineAt(def.open.start) : 0;
     this.raceLength = def.open ? lineAt(def.open.finish) - this.startS : this.length;
+    for (const m of def.landmarks ?? []) {
+      const idx = this.indexAt(lineAt(m.u) + 0.01);
+      this.landmarks.push({ type: m.type, idx, s: idx * this.ds, length: m.length, slant: m.slant ?? 0 });
+    }
     if (def.gates) this.placeGates(def.gates);
   }
 
@@ -297,13 +319,26 @@ export class Track {
     for (let d = first; d < this.raceLength - 60; d += every) {
       let idx = this.indexAt(this.startS + d);
       const nearJump = (i: number) => [-45, -35, -25, -15, -8, 0, 8].some((k) => this.jumpH[clamp(i + k, 0, this.n - 1)] !== 0);
-      while (nearJump(idx) && idx < this.n - 1) idx++;
+      const nearLandmark = (i: number) => this.landmarks.some((m) => Math.abs(i * this.ds - m.s) < m.length / 2 + 22);
+      while ((nearJump(idx) || nearLandmark(idx)) && idx < this.n - 1) idx++;
       const k = this.curv[idx];
       side = Math.abs(k) > 0.008 ? Math.sign(k) : -side;
       const lat = side * (this.hw[idx] - halfWidth - 1) * 0.8;
       this.gates.push({ s: idx * this.ds, idx, lat, halfWidth });
       d = Math.max(d, idx * this.ds - this.startS);
     }
+  }
+
+  /** A place seen from a landmark: metres across the track (right positive) and beside the axis of the stream or railway. */
+  landmarkAxes(m: Landmark, x: number, z: number): [number, number] {
+    const dx = x - this.px[m.idx], dz = z - this.pz[m.idx];
+    const across = dx * this.rx[m.idx] + dz * this.rz[m.idx];
+    return [across, dx * this.tx[m.idx] + dz * this.tz[m.idx] - across * m.slant];
+  }
+
+  /** Is sample i on a bridge? */
+  onBridge(i: number) {
+    return this.landmarks.some((m) => m.type === 'bridge' && Math.abs(i * this.ds - m.s) <= m.length / 2);
   }
 
   /** The sample after i (the last one of an open line is its own neighbour). */

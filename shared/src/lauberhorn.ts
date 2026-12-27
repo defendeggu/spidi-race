@@ -46,6 +46,10 @@ const SECTIONS: [number, string][] = [
 // a little wider at the start, where the whole field sets off together
 points.forEach((p, i) => { if (i <= START + 5) p.push(22); });
 
+const BRIDGE = at(0.488), UNDERPASS = at(0.53);
+// narrower on the bridge and under the railway
+for (const u of [BRIDGE, UNDERPASS]) for (const i of [Math.floor(u), Math.ceil(u)]) points[i].push(15);
+
 export const LAUBERHORN: TrackDef = {
   id: 'lauberhorn',
   name: 'Lauberhorn',
@@ -68,6 +72,8 @@ export const LAUBERHORN: TrackDef = {
     { u: at(0.303), up: 13, height: 1.2, land: 40 },
     { u: at(0.2), up: 13, height: 0.8, land: 40 },
   ],
+  // both lie where OpenStreetMap has them; the railway follows the slope, at a slant to the piste
+  landmarks: [{ type: 'bridge', u: BRIDGE, length: 24 }, { type: 'underpass', u: UNDERPASS, length: 9, slant: -Math.tan(Math.PI / 12) }],
   // driving up, a section begins where the next one of the downhill race begins
   sections: SECTIONS.map(([, name], i): [number, string] => [1 - (SECTIONS[i + 1]?.[0] ?? 1), name]).reverse(),
   heightmap: { ...LAUBERHORN_TERRAIN, base: BASE },
