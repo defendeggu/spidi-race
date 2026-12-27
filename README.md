@@ -1,6 +1,6 @@
 # Spidi Race 🏁
 
-![Version](https://img.shields.io/badge/version-2.11.0-ffcc00)
+![Version](https://img.shields.io/badge/version-2.12.0-ffcc00)
 ![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
 ![Lizenz Assets](https://img.shields.io/badge/assets-CC0-green)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
@@ -403,10 +403,10 @@ client/   Vite + Three.js
   src/render/nature.ts     Bäume, Büsche, Felsen, Kakteen und Lagerplatz (Vorschau: nature-preview.html)
   src/render/ownBuildings.ts  Häuser, Läden und Hochhäuser aus den Grundrissen in shared/src/buildingPlans.ts
   src/androidApp.ts, localBoard.ts   Android-App: Serveradresse, Update, Rangliste auf dem Gerät
-  src/render/airportScenery.ts   Flughafen-Kulisse (drei gekreuzte Pisten, Docks, Tower, Hangars, Fracht, Rollwegbrücke, prozedurale Jets, startende Flugzeuge)
+  src/render/airportScenery.ts   Flughafen-Kulisse (drei gekreuzte Pisten, Docks, Tower, Hangars, Fracht, Rollwegbrücke, geparkte und startende Flugzeuge)
   src/render/townAirport.ts      Flugplatz der Übungsstadt (Piste, Rollweg, Vorfeld, Terminal, Fracht, Tower, Flugzeuge)
   src/render/helicopter.ts       Rettungshelikopter (aus Spidi Flight), sein Flug steht in shared/src/townHelicopter.ts
-  src/render/flight/             Verkehrsflugzeug und A400M der Übungsstadt (planeModel.ts) und ihre Bausteine, aus Spidi Flight
+  src/render/flight/             Verkehrsflugzeug und A400M (planeModel.ts) und ihre Bausteine, aus Spidi Flight
   src/render/lorry.ts            Sattelschlepper
   src/render/containers.ts       Container: auf dem Sattelschlepper und gestapelt
   src/render/ski/                Lauberhorn: die Welt der Piste aus Spidi Ski (pisteView.ts setzt sie zusammen), Geometrie in shared/src/ski/

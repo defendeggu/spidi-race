@@ -171,10 +171,10 @@ describe('airport tracks', () => {
       ...AIRPORT.docks.map((d): [string, number[][]] => [d.name, corners(d)]),
       ...AIRPORT.hangars.map((h, i): [string, number[][]] => [`hangar ${i}`, corners(h)]),
       ['tower', [[AIRPORT.tower.x, AIRPORT.tower.z]]],
-      // a plane: nose, tail (36 m behind) and both wing tips
+      // a plane: nose, tail (38 m behind) and both wing tips
       ...AIRPORT.planes.map((p, i): [string, number[][]] => {
         const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
-        return [`plane ${i}`, [[p.x, p.z], [p.x - fx * 36, p.z - fz * 36], [p.x - fx * 18 + fz * 17, p.z - fz * 18 - fx * 17], [p.x - fx * 18 - fz * 17, p.z - fz * 18 + fx * 17]]];
+        return [`plane ${i}`, [[p.x, p.z], [p.x - fx * 38, p.z - fz * 38], [p.x - fx * 18 + fz * 17, p.z - fz * 18 - fx * 17], [p.x - fx * 18 - fz * 17, p.z - fz * 18 + fx * 17]]];
       }),
     ];
     for (const [name, pts] of objects) {

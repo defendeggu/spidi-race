@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildingPlan, getCar, HALL_PLANS, HOUSE_PLANS, KART_CARS, SHOP_PLANS, TOWER_PLANS, type Building } from '@spidi/shared';
 import { loadAssets } from './render/assets';
-import { LIVERIES, planeGeometries, planeMaterial } from './render/airportScenery';
-import { PlaneModel } from './render/flight/planeModel';
+import { LIVERIES, PlaneModel } from './render/flight/planeModel';
 import { Helicopter } from './render/helicopter';
 import { buildingMeshes, variantColors } from './render/buildingKit';
 import { CaravanVisual } from './render/caravan';
@@ -31,8 +30,8 @@ export async function preview(what: string) {
   floor.receiveShadow = true;
   scene.add(floor);
   let size = 8, height = 0.95, animate: ((t: number, dt: number) => void) | undefined;
-  if (what === 'plane' && q.has('type')) {
-    // ?type=airliner|a400m|helicopter: the aircraft of the practice town (&livery, power, gear, flaps); without: those of the airport tracks
+  if (what === 'plane') {
+    // ?type=airliner|a400m|helicopter: the aircraft (&livery, power, gear, flaps)
     const type = q.get('type'), power = num('power', 0);
     if (type === 'helicopter') {
       const heli = new Helicopter();
@@ -51,15 +50,6 @@ export async function preview(what: string) {
       size = 60;
       height = 4;
     }
-  } else if (what === 'plane') {
-    const { body, livery } = planeGeometries();
-    const plane = new THREE.Group();
-    plane.add(new THREE.Mesh(body, planeMaterial()), new THREE.Mesh(livery, planeMaterial(LIVERIES[num('livery', 0)])));
-    plane.position.z = 18;
-    applyShadows(plane);
-    scene.add(plane);
-    size = 45;
-    height = 4;
   } else if (what === 'caravan') scene.add(new CaravanVisual().group);
   else if (what === 'people') {
     // passers-by in rows (walking, standing, sitting), uniforms, dogs

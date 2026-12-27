@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lowGraphics } from '../quality';
 
 /** Building blocks of the aircraft: smooth fuselages and real wing profiles instead of boxes. Taken over from Spidi Flight. */
 export interface Station {
@@ -13,6 +14,20 @@ export interface Station {
   /** height of the widest place (0 bottom, 1 top) and width of the roof as a share of it */
   mid: number;
   roof: number;
+}
+
+/** Share of the usual number of steps in all curves: fewer in low graphics and for the many parked aircraft. */
+let fine = lowGraphics ? 0.5 : 1;
+const steps = (n: number, least: number) => Math.max(least, Math.round(n * fine));
+/** What is built inside gets half the steps. */
+export function coarse<T>(build: () => T): T {
+  const before = fine;
+  fine = 0.5;
+  try {
+    return build();
+  } finally {
+    fine = before;
+  }
 }
 
 type Shape = Partial<Pick<Station, 'n' | 'nb' | 'mid' | 'roof'>>;
@@ -31,7 +46,7 @@ export function smoothStations(st: Station[], per = 5): Station[] {
     return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
   };
   for (let i = 0; i < st.length - 1; i++) {
-    const b = st[i], c = st[i + 1], h = c.z - b.z, n = h < 0.06 ? 1 : per;
+    const b = st[i], c = st[i + 1], h = c.z - b.z, n = h < 0.06 ? 1 : steps(per, 2);
     for (let k = 0; k < n; k++) {
       const t = k / n, t2 = t * t, t3 = t2 * t, q = { z: b.z + h * t } as Station;
       for (const key of KEYS) {
@@ -107,7 +122,8 @@ export function extent(st: Station[], round: [number, number]) {
 }
 
 /** Fuselage with rounded ends, faces outwards; the texture is projected from the side. */
-export function fuselage(st: Station[], round: [number, number] = [0.12, 0.04], n = 36) {
+export function fuselage(st: Station[], round: [number, number] = [0.12, 0.04], around = 36) {
+  const n = steps(around, 12);
   const { z0, z1, lo, hi } = extent(st, round), rings: number[][][] = [], uvs: number[][][] = [];
   const ring = (s: Station, k: number, z: number) => {
     const p = section(s, n, k);
@@ -146,7 +162,7 @@ export const hingeAt = (z: (at: number) => number): Cut => (r) => Math.max(0.03,
  * Built along x with y up and z back. Upper and lower side are returned apart, so they can be painted differently.
  */
 export function wing(ribs: Rib[], c0: Cut, c1: Cut, camber: number, uv: (x: number, z: number) => [number, number] = () => [0, 0]) {
-  const n = 11, front = c0 === 0, side = (s: 1 | -1) => {
+  const n = steps(11, 5), front = c0 === 0, side = (s: 1 | -1) => {
     const rings = ribs.map((r) => Array.from({ length: n + 1 }, (_, i) => {
       // more points at the round leading edge
       const a = share(c0, r), t = i / n, c = a + (share(c1, r) - a) * (front ? t * t : t);
@@ -227,4 +243,4 @@ export function rod(a: [number, number, number], b: [number, number, number], r:
 }
 
 /** Body of revolution along the flight direction from [radius, z] pairs. */
-export const turnedBody = (pts: [number, number][], seg = 24) => new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, -z)).reverse(), seg).rotateX(-Math.PI / 2);
+export const turnedBody = (pts: [number, number][], seg = 24) => new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, -z)).reverse(), steps(seg, 10)).rotateX(-Math.PI / 2);

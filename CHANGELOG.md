@@ -4,12 +4,14 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+## [2.12.0] – 2026-12-27
+
 ### Neu
 - **A400M** am Flughafen der Übungsstadt: Jedes dritte startende Flugzeug ist der Transporter mit seinen vier Propellern, aus Spidi Flight
 - Lauberhorn: **Die Tore fallen um**, wenn ein Auto hineinfährt, und bleiben bis zum nächsten Rennen liegen
 
 ### Geändert
-- **Verkehrsflugzeuge** der Übungsstadt und der **Rettungshelikopter** (auch der am Lauberhorn) sind die überarbeiteten Modelle aus Spidi Flight. Nach dem Start fahren die Flugzeuge das Fahrwerk ein
+- **Verkehrsflugzeuge** in der Übungsstadt und auf den Strecken Flughafen und Flughafen Kart sowie der **Rettungshelikopter** (auch der am Lauberhorn) sind die überarbeiteten Modelle aus Spidi Flight. Nach dem Start fahren die Flugzeuge das Fahrwerk ein
 
 ## [2.11.0] – 2026-12-27
 
@@ -614,7 +616,8 @@ Erste stabile Version: Das Spiel ist auf echter Hardware getestet.
 - HUD mit Minimap, synthetischer Sound, 3 Kameras
 - Docker-Image und docker-compose (Port 8090)
 
-[Unreleased]: https://github.com/defendeggu/spidi-race/compare/v2.11.0...HEAD
+[Unreleased]: https://github.com/defendeggu/spidi-race/compare/v2.12.0...HEAD
+[2.12.0]: https://github.com/defendeggu/spidi-race/compare/v2.11.0...v2.12.0
 [2.11.0]: https://github.com/defendeggu/spidi-race/compare/v2.10.0...v2.11.0
 [2.10.0]: https://github.com/defendeggu/spidi-race/compare/v2.9.0...v2.10.0
 [1.9.3]: https://github.com/defendeggu/spidi-race/compare/v1.9.2...v1.9.3

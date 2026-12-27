@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TOWN_AIRPORT, type TownMap } from '@spidi/shared';
-import { glassFront, jetBridge, LIVERIES, numberTexture, roofDetails, signTexture, stretched, towerGeometry, windsockGeometry } from './airportScenery';
+import { glassFront, jetBridge, numberTexture, roofDetails, signTexture, stretched, towerGeometry, windsockGeometry } from './airportScenery';
 import { assetsReady } from './assets';
-import { joinedParts, PlaneModel } from './flight/planeModel';
+import { parkedAirliners } from './flight/planeModel';
 import { helipadTexture } from './hospital';
 import { buildingMeshes } from './buildingKit';
 import { colored } from './scenery';
@@ -155,23 +155,11 @@ function buildings(group: THREE.Group) {
   group.add(sock);
 }
 
-/** The parked airliners: one drawing per livery and material, however many wear it. */
 function planes(group: THREE.Group, town: TownMap) {
-  const list = town.props.filter((p) => p.model === 'plane');
-  const yAxis = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
-  LIVERIES.forEach((colour, livery) => {
-    const own = list.filter((p) => p.variant % LIVERIES.length === livery);
-    if (!own.length) return;
-    // the prop sits in the middle of the fuselage, the model has its nose at the origin
-    const at = own.map((p) => new THREE.Matrix4().compose(new THREE.Vector3(p.x + Math.sin(p.rot) * 18.5, 0, p.z + Math.cos(p.rot) * 18.5), new THREE.Quaternion().setFromAxisAngle(yAxis, p.rot), one));
-    for (const { geometry, material, order } of joinedParts(new PlaneModel('airliner', colour))) {
-      const mesh = new THREE.InstancedMesh(geometry, material, at.length);
-      at.forEach((m, i) => mesh.setMatrixAt(i, m));
-      mesh.renderOrder = order;
-      mesh.computeBoundingSphere();
-      group.add(mesh);
-    }
-  });
+  // the prop sits in the middle of the fuselage, the model has its nose at the origin
+  group.add(parkedAirliners(town.props.filter((p) => p.model === 'plane').map((p) => ({
+    at: new THREE.Matrix4().makeRotationY(p.rot).setPosition(p.x + Math.sin(p.rot) * 18.5, 0, p.z + Math.cos(p.rot) * 18.5), livery: p.variant,
+  }))));
 }
 
 export function buildTownAirport(town: TownMap): THREE.Group {

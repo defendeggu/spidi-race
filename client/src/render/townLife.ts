@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { HARBOR, helicopterAt, helicopterPads, PLANE_SIZE, planesAt, trainsAt, type Building, type HelicopterPads, type HelicopterPose, type TownMap } from '@spidi/shared';
-import { LIVERIES } from './airportScenery';
 import { buildingMeshes, variantColors } from './buildingKit';
-import { PlaneModel } from './flight/planeModel';
+import { LIVERIES, PlaneModel } from './flight/planeModel';
 import { windTurbine } from './halls';
 import { Helicopter } from './helicopter';
 import { trainCars } from './trains';

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlaneType } from '@spidi/shared';
-import { S, fuselage, planform, rod, smoothStations, turnedBody, type Station } from './loft';
+import { S, coarse, fuselage, planform, rod, smoothStations, turnedBody, type Station } from './loft';
 import { M, blade, blurDisc, pod, propBlade, wheel } from './parts';
 import { BuiltModel, glazing, keep, type Brush, type Finish, type Pt, type Swap } from './skin';
 import { buildFin, buildStab, buildWing } from './wings';
@@ -18,6 +18,9 @@ const SHAPE: Record<PlaneType, { wheels: { x: number; y: number; z: number }[]; 
   airliner: { wheels: [{ x: -3.6, y: -3.4, z: 1.4 }, { x: 3.6, y: -3.4, z: 1.4 }, { x: 0, y: -3.4, z: -11.1 }], nose: -16.5 },
   a400m: { wheels: [{ x: -2.9, y: -4.2, z: 1.8 }, { x: 2.9, y: -4.2, z: 1.8 }, { x: 0, y: -4.2, z: -13 }], nose: -19.9 },
 };
+
+/** Colours of the airliners. */
+export const LIVERIES = ['#c8202a', '#1f5fb8', '#2f8a4a', '#e07a1a'];
 
 interface Leg {
   pivot: THREE.Group;
@@ -294,7 +297,7 @@ function mirrorX(g: THREE.BufferGeometry) {
 }
 
 /** The parts of a model that stands still, joined to one geometry per material (to draw several of them at once). */
-export function joinedParts(model: PlaneModel) {
+function joinedParts(model: PlaneModel) {
   const bins = new Map<THREE.Material, { list: THREE.BufferGeometry[]; order: number }>();
   model.obj.updateMatrixWorld(true);
   model.obj.traverse((o) => {
@@ -304,4 +307,21 @@ export function joinedParts(model: PlaneModel) {
     bins.set(o.material, own);
   });
   return [...bins].map(([material, { list, order }]) => ({ material, order, geometry: mergeGeometries(list)! }));
+}
+
+/** Airliners that stand still (`at`: nose on the ground, pointing to +z): one drawing per livery and material. */
+export function parkedAirliners(planes: { at: THREE.Matrix4; livery: number }[]) {
+  const group = new THREE.Group();
+  LIVERIES.forEach((colour, livery) => {
+    const own = planes.filter((p) => p.livery % LIVERIES.length === livery);
+    if (!own.length) return;
+    for (const { geometry, material, order } of joinedParts(coarse(() => new PlaneModel('airliner', colour)))) {
+      const mesh = new THREE.InstancedMesh(geometry, material, own.length);
+      own.forEach((p, i) => mesh.setMatrixAt(i, p.at));
+      mesh.renderOrder = order;
+      mesh.computeBoundingSphere();
+      group.add(mesh);
+    }
+  });
+  return group;
 }
