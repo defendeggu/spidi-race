@@ -120,8 +120,8 @@ function buildings(group: THREE.Group) {
   group.add(new THREE.Mesh(mergeGeometries(parts)!, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
   // cargo hall: the hangar of the airport tracks, its doors towards the apron
   if (assetsReady()) {
-    const m = stretched('ind-building-q', c.x, c.z, c.d, c.w, 14, Math.PI / 2);
-    buildingMeshes('ind-building-q', [{ matrix: m, wall: new THREE.Color('#d8dde4'), roof: new THREE.Color('#5e5e5e') }]).forEach((x) => group.add(x));
+    const m = stretched('hangar-a', c.x, c.z, c.d, c.w, 14, Math.PI / 2);
+    buildingMeshes('hangar-a', [{ matrix: m, wall: new THREE.Color('#d8dde4'), roof: new THREE.Color('#5e5e5e') }]).forEach((x) => group.add(x));
   }
   const sign = (text: string, w: number, h: number, x: number, y: number, z: number, rot: number) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: signTexture(text) }));

@@ -1,12 +1,12 @@
 # Spidi Race 🏁
 
-![Version](https://img.shields.io/badge/version-2.7.0-ffcc00)
+![Version](https://img.shields.io/badge/version-2.8.0-ffcc00)
 ![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
 ![Lizenz Assets](https://img.shields.io/badge/assets-CC0-green)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 ![Windows](https://img.shields.io/badge/windows-app-0078D4)
 
-Ein Arcade-Rennspiel für den Browser, als Windows-App oder als Android-App im Geist von 90er-Jahren Arcade Racing Games: Alpenpässe, Küstenstrassen, Stadtkurs, Superspeedway, Offroad-Pisten mit Sprüngen und ein Frühstückstisch im Micro-Machines-Stil, Splitscreen am selben Rechner und Rennen im Heimnetz. Dazu kommt eine offene Übungsstadt, in der Kinder ohne Rennstress das Fahren mit Tastatur oder Gamepad lernen. Gerendert wird mit Three.js, Autos, Menschen, Häuser, Bäume und Felsen sind eigene Low-Poly-Modelle, die übrigen Modelle und Texturen stammen aus CC0-Paketen von Kenney und ambientCG.
+Ein Arcade-Rennspiel für den Browser, als Windows-App oder als Android-App im Geist von 90er-Jahren Arcade Racing Games: Alpenpässe, Küstenstrassen, Stadtkurs, Superspeedway, Offroad-Pisten mit Sprüngen und ein Frühstückstisch im Micro-Machines-Stil, Splitscreen am selben Rechner und Rennen im Heimnetz. Dazu kommt eine offene Übungsstadt, in der Kinder ohne Rennstress das Fahren mit Tastatur oder Gamepad lernen. Gerendert wird mit Three.js, Autos, Karts, Züge, Menschen, Häuser, Industriehallen, Bäume und Felsen sind eigene Low-Poly-Modelle, die übrigen Modelle und Texturen stammen aus CC0-Paketen von Kenney und ambientCG.
 
 ![Hauptmenü](docs/menu.jpg)
 
@@ -93,7 +93,7 @@ Und die Häuser in der Übungsstadt und an den Strecken:
   | Feuerwehr | Stadt | Feuerwehrauto | gross, etwas langsamer |
   | Kaito ZX | Stadt | Formelwagen | schneller, für Fortgeschrittene |
   | alle Strassen- und Offroad-Autos | Stadt | Stadt-Varianten | gezähmt auf ca. 65–85 km/h; Weltenbummler (80 km/h), Sturmvogel, Steinbock und Roki mit Raketensprung |
-  | Oobi, Oodi, Ooli, Oopi, Oozi | Kart | Karts mit Alien-Fahrern | Allrounder, Beschleunigung, Kurven, Spitze, Gewicht |
+  | Oobi, Oodi, Ooli, Oopi, Oozi | Kart | Eigene Karts mit Helm-Fahrern, jedes mit eigener Form und Startnummer | Allrounder, Beschleunigung, Kurven, Spitze, Gewicht |
 
 - **Kart-Rennen mit Items** auf allen Strassen- und Offroad-Strecken (auf dem Flughafen mit eigener Kartstrecke) und **Kart-Battle** in der Übungsstadt (3 Ballons, Bots): ?-Boxen, Blaster, Zielsucher, Minen, Turbo und Schild, Drift-Boost, KI-Karts mit Items, siehe [unten](#kart-rennen-mit-items)
 - **Übungsfahrt**: eine offene Stadt von 1 × 1 km ohne Rennen, mit 4 Alltagsautos und einem Formelwagen, Aufgaben (Sterne sammeln, Einparken) und langsamem Verkehr, siehe [unten](#übungsfahrt-in-der-stadt)
@@ -229,7 +229,7 @@ Hauptmenü → **Kart-Rennen mit Items**. Gefahren wird auf allen Strassen- und 
 
 | Was | Details |
 |---|---|
-| Karts | 5 Karts mit Alien-Fahrern (Kenney Car Kit), ca. 120–135 km/h, mit Boost mehr, sehr wendig |
+| Karts | 5 eigene Karts mit unterschiedlicher Form, Farbe und Startnummer, ca. 120–135 km/h, mit Boost mehr, sehr wendig |
 | ?-Boxen | drei Reihen pro Runde (bei 20 %, 55 % und 85 % der Strecke); jede Box gibt nach einer kurzen Roulette ein Item. Man kann bis zu 3 Items sammeln und setzt sie nacheinander ein (die gesammelten stehen klein neben dem Slot). Die Boxen sind nach 2 s wieder da |
 | Vergabe | nach Platzierung: Vorne gibt es eher Minen und Blaster, hinten eher Turbo und Zielsucher |
 | Blaster 🔫 | Schaumstoffpfeil geradeaus, prallt bis zu dreimal an der Leitplanke ab |
@@ -366,14 +366,12 @@ Alle Modelle und Texturen stehen unter **CC0 (Public Domain)** und liegen in [`c
 
 | Quelle | Paket | Verwendung |
 |---|---|---|
-| [Kenney](https://kenney.nl/assets/car-kit) | Car Kit | Formel- und Zukunftsrenner (`race`, `race-future`), Karts und Wrackteile. Alle anderen Autos und der Stadtverkehr sind eigene Modelle aus dem Code ([streetCars.ts](client/src/render/streetCars.ts), [bodywork.ts](client/src/render/bodywork.ts)) |
-| [Kenney](https://kenney.nl/assets/city-kit-industrial) | City Kit (Industrial) | Hallen, Fabriken, Wasserturm, Schornsteine, Container, Windrad (Übungsstadt) |
+| [Kenney](https://kenney.nl/assets/car-kit) | Car Kit | Formel- und Zukunftsrenner (`race`, `race-future`) und Wrackteile. Alle anderen Autos, die Karts ([kart.ts](client/src/render/kart.ts)), die Züge ([trains.ts](client/src/render/trains.ts)) und die Industrie ([halls.ts](client/src/render/halls.ts)) sind eigene Modelle aus dem Code ([streetCars.ts](client/src/render/streetCars.ts), [bodywork.ts](client/src/render/bodywork.ts)) |
 | [Kenney](https://kenney.nl/assets/fantasy-town-kit) | Fantasy Town Kit | Brunnen, Marktstände und Laternen der Altstadt |
 | [Kenney](https://kenney.nl/assets/retro-urban-kit) | Retro Urban Kit | Parkbänke |
 | [Kenney](https://kenney.nl/assets/food-kit) | Food Kit | Frühstückstisch: Müslischale, Tassen, Teller, Croissant, Besteck, Obst |
 | [Kenney](https://kenney.nl/assets/mini-skate) | Mini Skate | Rails, Grind-Boxen, Bänke und Skater im Skaterpark |
 | [Kenney](https://kenney.nl/assets/watercraft-kit) | Watercraft Kit | Frachter, Schlepper, Boote, Container und Bojen im Hafen |
-| [Kenney](https://kenney.nl/assets/train-kit) | Train Kit | S-Bahn, Lok und Güterwagen |
 | [Kenney](https://kenney.nl/assets/graveyard-kit) | Graveyard Kit | Grabsteine, Grüfte, Eisenzaun, Laternen und Kiefern des Friedhofs |
 | [Kenney](https://kenney.nl/assets/blaster-kit) | Blaster Kit | Blaster auf den Karts, Schaumstoffpfeile, Granaten als Minen |
 | [ambientCG](https://ambientcg.com) | Asphalt031, Grass004, Rock064, Snow010A, Ground080, Gravel043, Concrete034 | Strasse, Gelände, Bankett, Mauern |
@@ -402,7 +400,6 @@ client/   Vite + Three.js
   src/androidApp.ts, localBoard.ts   Android-App: Serveradresse, Update, Rangliste auf dem Gerät
   src/render/airportScenery.ts   Flughafen-Kulisse (drei gekreuzte Pisten, Docks, Tower, Hangars, Fracht, Rollwegbrücke, prozedurale Jets, startende Flugzeuge)
   src/render/townAirport.ts      Flugplatz der Übungsstadt (Piste, Rollweg, Vorfeld, Terminal, Fracht, Tower, Flugzeuge)
-scripts/footprints.mjs      misst die Grundflächen der Stadtgebäude (Kollision ohne Vordächer) → shared/src/townFootprints.ts
 server/   Node + ws: app.ts (HTTP, Statik, API, WebSocket-Upgrade), room.ts (Lobby, Rennstatus, KI), leaderboard.ts
 desktop/  Windows-App (Electron, eigenes package.json, kein Workspace): main.ts startet den Server im App-Prozess
           und öffnet das Spielfenster; preload.ts reicht nur die LAN-Adresse für die Lobby ans Spiel weiter

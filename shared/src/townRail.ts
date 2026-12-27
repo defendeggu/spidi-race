@@ -113,10 +113,9 @@ export function onTrack(x: number, z: number) {
   return false;
 }
 
-/** Train cars (length in m, as drawn: Kenney train kit × 3.2) and whether a car is turned around. */
-export const TRAIN_SCALE = 3.2;
-export const SBAHN_CARS = [2.4, 2.7, 2.7, 2.4].map((l) => l * TRAIN_SCALE);
-export const FREIGHT_CARS = [2.6, 2.7, 2.7, 2.7, 2.7, 2.7].map((l) => l * TRAIN_SCALE);
+/** Lengths of the train cars (m), the leading one first. */
+export const SBAHN_CARS = [7.68, 8.64, 8.64, 7.68];
+export const FREIGHT_CARS = [8.32, 8.64, 8.64, 8.64, 8.64, 8.64];
 const GAP = 0.4;
 const SPEED = 14;
 const ACCEL = 1;

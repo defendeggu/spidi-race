@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { FREIGHT_CARS, planesAt, HARBOR, SBAHN_CARS, TRAIN_SCALE, trainsAt } from '@spidi/shared';
+import { planesAt, HARBOR, trainsAt } from '@spidi/shared';
 import { LIVERIES, planeGeometries, planeMaterial } from './airportScenery';
 import { assetsReady, getModel } from './assets';
+import { windTurbine } from './halls';
+import { trainCars } from './trains';
 
 /** A Kenney model centred on its footprint and scaled, or a coloured box without assets. */
 function piece(name: string, scale: number, box: [number, number, number], color: string): THREE.Object3D {
@@ -70,30 +72,30 @@ export class TownLife {
     }
   }
 
-  /** A wind turbine whose 'blades' node turns. */
-  addWindmill(name: string, scale: number, x: number, z: number, rot: number) {
-    const obj = piece(name, scale, [4, 30, 4], '#e8e8e8');
+  /** A wind turbine with a turning rotor. */
+  addWindmill(x: number, z: number, rot: number) {
+    const { mast, rotor, hub } = windTurbine(), mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const obj = new THREE.Group(), blades = new THREE.Mesh(rotor, mat);
+    blades.position.copy(hub);
+    obj.add(new THREE.Mesh(mast, mat), blades);
     obj.position.set(x, 0, z);
     obj.rotation.y = rot;
     this.group.add(obj);
-    const blades = obj.getObjectByName('blades');
-    if (blades) this.rotors.push(blades);
+    this.rotors.push(blades);
   }
 
   constructor() {
-    const make = (parts: [string, boolean][], lens: number[], color: string) => {
-      const cars = parts.map(([name, flip], k) => {
-        const obj = piece(name, TRAIN_SCALE, [3.4, 4.5, lens[k]], color);
-        obj.visible = false;
-        this.group.add(obj);
-        return { obj, flip };
+    const trainMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    for (const id of ['sbahn', 'freight'] as const) {
+      this.trains.push({
+        cars: trainCars(id).map(({ geometry, flip }) => {
+          const obj = new THREE.Mesh(geometry, trainMat);
+          obj.visible = false;
+          this.group.add(obj);
+          return { obj, flip };
+        }),
       });
-      this.trains.push({ cars });
-    };
-    // order and lengths as in the timetable (SBAHN_CARS / FREIGHT_CARS): the first car leads
-    make([['tr-train-electric-city-a', false], ['tr-train-electric-city-c', false], ['tr-train-electric-city-c', false], ['tr-train-electric-city-a', true]], SBAHN_CARS, '#d8d0b0');
-    const boxes = ['tr-train-carriage-container-blue', 'tr-train-carriage-container-red', 'tr-train-carriage-container-green', 'tr-train-carriage-tank'];
-    make([['tr-train-locomotive-a', false], ...boxes.map((b): [string, boolean] => [b, false]), [boxes[1], false]], FREIGHT_CARS, '#8a5a3a');
+    }
 
     const { body, livery } = planeGeometries();
     const bodyMat = planeMaterial();

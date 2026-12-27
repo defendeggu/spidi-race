@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { buildingPlan, getCar, HOUSE_PLANS, SHOP_PLANS, TOWER_PLANS, type Building } from '@spidi/shared';
+import { buildingPlan, getCar, HALL_PLANS, HOUSE_PLANS, KART_CARS, SHOP_PLANS, TOWER_PLANS, type Building } from '@spidi/shared';
 import { loadAssets } from './render/assets';
 import { LIVERIES, planeGeometries, planeMaterial } from './render/airportScenery';
 import { buildingMeshes, variantColors } from './render/buildingKit';
 import { CaravanVisual } from './render/caravan';
 import { CarVisual } from './render/carModel';
 import { addLighting, THEMES } from './render/lighting';
+import { INDUSTRY_PROPS, windTurbine } from './render/halls';
+import { trainCars } from './render/trains';
 import { isPlant, NATURE, natureGeometry } from './render/nature';
 import { Dog, doctorLook, fireLook, Person, policeLook, randomLook } from './render/personModel';
 import { streetColor } from './render/streetCars';
@@ -55,9 +57,9 @@ export async function preview(what: string) {
     size = 9;
   }
   else if (what === 'houses') {
-    // ?set=0 family houses, 1 shops, 2 towers, 3 old town and brick; ?only=building-type-a
-    const only = q.get('only'), set = num('set', 0), all = [HOUSE_PLANS, SHOP_PLANS, TOWER_PLANS, ['tpl-fantasy-2x2x2', 'tpl-fantasy-3x2x3', 'tpl-fantasy-1x2x3', 'tpl-church-4x8x3', 'tpl-retro-3x2x3', 'tpl-retro-3x3x5', 'tpl-retro-4x2x4'].map((n) => buildingPlan(n)!)][set].filter((p) => !only || p.name === only);
-    const gap = [18, 34, 42, 28][set], cols = set ? 4 : 7;
+    // ?set=0 family houses, 1 shops, 2 towers, 3 old town and brick, 4 factories and hangars; ?only=building-type-a
+    const only = q.get('only'), set = num('set', 0), all = [HOUSE_PLANS, SHOP_PLANS, TOWER_PLANS, ['tpl-fantasy-2x2x2', 'tpl-fantasy-3x2x3', 'tpl-fantasy-1x2x3', 'tpl-church-4x8x3', 'tpl-retro-3x2x3', 'tpl-retro-3x3x5', 'tpl-retro-4x2x4'].map((n) => buildingPlan(n)!), [...HALL_PLANS, buildingPlan('hangar-a')!, buildingPlan('hangar-b')!]][set].filter((p) => !only || p.name === only);
+    const gap = [18, 34, 42, 28, 38][set], cols = set ? 4 : 7;
     all.forEach((p, i) => {
       const m = new THREE.Matrix4().makeScale(p.unit, p.unit, p.unit).setPosition(only ? 0 : ((i % cols) - (cols - 1) / 2) * gap, 0, only ? 0 : -Math.floor(i / cols) * gap);
       for (const o of buildingMeshes(p.name, [{ matrix: m, ...variantColors({ model: p.name, variant: num('v', i) } as Building) }])) {
@@ -67,6 +69,48 @@ export async function preview(what: string) {
     });
     size = 70;
     height = 3;
+  }
+  else if (what === 'karts') {
+    KART_CARS.forEach((spec, i) => {
+      const k = new CarVisual(spec);
+      k.group.position.x = (i - 2) * -2.6;
+      scene.add(k.group);
+    });
+    size = 15;
+    height = 0.8;
+  }
+  else if (what === 'trains') {
+    // both trains, and the plant between the halls behind them
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    (['sbahn', 'freight'] as const).forEach((id, k) => {
+      let z = 24;
+      for (const { geometry, flip } of trainCars(id)) {
+        geometry.computeBoundingBox();
+        const o = new THREE.Mesh(geometry, mat), l = geometry.boundingBox!.max.z - geometry.boundingBox!.min.z + 0.4;
+        o.position.set(k * -7 + 3, 0, z - l / 2);
+        o.rotation.y = flip ? Math.PI : 0;
+        z -= l;
+        applyShadows(o);
+        scene.add(o);
+      }
+    });
+    size = 48;
+    height = 3;
+  }
+  else if (what === 'plant') {
+    INDUSTRY_PROPS.forEach((n, i) => {
+      const s = [12, 11, 16, 8][i], m = new THREE.Matrix4().makeScale(s, s, s).setPosition((i - 2) * 20, 0, 0);
+      buildingMeshes(n, [{ matrix: m, ...variantColors({ model: n, variant: i } as Building) }]).forEach((o) => { applyShadows(o); scene.add(o); });
+    });
+    const { mast, rotor, hub } = windTurbine(), mat = new THREE.MeshLambertMaterial({ vertexColors: true }), blades = new THREE.Mesh(rotor, mat), t = new THREE.Group();
+    blades.position.copy(hub);
+    t.add(new THREE.Mesh(mast, mat), blades);
+    t.position.x = 42;
+    t.rotation.y = 1;
+    applyShadows(t);
+    scene.add(t);
+    size = 170;
+    height = 18;
   }
   else if (what === 'nature') {
     // ?set=0 trees, 1 the rest; ?only=oak

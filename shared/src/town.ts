@@ -2,8 +2,7 @@ import { PARKED_MODELS, type CarSpec } from './cars';
 import { clamp, mulberry32, wrapAngle } from './math';
 import { CIRCLE_R, driveCar, newCarState, stepRocket, updateGearbox, updateVertical, type CarInput, type CarState, type DriveGround } from './physics';
 import { SURFACE_PROPS, type Surface } from './track';
-import { buildingPlan, HOSPITAL_MODEL, HOUSE_PLANS, OFFICE_TOWER_PLAN, planHeight, SHOP_PLANS, TOWER_PLANS, wingTop, type BuildingPlan } from './buildingPlans';
-import { TOWN_FOOTPRINTS } from './townFootprints';
+import { buildingPlan, HALL_PLANS, HOSPITAL_MODEL, HOUSE_PLANS, OFFICE_TOWER_PLAN, planHeight, SHOP_PLANS, TOWER_PLANS, wingTop, type BuildingPlan } from './buildingPlans';
 import { onTrack, railPath, TOWN_RAIL } from './townRail';
 
 /**
@@ -187,8 +186,8 @@ export interface Spot {
 /** a car up to this far below a flat roof is lifted onto it (landing on the edge, small steps) */
 const ROOF_STEP = 0.5;
 /**
- * Flat roofs of the buildings the town builds itself (m above the ground); for the Kenney models the
- * height comes from TOWN_FOOTPRINTS.
+ * Flat roofs of the buildings the town builds itself (m above the ground); all others get their height
+ * from the building plans.
  */
 const ROOF_HEIGHTS: Record<string, number> = { supermarket: 8.45, firestation: 8.4, policestation: 9.35 };
 /** fire station: the hose tower at its back corner stands on the roof (centre in the model frame, size, height) */
@@ -208,7 +207,7 @@ export const SEMI_TRUCK: [number, number, number] = [2.55, 16.5, 4];
 /** A building with its footprint (already rotated: w along x, d along z). */
 export interface Building {
   model: string;
-  /** scale of the Kenney model (its units are ~1 m) */
+  /** scale of the model (1 for buildings, whose plans are in metres) */
   scale: number;
   x: number;
   z: number;
@@ -226,21 +225,16 @@ export interface Building {
 /** number of colour variants a building can get */
 export const BUILDING_VARIANTS = 8;
 
-/** Kenney model footprints in model units: [name, width (x), depth (z), height]. */
+/** Building footprints: [name, width (x), depth (z), height]. */
 type ModelSize = [string, number, number, number];
 const planSize = (p: BuildingPlan): ModelSize => [p.name, p.w, p.d, planHeight(p)];
 const SHOP_MODELS = SHOP_PLANS.map(planSize);
 const OFFICE_TOWER = planSize(OFFICE_TOWER_PLAN);
 const TOWER_MODELS = TOWER_PLANS.map(planSize);
 const HOUSE_MODELS = HOUSE_PLANS.map(planSize);
-/** City Kit Industrial halls and factories (prefixed 'ind-'; the client centres the models on their footprint) */
-const INDUSTRY_MODELS: ModelSize[] = [
-  ['ind-building-a', 2.08, 1.24, 1.47], ['ind-building-b', 2.08, 1.26, 1.47], ['ind-building-c', 1.87, 2.11, 1.25],
-  ['ind-building-d', 0.88, 1.42, 1.41], ['ind-building-e', 1.68, 1.29, 1.65], ['ind-building-f', 1.79, 1.28, 1.92],
-  ['ind-building-g', 1.68, 1.28, 1.28], ['ind-building-k', 1.3, 0.91, 0.77], ['ind-building-m', 1.32, 1.7, 1.52],
-  ['ind-building-p', 1.68, 0.99, 0.71], ['ind-building-q', 2.14, 1.77, 0.88], ['ind-building-r', 2.48, 1.27, 1.39],
-  ['ind-building-s', 2.12, 0.92, 0.84], ['ind-building-t', 1.72, 1.39, 1.01],
-];
+/** factories (the machine hall 'l' belongs to the power plant) */
+const INDUSTRY_MODELS = HALL_PLANS.filter((p) => p.name !== 'ind-building-l').map(planSize);
+const hallSize = (letter: string) => planSize(HALL_PLANS.find((p) => p.name === `ind-building-${letter}`)!);
 /**
  * Old-town and brick houses: 'tpl-<kind>-<cells x>x<cells z>x<levels>' (see buildingPlans). Sizes in cells;
  * the edge style's scale is the size of one cell in metres.
@@ -533,29 +527,10 @@ export class TownMap {
     this.buildings.push({ model: m[0], scale, x, z, rot, w, d, h: top, variant: Math.floor(this.vrnd() * BUILDING_VARIANTS) });
     const plan = buildingPlan(m[0]);
     if (plan) return this.addPlanBoxes(plan, scale, x, z, rot);
-    const fp = TOWN_FOOTPRINTS[m[0]];
-    const roof = fp ? (fp.roof !== undefined ? fp.roof * scale : undefined)
-      : ROOF_HEIGHTS[m[0]];
+    // the collision box is a little smaller than the model (roofs stick out)
+    const ix = Math.max(0.5, w / 2 - 0.3), iz = Math.max(0.5, d / 2 - 0.3), roof = ROOF_HEIGHTS[m[0]];
     // a flat roof is the top of the collision box: above it the car stands on the roof
-    const roofed = roof !== undefined ? { top: roof, roof: true } : { top };
-    if (!fp) {
-      // the collision box is a little smaller than the model (roofs and balconies stick out)
-      const ix = Math.max(0.5, w / 2 - 0.3), iz = Math.max(0.5, d / 2 - 0.3);
-      this.boxes.push({ minX: x - ix, maxX: x + ix, minZ: z - iz, maxZ: z + iz, solid: true, ...roofed });
-      return;
-    }
-    // measured walls only: cars can drive under canopies and eaves; their posts are small obstacles
-    const cos = Math.cos(rot), sin = Math.sin(rot);
-    const toWorld = (mx: number, mz: number): [number, number] => [x + (mx * cos + mz * sin) * scale, z + (-mx * sin + mz * cos) * scale];
-    const [x0, x1, z0, z1] = fp.box;
-    const corners = [toWorld(x0, z0), toWorld(x1, z0), toWorld(x0, z1), toWorld(x1, z1)];
-    const xs = corners.map((c) => c[0]), zs = corners.map((c) => c[1]);
-    const inset = 0.1;
-    this.boxes.push({ minX: Math.min(...xs) + inset, maxX: Math.max(...xs) - inset, minZ: Math.min(...zs) + inset, maxZ: Math.max(...zs) - inset, solid: true, ...roofed });
-    for (const [px, pz, r] of fp.posts ?? []) {
-      const [wx, wz] = toWorld(px, pz);
-      if (!this.circles.some((c) => Math.hypot(c.x - wx, c.z - wz) < 0.3)) this.circles.push({ x: wx, z: wz, r: Math.max(0.25, r * scale), kind: 'prop', top });
-    }
+    this.boxes.push({ minX: x - ix, maxX: x + ix, minZ: z - iz, maxZ: z + iz, solid: true, ...(roof !== undefined ? { top: roof, roof: true } : { top }) });
   }
 
   /** Obstacles of one of our own buildings: a box per wing (flat roofs can be driven on), the posts of its canopies. */
@@ -572,6 +547,11 @@ export class TownMap {
     for (const c of plan.canopies ?? []) for (const [px, pz] of c.posts) {
       const [wx, wz] = toWorld(px, pz);
       this.circles.push({ x: wx, z: wz, r: 0.25, kind: 'prop', top: c.y * k });
+    }
+    // silos beside the walls (chimneys stand on the roof)
+    for (const c of plan.drums ?? []) if (c.y0 === 0) {
+      const [wx, wz] = toWorld(c.x, c.z);
+      this.circles.push({ x: wx, z: wz, r: c.r * k, kind: 'prop', top: c.y1 * k });
     }
   }
 
@@ -662,7 +642,7 @@ export class TownMap {
   private powerPlant(b: Block) {
     const { cx, cz } = b;
     const I = BLOCK_INNER;
-    this.addBuilding(['ind-building-l', 2.08, 1.87, 1.92], 13, cx - 10, cz - 4, 0);
+    this.addBuilding(hallSize('l'), 13, cx - 10, cz - 4, 0);
     this.addProp('ind-chimney-large', 11, cx + 24, cz - 18, 0, 'circle', 6);
     this.addProp('ind-chimney-large', 11, cx + 24, cz + 2, 0, 'circle', 6);
     this.addProp('ind-chimney-medium', 16, cx + 26, cz + 22, 0, 'circle', 3.6);
@@ -937,10 +917,10 @@ export class TownMap {
       this.props[this.props.length - 1].y = HARBOR.waterY;
     }
     // warehouses
-    this.addBuilding(['ind-building-r', 2.48, 1.27, 1.39], 12, -30, -505, 0);
-    this.addBuilding(['ind-building-q', 2.14, 1.77, 0.88], 12, 60, -505, 0);
-    this.addBuilding(['ind-building-a', 2.08, 1.24, 1.47], 12, -150, -508, 0);
-    this.addBuilding(['ind-building-c', 1.87, 2.11, 1.25], 12, -360, -510, 0);
+    this.addBuilding(hallSize('r'), 12, -30, -505, 0);
+    this.addBuilding(hallSize('q'), 12, 60, -505, 0);
+    this.addBuilding(hallSize('a'), 12, -150, -508, 0);
+    this.addBuilding(hallSize('c'), 12, -360, -510, 0);
     // container yards (east and west): three rows of containers with lanes between rows and blocks
     const rows = [-478, -500, -522];
     const yard = (x0: number, x1: number) => {

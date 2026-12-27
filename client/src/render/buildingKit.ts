@@ -3,20 +3,13 @@ import { tiles } from './tiles';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildingPlan, type Building } from '@spidi/shared';
 import { getModel, getTexture } from './assets';
+import { isPlantModel, plantGeometry } from './halls';
 import { ownBuilding, ownMaterial } from './ownBuildings';
 
 /**
- * Buildings for the practice town: our own models (ownBuildings) and Kenney's industrial halls, drawn as
- * instanced meshes whose wall and roof colours are chosen per instance. A shader swaps the colours
- * of the wall / roof cells of the kit's palette texture, keeping the shading of each cell.
+ * Buildings for the practice town: our own houses and factories (ownBuildings, halls), the special buildings below
+ * and Kenney's props, drawn as instanced meshes. Our buildings get their wall and roof colours per instance.
  */
-
-type Kit = 'industrial' | 'other';
-
-export function kitOf(model: string): Kit {
-  if (model.startsWith('ind-')) return 'industrial';
-  return 'other';
-}
 
 // ------------------------------------------------------------------ colours
 
@@ -41,135 +34,10 @@ export function variantColors(b: Building) {
   }
   // the church is light stone with a slate roof
   if (b.model.startsWith('tpl-church')) return { wall: new THREE.Color('#e8e2d4'), roof: new THREE.Color('#4f5866') };
-  const kit = kitOf(b.model);
   const tower = /^(building-skyscraper|skyline|office)/.test(b.model) || /^building-[lmn]$/.test(b.model);
-  const walls = b.model.startsWith('tpl-retro') ? BRICK_WALLS : tower ? TOWER_WALLS : kit === 'industrial' ? INDUSTRY_WALLS : WALLS;
+  const walls = b.model.startsWith('tpl-retro') ? BRICK_WALLS : tower ? TOWER_WALLS : b.model.startsWith('ind-') ? INDUSTRY_WALLS : WALLS;
   const roofs = buildingPlan(b.model) ? HOUSE_ROOFS : ROOFS;
   return { wall: new THREE.Color(walls[v % walls.length]), roof: new THREE.Color(roofs[(v * 3 + 1) % roofs.length]) };
-}
-
-// ------------------------------------------------------------------ palette mask per kit
-
-const COLS = 16, ROWS = 4;
-
-interface KitPalette {
-  map: THREE.Texture;
-  mask: THREE.DataTexture;
-  material: THREE.MeshLambertMaterial;
-}
-
-const palettes = new Map<Kit, KitPalette | null>();
-
-function srgbToLinear(c: number) {
-  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-}
-
-/**
- * Find the palette cells used for walls (light, unsaturated, on vertical faces) and roofs (coloured,
- * on upward faces) in the kit's models, and build the mask texture: R = wall, G = roof, B = reference brightness.
- */
-function kitPalette(kit: Kit, sample: string[]): KitPalette | null {
-  if (palettes.has(kit)) return palettes.get(kit)!;
-  let map: THREE.Texture | null = null;
-  const vert = new Float64Array(COLS * ROWS), up = new Float64Array(COLS * ROWS);
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
-  for (const name of sample) {
-    const model = getModel(name);
-    if (!model) continue;
-    model.updateMatrixWorld(true);
-    model.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      const mat = o.material as THREE.MeshStandardMaterial;
-      if (!mat.map) return;
-      map ??= mat.map;
-      const g = o.geometry, pos = g.attributes.position, uv = g.attributes.uv;
-      if (!uv) return;
-      const idx = g.index;
-      const count = idx ? idx.count : pos.count;
-      for (let t = 0; t < count; t += 3) {
-        const i0 = idx ? idx.getX(t) : t, i1 = idx ? idx.getX(t + 1) : t + 1, i2 = idx ? idx.getX(t + 2) : t + 2;
-        a.fromBufferAttribute(pos, i0).applyMatrix4(o.matrixWorld);
-        b.fromBufferAttribute(pos, i1).applyMatrix4(o.matrixWorld);
-        c.fromBufferAttribute(pos, i2).applyMatrix4(o.matrixWorld);
-        n.crossVectors(b.clone().sub(a), c.clone().sub(a));
-        const area = n.length();
-        if (area < 1e-9) continue;
-        n.divideScalar(area);
-        const u = (uv.getX(i0) + uv.getX(i1) + uv.getX(i2)) / 3, v = (uv.getY(i0) + uv.getY(i1) + uv.getY(i2)) / 3;
-        const cell = Math.min(ROWS - 1, Math.max(0, Math.floor(v * ROWS))) * COLS + Math.min(COLS - 1, Math.max(0, Math.floor(u * COLS)));
-        if (Math.abs(n.y) < 0.3) vert[cell] += area;
-        else if (n.y > 0.5) up[cell] += area;
-      }
-    });
-  }
-  const img = (map as THREE.Texture | null)?.image as HTMLImageElement | ImageBitmap | undefined;
-  if (!map || !img) {
-    palettes.set(kit, null);
-    return null;
-  }
-  const canvas = document.createElement('canvas');
-  canvas.width = img.width;
-  canvas.height = img.height;
-  const g2 = canvas.getContext('2d')!;
-  g2.drawImage(img as CanvasImageSource, 0, 0);
-  const px = g2.getImageData(0, 0, canvas.width, canvas.height);
-  const cellRgb = (k: number) => {
-    const x = Math.floor(((k % COLS) + 0.5) * (canvas.width / COLS)), y = Math.floor((Math.floor(k / COLS) + 0.5) * (canvas.height / ROWS));
-    const i = (y * canvas.width + x) * 4;
-    return [px.data[i] / 255, px.data[i + 1] / 255, px.data[i + 2] / 255];
-  };
-  const hsl = (k: number) => {
-    const [r, gg, bb] = cellRgb(k);
-    const o = { h: 0, s: 0, l: 0 };
-    new THREE.Color().setRGB(r, gg, bb, THREE.SRGBColorSpace).getHSL(o, THREE.SRGBColorSpace);
-    return o;
-  };
-  const maxVert = Math.max(...vert), maxUp = Math.max(...up);
-  const data = new Uint8Array(COLS * ROWS * 4);
-  for (let k = 0; k < COLS * ROWS; k++) {
-    const h = hsl(k);
-    const wall = vert[k] > maxVert * 0.12 && h.s < 0.3 && h.l > 0.55;
-    const roof = !wall && up[k] > maxUp * 0.12 && h.s > 0.22;
-    const [r, gg, bb] = cellRgb(k);
-    const lum = 0.2126 * srgbToLinear(r) + 0.7152 * srgbToLinear(gg) + 0.0722 * srgbToLinear(bb);
-    data.set([wall ? 255 : 0, roof ? 255 : 0, Math.round(Math.min(1, lum) * 255), 255], k * 4);
-  }
-  const mask = new THREE.DataTexture(data, COLS, ROWS, THREE.RGBAFormat);
-  mask.magFilter = mask.minFilter = THREE.NearestFilter;
-  mask.needsUpdate = true;
-  const material = recolorMaterial(map, mask);
-  const pal: KitPalette = { map, mask, material };
-  palettes.set(kit, pal);
-  return pal;
-}
-
-/** Lambert material that replaces the wall / roof palette cells with per-instance colours. */
-function recolorMaterial(map: THREE.Texture, mask: THREE.DataTexture) {
-  // double sided: the procedural roofs and gables do not care about winding
-  const m = new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide });
-  m.onBeforeCompile = (shader) => {
-    shader.uniforms.paletteMask = { value: mask };
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 iWall;\nattribute vec3 iRoof;\nvarying vec3 vWall;\nvarying vec3 vRoof;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall = iWall;\nvRoof = iRoof;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D paletteMask;\nvarying vec3 vWall;\nvarying vec3 vRoof;')
-      .replace(
-        '#include <map_fragment>',
-        `#ifdef USE_MAP
-          vec4 sampledDiffuseColor = texture2D( map, vMapUv );
-          vec4 pm = texture2D( paletteMask, vMapUv );
-          float lum = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
-          float f = clamp( lum / max( 0.02, pm.b ), 0.0, 1.5 );
-          vec3 col = sampledDiffuseColor.rgb;
-          col = mix( col, vWall * f, step( 0.5, pm.r ) );
-          col = mix( col, vRoof * f, step( 0.5, pm.g ) );
-          diffuseColor *= vec4( col, sampledDiffuseColor.a );
-        #endif`,
-      );
-  };
-  m.customProgramCacheKey = () => 'palette-recolor';
-  return m;
 }
 
 // ------------------------------------------------------------------ parts of a building
@@ -441,6 +309,7 @@ function partsFor(model: string): Part[] {
   if (parts) return parts;
   const plan = buildingPlan(model);
   if (plan) parts = [{ geometry: ownBuilding(plan), material: ownMaterial() }];
+  else if (isPlantModel(model)) parts = [{ geometry: plantGeometry(model), material: ownMaterial() }];
   else if (model === 'supermarket') parts = supermarket();
   else if (model === 'firestation') parts = fireStation();
   else if (model === 'policestation') parts = policeStation();
@@ -464,10 +333,6 @@ export interface BuildingInstance {
   roof: THREE.Color;
 }
 
-const PALETTE_SAMPLES: Record<string, string[]> = {
-  industrial: ['ind-building-a', 'ind-building-c', 'ind-building-e', 'ind-building-r', 'ind-building-t'],
-};
-
 /** Instanced meshes for all instances of one model; each instance gets its own wall and roof colour. */
 export function buildingMeshes(model: string, items: BuildingInstance[]): THREE.Object3D[] {
   if (items.length === 0) return [];
@@ -476,16 +341,14 @@ export function buildingMeshes(model: string, items: BuildingInstance[]): THREE.
 }
 
 function buildingTile(model: string, items: BuildingInstance[]): THREE.Object3D[] {
-  const kit = kitOf(model);
-  const pal = PALETTE_SAMPLES[kit] ? kitPalette(kit, PALETTE_SAMPLES[kit]) : null;
   const out: THREE.Object3D[] = [];
   for (const part of partsFor(model)) {
     const src = part.material as THREE.MeshStandardMaterial;
-    const own = part.material === ownMaterial(), usesPalette = !own && !!pal && (src.name === `kit:${kit}` || !!src.map);
+    const own = part.material === ownMaterial();
     const geo = part.geometry.clone();
     let material: THREE.Material;
-    if (own || usesPalette) {
-      material = own ? src : pal!.material;
+    if (own) {
+      material = src;
       const wall = new Float32Array(items.length * 3), roof = new Float32Array(items.length * 3);
       items.forEach((it, i) => {
         wall.set([it.wall.r, it.wall.g, it.wall.b], i * 3);
@@ -501,7 +364,7 @@ function buildingTile(model: string, items: BuildingInstance[]): THREE.Object3D[
     items.forEach((it, i) => {
       im.setMatrixAt(i, it.matrix);
       // flat roofs: dark tar with a hint of the roof colour
-      if (!usesPalette && part.tint) im.setColorAt(i, part.tint === 'wall' ? it.wall : part.tint === 'accent' ? it.roof : TAR.clone().lerp(it.roof, 0.25));
+      if (part.tint) im.setColorAt(i, part.tint === 'wall' ? it.wall : part.tint === 'accent' ? it.roof : TAR.clone().lerp(it.roof, 0.25));
     });
     im.computeBoundingSphere();
     out.push(im);

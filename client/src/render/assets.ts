@@ -5,14 +5,7 @@ const BASE = `${import.meta.env.BASE_URL}cc0/`;
 
 export const CAR_MODELS = [
   'race-future', 'race',
-  'kart-oobi', 'kart-oodi', 'kart-ooli', 'kart-oopi', 'kart-oozi',
   'debris-bolt', 'debris-tire', 'debris-plate-small-a', 'debris-spoiler-a', 'debris-door',
-];
-/** City Kit Industrial (prefix 'ind-') */
-export const INDUSTRIAL_MODELS = [
-  ...'abcdefghijklmnopqrst'.split('').map((c) => `building-${c}`),
-  'chimney-large', 'chimney-medium', 'chimney-small', 'detail-tank-large', 'detail-tank',
-  'shipping-container-a', 'shipping-container-b', 'shipping-container-c', 'water-tower', 'windmill', 'solar-panel-landscape-group',
 ];
 /** Fantasy Town Kit: fountain, market stalls, lantern (prefix 'fan-') */
 export const FANTASY_MODELS = ['fountain-round-detail', 'stall-red', 'stall-green', 'lantern'];
@@ -26,11 +19,6 @@ export const WATERCRAFT_MODELS = [
   'ship-cargo-a', 'ship-cargo-b', 'boat-tug-a', 'boat-fishing-small', 'boat-sail-a', 'boat-sail-b', 'boat-house-a',
   'boat-house-b', 'boat-speed-a', 'boat-row-small', 'cargo-container-a', 'cargo-container-b', 'cargo-container-c',
   'cargo-pile-a', 'cargo-pile-b', 'buoy', 'buoy-flag',
-];
-/** Train Kit (prefix 'tr-') */
-export const TRAIN_MODELS = [
-  'train-electric-city-a', 'train-electric-city-b', 'train-electric-city-c', 'train-locomotive-a',
-  'train-carriage-container-blue', 'train-carriage-container-red', 'train-carriage-container-green', 'train-carriage-tank',
 ];
 /** Graveyard Kit (prefix 'gy-') */
 export const GRAVEYARD_MODELS = [
@@ -99,12 +87,10 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
       models.set(prefix + name, gltf.scene);
     });
   CAR_MODELS.forEach((m) => addModel('cars', m));
-  INDUSTRIAL_MODELS.forEach((m) => addModel('industrial', m, 'ind-'));
   FANTASY_MODELS.forEach((m) => addModel('fantasy', m, 'fan-'));
   RETRO_MODELS.forEach((m) => addModel('retro', m, 'ret-'));
   SKATE_MODELS.forEach((m) => addModel('skate', m, 'sk-'));
   WATERCRAFT_MODELS.forEach((m) => addModel('watercraft', m, 'wc-'));
-  TRAIN_MODELS.forEach((m) => addModel('train', m, 'tr-'));
   GRAVEYARD_MODELS.forEach((m) => addModel('graveyard', m, 'gy-'));
   BLASTER_MODELS.forEach((m) => addModel('blaster', m, 'bl-'));
   FOOD_MODELS.forEach((m) => addModel('food', m));

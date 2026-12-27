@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+## [2.8.0] – 2026-12-27
+
+### Geändert
+- **Industriehallen, Karts und Züge** sind jetzt eigene Low-Poly-Modelle statt der Modelle von Kenney
+- Industrie: 15 Hallen, von der Sheddach-Fabrik bis zum Bürobau, dazu Silos, Kamine, Kühltürme, Wasserturm, Tanks und Windrad. Auch die Hangars und die Frachthalle am Flughafen sind neu
+- Karts: Jedes der fünf Karts hat eine eigene Form mit Startnummer, Spoiler oder Auspuff und einen Fahrer mit Helm
+- Züge: S-Bahn mit Führerstand an beiden Enden, Güterzug mit Lokomotive und verschiedenen Wagen
+
 ## [2.7.0] – 2026-12-27
 
 ### Neu

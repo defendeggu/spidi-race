@@ -4,13 +4,11 @@ Alle Grafiken in diesem Ordner stehen unter **CC0 1.0 (Public Domain)** – http
 Sie wurden mit `npm run assets` (scripts/fetch-assets.mjs) heruntergeladen. Danke an die Urheber!
 
 - **Car Kit** von Kenney (www.kenney.nl), CC0 – https://kenney.nl/assets/car-kit → `cars/`
-- **City Kit (Industrial)** von Kenney (www.kenney.nl), CC0 – https://kenney.nl/assets/city-kit-industrial → `industrial/`
 - **Fantasy Town Kit** von Kenney (www.kenney.nl), CC0 – https://kenney.nl/assets/fantasy-town-kit → `fantasy/`
 - **Retro Urban Kit** von Kenney (www.kenney.nl), CC0 – https://kenney.nl/assets/retro-urban-kit → `retro/`
 - **Food Kit** von Kenney (www.kenney.nl), CC0 – https://kenney.nl/assets/food-kit → `food/`
 - **Mini Skate** von Kenney (www.kenney.nl), CC0 – https://kenney.nl/assets/mini-skate → `skate/`
 - **Watercraft Kit** von Kenney (www.kenney.nl), CC0 – https://kenney.nl/assets/watercraft-kit → `watercraft/`
-- **Train Kit** von Kenney (www.kenney.nl), CC0 – https://kenney.nl/assets/train-kit → `train/`
 - **Graveyard Kit** von Kenney (www.kenney.nl), CC0 – https://kenney.nl/assets/graveyard-kit → `graveyard/`
 - **Blaster Kit** von Kenney (www.kenney.nl), CC0 – https://kenney.nl/assets/blaster-kit → `blaster/`
 - **Asphalt031** von ambientCG (ambientcg.com), CC0 – https://ambientcg.com/view?id=Asphalt031 → `textures/asphalt.jpg`

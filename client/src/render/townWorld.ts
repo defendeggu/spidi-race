@@ -6,12 +6,13 @@ import {
   FREIGHT_PATH, OFFROAD_PARK, PARKED_MODELS, railPath, SBAHN_PATH, TOWN_BOUNDS, TOWN_HALF, TOWN_RAIL,
   type RailPath, type Ramp, type TownMap,
 } from '@spidi/shared';
-import { assetsReady, getModel, getTexture, type TextureName } from './assets';
+import { assetsReady, getTexture, type TextureName } from './assets';
 import { TownPeople } from './townPeople';
 import { buildingMeshes, variantColors, type BuildingInstance } from './buildingKit';
 import { colored, instanced, towerGeo, type Variant } from './scenery';
 import { buildTownAirport, TOWN_AIRPORT_MODELS } from './townAirport';
 import { parkedCars } from './streetCars';
+import { COOLING_TOWER } from './halls';
 import { TownLife } from './townLife';
 import { addLighting, THEMES } from './lighting';
 import { isNature, type NatureModel } from './nature';
@@ -474,12 +475,10 @@ export function getTownWorld(): TownWorld {
   scene.add(dynamic);
   const life = new TownLife();
   scene.add(moving(life.group));
-  for (const w of windmills) life.addWindmill(w.model, w.scale, w.x, w.z, w.rot);
+  for (const w of windmills) life.addWindmill(w.x, w.z, w.rot);
   // steam from the cooling towers of the power plant
-  const tower = assetsReady() ? getModel('ind-chimney-large') : undefined;
-  const towerSize = tower ? new THREE.Box3().setFromObject(tower).getSize(new THREE.Vector3()) : new THREE.Vector3(1, 3.6, 1);
   for (const p of town.props.filter((x) => x.model === 'ind-chimney-large')) {
-    life.addSteam(p.x, p.z, towerSize.y * p.scale, (Math.max(towerSize.x, towerSize.z) * p.scale) / 2);
+    life.addSteam(p.x, p.z, COOLING_TOWER.height, COOLING_TOWER.mouth);
   }
   const people = new TownPeople(town);
   scene.add(moving(people.group));

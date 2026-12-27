@@ -1,13 +1,13 @@
 /**
- * Plans of the game's own buildings (family houses, shops, office towers, hospital). The client builds the
+ * Plans of the game's own buildings (family houses, shops, office towers, hospital, factories). The client builds the
  * models from them (render/ownBuildings) and the town derives the collision boxes, so walls and obstacles
  * always match. Lengths in metres at the usual scale `unit` of the kind; origin at the centre of the plot on
  * the ground, +z = front towards the street.
  */
 
-export type RoofKind = 'gableX' | 'gableZ' | 'hip' | 'mansard' | 'shed' | 'flat';
+export type RoofKind = 'gableX' | 'gableZ' | 'hip' | 'mansard' | 'shed' | 'flat' | 'saw';
 /** how the walls of a wing look */
-export type Look = 'classic' | 'plain' | 'modern' | 'chalet' | 'garage' | 'timber' | 'church' | 'brick' | 'shop' | 'ribbon' | 'loft' | 'glass' | 'stone' | 'clinic' | 'skyline';
+export type Look = 'classic' | 'plain' | 'modern' | 'chalet' | 'garage' | 'timber' | 'church' | 'brick' | 'shop' | 'ribbon' | 'loft' | 'glass' | 'stone' | 'clinic' | 'skyline' | 'hall' | 'works' | 'bureau' | 'hangar';
 
 export interface Wing {
   x0: number;
@@ -38,6 +38,17 @@ export interface Canopy {
   posts: [number, number][];
 }
 
+/** Round part of a factory: a silo on the ground or a chimney standing on the roof. */
+export interface Drum {
+  kind: 'silo' | 'stack';
+  x: number;
+  z: number;
+  r: number;
+  /** bottom and top */
+  y0: number;
+  y1: number;
+}
+
 export interface BuildingPlan {
   name: string;
   unit: number;
@@ -46,6 +57,7 @@ export interface BuildingPlan {
   d: number;
   wings: Wing[];
   canopies?: Canopy[];
+  drums?: Drum[];
   /** x of the dormers on the front slope of the first wing */
   dormers?: number[];
   /** chimney (x, z) */
@@ -61,12 +73,15 @@ export const wallHeight = (w: Wing) => w.ground + (w.floors - 1) * w.floor;
 export function roofRise(w: Wing) {
   const a = w.x1 - w.x0, b = w.z1 - w.z0, p = w.pitch ?? 0.7;
   if (w.roof === 'flat') return 0;
+  if (w.roof === 'saw') return SAW.rise;
   if (w.roof === 'shed') return b * p;
   if (w.roof === 'gableX') return (b / 2) * p;
   if (w.roof === 'gableZ') return (a / 2) * p;
   if (w.roof === 'hip') return (Math.min(a, b) / 2) * p;
   return MANSARD.rise + (Math.min(a, b) / 2 - MANSARD.inset) * 0.35;
 }
+/** saw-tooth roof: height and usual length of a tooth (m) */
+export const SAW = { rise: 2.4, tooth: 5 };
 export const MANSARD = { inset: 0.9, rise: 2.3 };
 export const wingTop = (w: Wing) => (w.y0 ?? 0) + wallHeight(w) + roofRise(w);
 
@@ -184,6 +199,56 @@ export const TOWER_PLANS: BuildingPlan[] = [
   },
 ];
 
+// ------------------------------------------------------------------ factories and halls
+
+type HallWing = [x0: number, x1: number, z0: number, z1: number, height: number, roof: RoofKind, look: Look, pitch?: number];
+type HallDrum = [kind: Drum['kind'], x: number, z: number, r: number, y0: number, y1: number];
+
+/** Factory on a plot w × d (model units); wings and the places of the drums as fractions −1 … 1 of the plot, heights in metres. */
+function hall(letter: string, w: number, d: number, wings: HallWing[], drums: HallDrum[] = [], unit = 12): BuildingPlan {
+  const X = (w * unit) / 2 - EAVES, Z = (d * unit) / 2 - EAVES;
+  return {
+    name: `ind-building-${letter}`, unit, w, d,
+    wings: wings.map(([x0, x1, z0, z1, h, roof, look, pitch]): Wing => {
+      const floors = look === 'bureau' ? Math.round(h / 3.4) : 1;
+      return { x0: x0 * X, x1: x1 * X, z0: z0 * Z, z1: z1 * Z, floors, ground: h / floors, floor: h / floors, roof, pitch, look };
+    }),
+    drums: drums.map(([kind, x, z, r, y0, y1]) => ({ kind, x: x * X, z: z * Z, r, y0, y1 })),
+  };
+}
+
+export const HALL_PLANS: BuildingPlan[] = [
+  // warehouse with the offices at the corner
+  hall('a', 2.08, 1.24, [[-1, 0.4, -1, 1, 9.5, 'flat', 'hall'], [0.4, 1, -0.7, 0.9, 7, 'flat', 'bureau']]),
+  // old brick factory with a saw-tooth roof
+  hall('b', 2.08, 1.26, [[-1, 1, -1, 1, 7, 'saw', 'works']], [['stack', 0.8, -0.65, 0.8, 7, 19]]),
+  // logistics centre: high store behind a low loading wing
+  hall('c', 1.87, 2.11, [[-1, 1, -1, 0.3, 12, 'gableX', 'hall', 0.2], [-0.85, 0.85, 0.3, 0.95, 6, 'flat', 'hall']]),
+  hall('d', 0.88, 1.42, [[-1, 1, -1, 1, 8.5, 'gableZ', 'works', 0.6]], [['stack', 0.5, -0.6, 0.65, 9, 17]]),
+  // mill with silos
+  hall('e', 1.68, 1.29, [[-1, 0.35, -1, 1, 13, 'gableZ', 'works', 0.45]], [['silo', 0.72, 0.5, 2.4, 0, 14], ['silo', 0.72, -0.42, 2.4, 0, 14]]),
+  // foundry with two chimneys
+  hall('f', 1.79, 1.28, [[-1, 0.2, -1, 1, 11, 'gableX', 'works', 0.4], [0.2, 1, -0.85, 0.85, 7, 'flat', 'works']], [['stack', 0.45, -0.5, 0.85, 7, 22], ['stack', 0.8, -0.5, 0.85, 7, 22]]),
+  hall('g', 1.68, 1.28, [[-0.35, 1, -1, 1, 9, 'gableX', 'hall', 0.25], [-1, -0.35, -0.6, 0.85, 7, 'flat', 'bureau']]),
+  // workshop
+  hall('k', 1.3, 0.91, [[-1, 1, -1, 1, 6, 'flat', 'hall']]),
+  hall('m', 1.32, 1.7, [[-1, 1, -1, 0.45, 8, 'saw', 'works'], [-0.9, 0.5, 0.45, 1, 7, 'flat', 'bureau']]),
+  hall('p', 1.68, 0.99, [[-1, 1, -1, 1, 6.5, 'flat', 'hall']]),
+  hall('q', 2.14, 1.77, [[-1, 1, -1, 1, 10, 'gableX', 'hall', 0.18]]),
+  hall('r', 2.48, 1.27, [[-1, 0.5, -1, 1, 8, 'saw', 'hall'], [0.5, 1, -0.8, 0.95, 10.2, 'flat', 'bureau']]),
+  hall('s', 2.12, 0.92, [[-1, 1, -1, 1, 6, 'gableX', 'hall', 0.3]]),
+  // chemical works: two halls and slim tanks
+  hall('t', 1.72, 1.39, [[-1, 0, -1, 1, 11, 'flat', 'hall'], [0, 1, -0.2, 0.95, 6.5, 'flat', 'hall']], [['silo', 0.22, -0.65, 1.6, 0, 10], ['silo', 0.72, -0.65, 1.6, 0, 10]]),
+  // machine hall of the power plant
+  hall('l', 2.08, 1.87, [[-1, 0.45, -1, 1, 17, 'flat', 'works'], [0.45, 1, -0.6, 0.9, 10.2, 'flat', 'bureau']], [['stack', -0.7, -0.7, 0.9, 17, 26], ['stack', -0.35, -0.7, 0.9, 17, 26]], 13),
+];
+
+/** aircraft hangars and the cargo hall: unit size, stretched to the plot by the airport */
+const HANGAR_PLANS: BuildingPlan[] = (['a', 'b'] as const).map((c) => ({
+  name: `hangar-${c}`, unit: 1, w: 60, d: 50,
+  wings: [{ x0: -29.5, x1: 29.5, z0: -24.5, z1: 24.5, floors: 1, ground: c === 'a' ? 17 : 20, floor: 17, roof: c === 'a' ? 'gableZ' : 'flat', pitch: 0.17, look: 'hangar' } satisfies Wing],
+}));
+
 /** offices behind the airport terminal (real size) and the simple towers on the horizon */
 const OTHER_PLANS: BuildingPlan[] = [
   ...[18, 26, 34].map((h, k) => block(`office-${k}`, 1, 50, 40, k === 1 ? 'glass' : 'ribbon', [plot(50, 40, h, 0.3)], 3.8, 5)),
@@ -219,7 +284,7 @@ function templatePlan(model: string): BuildingPlan | undefined {
   };
 }
 
-const byName = new Map<string, BuildingPlan | undefined>([...HOUSE_PLANS, ...SHOP_PLANS, ...TOWER_PLANS, ...OTHER_PLANS].map((p) => [p.name, p]));
+const byName = new Map<string, BuildingPlan | undefined>([...HOUSE_PLANS, ...SHOP_PLANS, ...TOWER_PLANS, ...HALL_PLANS, ...HANGAR_PLANS, ...OTHER_PLANS].map((p) => [p.name, p]));
 /** The plan of one of the game's own buildings (undefined for all other models). */
 export function buildingPlan(model: string) {
   if (!byName.has(model)) byName.set(model, templatePlan(model));

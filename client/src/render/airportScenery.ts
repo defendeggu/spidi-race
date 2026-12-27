@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { AIRPORT, getTrack, mulberry32, onStrip, WALL_OFFSET, type Area, type Strip, type Track } from '@spidi/shared';
-import { assetsReady, getModel, getTexture, type TextureName } from './assets';
+import { AIRPORT, buildingPlan, getTrack, mulberry32, onStrip, planHeight, WALL_OFFSET, type Area, type Strip, type Track } from '@spidi/shared';
+import { assetsReady, getTexture, type TextureName } from './assets';
 import { buildingMeshes, type BuildingInstance } from './buildingKit';
 import { curve } from './bodywork';
 import { colored, instanced, type Variant } from './scenery';
@@ -225,25 +225,20 @@ function lights(group: THREE.Group) {
 
 // ------------------------------------------------------------------ buildings
 
-/** Model size (model units) and the matrix that stretches it to w × h × d metres at (x, z). */
+/** The matrix that stretches one of our hangars to w × h × d metres at (x, z). */
 export function stretched(model: string, x: number, z: number, w: number, d: number, h: number, rot: number, y = 0) {
-  const src = getModel(model)!;
-  const box = new THREE.Box3().setFromObject(src);
-  const size = box.getSize(new THREE.Vector3());
-  // the model's origin is not always the middle of its footprint (the cargo hall's is 0.23 u off):
-  // centre it, or the stretched hall stands metres away from its collision box
-  const centre = new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, 0, -(box.min.z + box.max.z) / 2);
+  const p = buildingPlan(model)!;
   return new THREE.Matrix4().compose(
     new THREE.Vector3(x, y, z),
     new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot),
-    new THREE.Vector3(w / size.x, h / size.y, d / size.z),
-  ).multiply(centre);
+    new THREE.Vector3(w / p.w, h / planHeight(p), d / p.d),
+  );
 }
 
 const WALLS = ['#e8e4dc', '#d8dde4', '#f0e6d2', '#c9d4dc'];
 const ROOFS = ['#6a7078', '#7a5236', '#4f5866', '#5e5e5e'];
 
-/** Kenney buildings (hangars, landside offices) with their palette recoloured. */
+/** Hangars, landside offices and containers. */
 function kitBuildings(group: THREE.Group) {
   const byModel = new Map<string, BuildingInstance[]>();
   const add = (model: string, m: THREE.Matrix4, k: number) => {
@@ -251,7 +246,7 @@ function kitBuildings(group: THREE.Group) {
     list.push({ matrix: m, wall: new THREE.Color(WALLS[k % WALLS.length]), roof: new THREE.Color(ROOFS[k % ROOFS.length]) });
   };
   const boxes: { m: THREE.Matrix4; color: string }[] = [];
-  const hangarModels = ['ind-building-q', 'ind-building-c'];
+  const hangarModels = ['hangar-a', 'hangar-b'];
   AIRPORT.hangars.forEach((h, k) => {
     // w and d are world x and z: a hall turned sideways gets them swapped in model space
     const side = Math.abs(Math.sin(h.facing)) > 0.5;

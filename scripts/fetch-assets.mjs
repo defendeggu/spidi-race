@@ -20,22 +20,8 @@ const KENNEY = [
     out: 'cars',
     files: [
       'race-future.glb', 'race.glb',
-      'kart-oobi.glb', 'kart-oodi.glb', 'kart-ooli.glb', 'kart-oopi.glb', 'kart-oozi.glb',
       'debris-bolt.glb', 'debris-tire.glb', 'debris-plate-small-a.glb', 'debris-spoiler-a.glb', 'debris-door.glb',
       'Textures/colormap.png',
-    ],
-  },
-  {
-    name: 'City Kit (Industrial)',
-    page: 'https://kenney.nl/assets/city-kit-industrial',
-    url: 'https://kenney.nl/media/pages/assets/city-kit-industrial/0ec35b139d-1788171848/kenney_city-kit-industrial_2.0.zip',
-    dir: 'Models/GLB format/',
-    out: 'industrial',
-    files: [
-      ...'abcdefghijklmnopqrst'.split('').map((c) => `building-${c}.glb`),
-      'chimney-large.glb', 'chimney-medium.glb', 'chimney-small.glb', 'detail-tank-large.glb', 'detail-tank.glb',
-      'shipping-container-a.glb', 'shipping-container-b.glb', 'shipping-container-c.glb', 'water-tower.glb', 'windmill.glb',
-      'solar-panel-landscape-group.glb', 'Textures/colormap.png',
     ],
   },
   {
@@ -90,19 +76,6 @@ const KENNEY = [
       'ship-cargo-a.glb', 'ship-cargo-b.glb', 'boat-tug-a.glb', 'boat-fishing-small.glb', 'boat-sail-a.glb', 'boat-sail-b.glb',
       'boat-house-a.glb', 'boat-house-b.glb', 'boat-speed-a.glb', 'boat-row-small.glb', 'cargo-container-a.glb',
       'cargo-container-b.glb', 'cargo-container-c.glb', 'cargo-pile-a.glb', 'cargo-pile-b.glb', 'buoy.glb', 'buoy-flag.glb',
-      'Textures/colormap.png',
-    ],
-  },
-  {
-    name: 'Train Kit',
-    page: 'https://kenney.nl/assets/train-kit',
-    url: 'https://kenney.nl/media/pages/assets/train-kit/cf8521d625-1727040883/kenney_train-kit.zip',
-    dir: 'Models/GLB format/',
-    out: 'train',
-    files: [
-      'train-electric-city-a.glb', 'train-electric-city-b.glb', 'train-electric-city-c.glb', 'train-locomotive-a.glb',
-      'train-carriage-container-blue.glb', 'train-carriage-container-red.glb', 'train-carriage-container-green.glb',
-      'train-carriage-tank.glb', 'railroad-straight.glb',
       'Textures/colormap.png',
     ],
   },

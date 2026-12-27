@@ -318,7 +318,7 @@ function wheelGeometry(r: number, style: Look['rim']) {
 }
 
 /** All parts below `root` whose marker passes, as one geometry with vertex colours. */
-function collect(root: THREE.Object3D, pick: (m: THREE.Material) => boolean) {
+export function collect(root: THREE.Object3D, pick: (m: THREE.Material) => boolean) {
   root.updateMatrixWorld(true);
   const list: THREE.BufferGeometry[] = [];
   root.traverse((o) => {

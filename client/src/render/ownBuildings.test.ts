@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { buildingPlan, HOUSE_PLANS, planHeight, SHOP_PLANS, TOWER_PLANS } from '@spidi/shared';
+import { buildingPlan, HALL_PLANS, HOUSE_PLANS, planHeight, SHOP_PLANS, TOWER_PLANS } from '@spidi/shared';
 import { describe, expect, it } from 'vitest';
+import { INDUSTRY_PROPS, plantGeometry, windTurbine } from './halls';
 import { ownBuilding } from './ownBuildings';
 
-const ALL = [...HOUSE_PLANS, ...SHOP_PLANS, ...TOWER_PLANS, ...['skyline-a', 'skyline-c', 'office-1', 'tpl-fantasy-3x2x2', 'tpl-fantasy-1x2x3', 'tpl-retro-3x3x5', 'tpl-retro-10x4x3', 'tpl-church-4x8x3'].map((n) => buildingPlan(n)!)];
+const ALL = [...HALL_PLANS, ...HOUSE_PLANS, ...SHOP_PLANS, ...TOWER_PLANS, ...['hangar-a', 'hangar-b', 'skyline-a', 'skyline-c', 'office-1', 'tpl-fantasy-3x2x2', 'tpl-fantasy-1x2x3', 'tpl-retro-3x3x5', 'tpl-retro-10x4x3', 'tpl-church-4x8x3'].map((n) => buildingPlan(n)!)];
 
 describe('our own buildings', () => {
   it('are light, finite and as large as their plan', () => {
@@ -37,5 +38,18 @@ describe('our own buildings', () => {
         }
       }
     }
+  });
+});
+
+describe('plant between the halls', () => {
+  it('is light and finite, and the rotor turns around its hub', () => {
+    for (const n of INDUSTRY_PROPS) {
+      const p = plantGeometry(n).attributes.position;
+      expect(p.count / 3, n).toBeLessThan(3000);
+      expect((p.array as Float32Array).every(Number.isFinite), n).toBe(true);
+    }
+    const { rotor } = windTurbine();
+    rotor.computeBoundingSphere();
+    expect(rotor.boundingSphere!.center.length()).toBeLessThan(4);
   });
 });
