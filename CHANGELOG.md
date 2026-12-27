@@ -4,6 +4,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+## [2.11.0] – 2026-12-27
+
 ### Neu
 - **Neue Strecke Lauberhorn** (Offroad, nur Autorennen): die Weltcup-Abfahrt aus Spidi Ski verkehrt herum, vom Ziel bei Wengen 1000 Höhenmeter hinauf zum Starthaus. Piste, Gelände, Tore und alles daneben stammen aus Spidi Ski: Zielarena mit Tribünen und Publikum, Murmeli, Lotti und Flöckli, Netze, Wald, Gämsen und Steinböcke, Rettungshelikopter, Starthaus und Bergpanorama
 - An der Wasserstation fährt man durch die **Unterführung der Wengernalpbahn**, im Brüggli-S über die **Brücke** mit dem Bach
@@ -605,7 +607,8 @@ Erste stabile Version: Das Spiel ist auf echter Hardware getestet.
 - HUD mit Minimap, synthetischer Sound, 3 Kameras
 - Docker-Image und docker-compose (Port 8090)
 
-[Unreleased]: https://github.com/defendeggu/spidi-race/compare/v2.10.0...HEAD
+[Unreleased]: https://github.com/defendeggu/spidi-race/compare/v2.11.0...HEAD
+[2.11.0]: https://github.com/defendeggu/spidi-race/compare/v2.10.0...v2.11.0
 [2.10.0]: https://github.com/defendeggu/spidi-race/compare/v2.9.0...v2.10.0
 [1.9.3]: https://github.com/defendeggu/spidi-race/compare/v1.9.2...v1.9.3
 [1.9.2]: https://github.com/defendeggu/spidi-race/compare/v1.9.1...v1.9.2
