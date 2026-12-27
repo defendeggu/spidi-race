@@ -79,6 +79,22 @@ class AudioSystem {
     o.stop(ctx.currentTime + dur);
   }
 
+  /** A gate pole knocked over: a short dry clack. */
+  clack(pan = 0) {
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    const src = this.noiseSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner();
+    f.type = 'bandpass';
+    f.frequency.value = 1500;
+    f.Q.value = 2.5;
+    g.gain.setValueAtTime(0.7, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.13);
+    p.pan.value = pan;
+    src.connect(f).connect(g).connect(p).connect(this.master);
+    src.start(ctx.currentTime, Math.random());
+    src.stop(ctx.currentTime + 0.15);
+  }
+
   crash(intensity: number, pan = 0) {
     const ctx = this.ctx;
     if (!ctx || !this.master) return;

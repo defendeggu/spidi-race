@@ -3,7 +3,7 @@ import { CARS, carsForClass, getCar, PARKED_MODELS, townVersion } from './cars';
 import { forwardSpeed, NO_INPUT, type CarInput } from './physics';
 import { BLOCK_INNER, GRID as GRID_STEP, HARBOR, LINES, OFFROAD_PARK, OUTER, ROAD_HW, TOWN_AIRPORT, TOWN_BOUNDS, createTownCar, getTown, stepCarTown, TOWN_HALF } from './town';
 import { DUEL_SECONDS, FoulWatch, TaskTracker, TownSession } from './townTasks';
-import { DEPARTURE_CYCLE, departureAt, planeBoxes } from './townPlane';
+import { DEPARTURE_CYCLE, departureAt, PLANE_SIZE, planeBoxes } from './townPlane';
 import { personAt, townPeople } from './townPeople';
 import { collideTrains, FREIGHT_PATH, SBAHN_PATH, TOWN_RAIL, TRAIN_HALF_WIDTH, trainsAt } from './townRail';
 import { sanitizeSubmission } from './leaderboard';
@@ -754,6 +754,23 @@ describe('airfield in the west', () => {
     expect(frac).toBeGreaterThan(0.6);
     expect(frac).toBeLessThan(0.75);
     expect(liveries.size).toBe(3);
+  });
+
+  it('every third departing aircraft is an A400M, and its wings touch no tree', () => {
+    const types = Array.from({ length: 9 }, (_, k) => departureAt((k + 0.5) * DEPARTURE_CYCLE).type);
+    expect(types.map((t) => t === 'a400m')).toEqual([false, false, true, false, false, true, false, false, true]);
+    const trees = town.circles.filter((c) => c.kind === 'tree' && c.x > OUTER);
+    expect(trees.length).toBeGreaterThan(15);
+    for (let t = 2 * DEPARTURE_CYCLE; t < 3 * DEPARTURE_CYCLE; t += 0.25) {
+      const p = departureAt(t), fx = Math.sin(p.heading), fz = Math.cos(p.heading);
+      expect(planeBoxes(p)[0]?.length ?? PLANE_SIZE.a400m.length).toBe(PLANE_SIZE.a400m.length);
+      if (p.y > 8) continue;
+      // the wings: 21 m to each side, 16 to 24 m behind the nose
+      for (const o of trees) {
+        const dx = o.x - p.x, dz = o.z - p.z, back = -(dx * fx + dz * fz), side = Math.abs(dx * fz - dz * fx);
+        expect(back > 15 && back < 25 && side < 22, `tree ${o.x},${o.z} at ${t}`).toBe(false);
+      }
+    }
   });
 
   it('pedestrians of all kinds walk where nothing stands in their way', () => {

@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+### Neu
+- **A400M** am Flughafen der Übungsstadt: Jedes dritte startende Flugzeug ist der Transporter mit seinen vier Propellern, aus Spidi Flight
+- Lauberhorn: **Die Tore fallen um**, wenn ein Auto hineinfährt, und bleiben bis zum nächsten Rennen liegen
+
+### Geändert
+- **Verkehrsflugzeuge** der Übungsstadt und der **Rettungshelikopter** (auch der am Lauberhorn) sind die überarbeiteten Modelle aus Spidi Flight. Nach dem Start fahren die Flugzeuge das Fahrwerk ein
+
 ## [2.11.0] – 2026-12-27
 
 ### Neu

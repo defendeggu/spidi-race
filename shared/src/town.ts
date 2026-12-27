@@ -1057,7 +1057,8 @@ export class TownMap {
     for (let k = 0; k < 40; k++) {
       const x = A.taxiway.x + 14 + rnd() * (A.runway.x - A.runway.width / 2 - A.taxiway.x - 24);
       const z = A.taxiway.z0 + rnd() * (A.taxiway.z1 - A.taxiway.z0);
-      if (A.links.some((l) => Math.abs(z - l) < 18)) continue;
+      // the wings of the A400M sweep over the grass where the departing aircraft taxi
+      if (z < -270 || A.links.some((l) => Math.abs(z - l) < 18)) continue;
       if (this.circles.some((o) => o.kind === 'tree' && Math.hypot(o.x - x, o.z - z) < 9)) continue;
       this.circles.push({ x, z, r: 0.6, kind: 'tree' });
     }

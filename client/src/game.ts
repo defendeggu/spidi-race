@@ -115,6 +115,7 @@ export class Game {
   constructor(hudLayer: HTMLElement, private opts: GameOptions) {
     this.track = getTrack(opts.trackId);
     this.world = getWorld(opts.trackId);
+    this.world.piste?.gates.reset();
     this.race = new Race(this.track, opts.laps, opts.slots, opts.countdown);
     this.world.dynamic.add(this.particles.points);
     const myId = opts.net?.clientId;
@@ -384,7 +385,12 @@ export class Game {
     this.landings.length = 0;
     this.handleItemEvents();
     this.itemVisuals?.update(dt);
-    this.world.piste?.animate(dt, this.cars.map((c) => c.state));
+    const { piste } = this.world;
+    piste?.animate(dt, this.cars.map((c) => c.state));
+    for (const k of piste?.gates.knock(this.cars) ?? []) {
+      const pl = this.players.findIndex((p) => p.car === this.cars[k]);
+      if (pl >= 0) audio.clack(viewPan(pl, this.players.length));
+    }
     this.particles.update(dt);
 
     // countdown beeps
@@ -407,7 +413,7 @@ export class Game {
       const v = forwardSpeed(s);
       tmp.copy(c.visual.group.position);
       pl.cam.update(tmp, c.renderHeading, c.visual.up, v, dt);
-      const { piste } = this.world, entry = this.race.entry(c.slot.id);
+      const entry = this.race.entry(c.slot.id);
       views.push({
         camera: pl.cam.camera, rect: viewRect(k, this.players.length),
         // arrows over this player's next gate

@@ -4,12 +4,13 @@ import { GATE_PENALTY, type Gate, type Track as RaceTrack } from '@spidi/shared'
 import { GATE_PANEL, lineOffset, placeDecor, rng, TERRAIN, type Course, type Track, type Vec3 } from '@spidi/shared/ski';
 import { Helicopter } from '../helicopter';
 import { THEMES } from '../lighting';
-import { moving, sunShadow } from '../shadows';
+import { applyShadows, moving, sunShadow } from '../shadows';
 import { gateSignTexture } from '../textures';
 import { Fans } from './fans';
 import { FinishArea, inFinishArea, STAND_DEPTH } from './finishArea';
 import { finishLoop } from './finishPlan';
 import { graphics } from './graphics';
+import { GatePanels } from './gatePanels';
 import { heliPad, PAD_RADIUS, type Pad } from './heliPad';
 import { boardAt, Landmarks } from './landmarks';
 import { buildMountains, buildSky, DAY, sunDirection } from './landscape';
@@ -410,39 +411,16 @@ export class PisteView {
   /** arrows over the next gate, shown per view (showNextGate) */
   private readonly marker = moving(new THREE.Group());
 
+  /** the panels, which fall when a car drives into them */
+  gates!: GatePanels;
+
   /**
    * Downhill gates: two pairs of poles with a big flag panel between them, and a dye line on the snow from side to side. The panels stand outside of the
    * passage, so the visible gap is the one that counts.
    */
   private buildGates(t: Track, course: Course) {
-    const poleGeo = new THREE.CylinderGeometry(0.035, 0.035, 2.5, 8).translate(0, 1.25, 0);
-    const poleMat = new THREE.MeshLambertMaterial({ color: 0xf4f6fa });
-    const flagGeo = new THREE.PlaneGeometry(GATE_PANEL, 1.4).translate(0, 1.75, 0);
-    const mat = cloth(flagTexture('#e8202c'));
-    const poles = new THREE.InstancedMesh(poleGeo, poleMat, course.gates.length * 4);
-    const mtx = new THREE.Matrix4();
-    let n = 0;
-    for (const g of course.gates) {
-      const tg = t.tangent(g.s);
-      const yaw = Math.atan2(-tg.x, -tg.z);
-      for (const side of [-1, 1]) {
-        // the panel faces uphill between its two poles
-        const d = g.d + side * (g.width / 2 + GATE_PANEL / 2);
-        for (const off of [-GATE_PANEL / 2, GATE_PANEL / 2]) {
-          const p = t.pointAt(g.s, d + side * off);
-          mtx.makeTranslation(p.x, p.y, p.z);
-          poles.setMatrixAt(n++, mtx);
-        }
-        const c = t.pointAt(g.s, d);
-        const flag = new THREE.Mesh(flagGeo, mat);
-        flag.position.set(c.x, c.y, c.z);
-        flag.rotation.y = yaw;
-        flag.castShadow = true;
-        this.scene.add(flag);
-      }
-    }
-    poles.count = n;
-    this.scene.add(poles);
+    this.gates = new GatePanels(t, course, cloth(flagTexture('#e8202c')));
+    this.scene.add(moving(this.gates.group));
 
     const arrow = new THREE.ConeGeometry(0.34, 0.8, 4).rotateX(Math.PI).translate(0, 0.4, 0);
     const arrowMat = new THREE.MeshBasicMaterial({ color: 0xffc928, fog: false, toneMapped: false });
@@ -570,7 +548,7 @@ export class PisteView {
       mesh.receiveShadow = true;
       this.scene.add(mesh);
     }
-    heli.group.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true; });
+    applyShadows(heli.group);
     this.scene.add(heli.group);
   }
 
@@ -596,6 +574,7 @@ export class PisteView {
   /** Once per frame: spectators and flags, animals that shy at the cars. */
   animate(dt: number, cars: readonly Vec3[]) {
     this.time += dt;
+    this.gates.animate(dt);
     const away = Math.min(...cars.map((c) => Math.hypot(c.x - this.startLine.x, c.z - this.startLine.z)));
     this.wildlife.animate(dt, cars);
     this.finish.animate(dt, 0, cars.length ? Math.max(0, 1 - away / LOUD) * 1.4 : 0, cars.length ? away : 0);

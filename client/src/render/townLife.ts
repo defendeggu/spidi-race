@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { HARBOR, helicopterAt, helicopterPads, planesAt, trainsAt, type Building, type HelicopterPads, type HelicopterPose, type TownMap } from '@spidi/shared';
-import { LIVERIES, planeGeometries, planeMaterial } from './airportScenery';
+import { HARBOR, helicopterAt, helicopterPads, PLANE_SIZE, planesAt, trainsAt, type Building, type HelicopterPads, type HelicopterPose, type TownMap } from '@spidi/shared';
+import { LIVERIES } from './airportScenery';
 import { buildingMeshes, variantColors } from './buildingKit';
+import { PlaneModel } from './flight/planeModel';
 import { windTurbine } from './halls';
 import { Helicopter } from './helicopter';
 import { trainCars } from './trains';
@@ -37,8 +38,10 @@ export class TownLife {
   private trains: TrainModel[] = [];
   private boats: { obj: THREE.Object3D; path: (t: number) => [number, number, number] }[] = [];
   private rotors: THREE.Object3D[] = [];
-  /** the moving aircraft (see townPlane): departing and taxiing */
-  private planes: { obj: THREE.Group; livery: THREE.MeshPhongMaterial }[] = [];
+  /** the moving aircraft (see townPlane), one airliner per livery: departing (they take turns with the A400M) and taxiing */
+  private departing = LIVERIES.map((c) => new PlaneModel('airliner', c));
+  private a400m = new PlaneModel('a400m');
+  private taxiing = new PlaneModel('airliner', LIVERIES[1]);
 
   /** the rescue helicopter (see townHelicopter) and where it is now */
   private heli = new Helicopter();
@@ -90,15 +93,9 @@ export class TownLife {
       });
     }
 
-    const { body, livery } = planeGeometries();
-    const bodyMat = planeMaterial();
-    for (let k = 0; k < 2; k++) {
-      const mat = planeMaterial();
-      const obj = new THREE.Group();
-      obj.add(new THREE.Mesh(body, bodyMat), new THREE.Mesh(livery, mat));
-      obj.rotation.order = 'YXZ';
-      this.group.add(obj);
-      this.planes.push({ obj, livery: mat });
+    for (const p of [...this.departing, this.a400m, this.taxiing]) {
+      p.obj.rotation.order = 'YXZ';
+      this.group.add(p.obj);
     }
 
     const Q = HARBOR.quayZ;
@@ -128,12 +125,14 @@ export class TownLife {
       s.sprite.scale.setScalar(s.r * (1.2 + age * 3.2));
       s.sprite.material.opacity = 0.75 * Math.min(1, age * 6) * (1 - age);
     }
-    // an aircraft pitches up around its main gear, about 18 m behind the nose
+    const dt = Math.max(0, Math.min(0.1, t - this.last)), clamp = (v: number) => Math.max(0, Math.min(1, v));
     planesAt(t).forEach((p, k) => {
-      const { obj, livery } = this.planes[k];
-      obj.position.set(p.x, p.y + 18 * Math.sin(p.pitch), p.z);
-      obj.rotation.set(-p.pitch, p.heading, 0);
-      livery.color.set(LIVERIES[p.livery % LIVERIES.length]);
+      const plane = k ? this.taxiing : p.type === 'a400m' ? this.a400m : this.departing[p.livery % LIVERIES.length];
+      if (!k) for (const o of [...this.departing, this.a400m]) o.obj.visible = o === plane;
+      // it pitches up around its main wheels, which go in once it climbs
+      plane.obj.position.set(p.x, p.y + PLANE_SIZE[p.type].gear * Math.sin(p.pitch), p.z);
+      plane.obj.rotation.set(-p.pitch, p.heading, 0);
+      plane.update(dt, { power: p.power, gear: 1 - clamp((p.y - 10) / 30), flaps: k ? 0 : 0.35 * (1 - clamp((p.y - 60) / 60)) });
     });
     if (this.pads) {
       const p = (this.helicopter = helicopterAt(this.pads, t));
@@ -141,7 +140,7 @@ export class TownLife {
       const air = p.place === 'air' ? Math.min(1, (p.y - (Math.hypot(p.x - this.pads.airport.x, p.z - this.pads.airport.z) < 60 ? 0 : this.pads.hospital.y)) / 8) : 0;
       this.heli.group.position.set(p.x, p.y, p.z);
       this.heli.group.rotation.set(-p.pitch, p.heading + Math.PI, Math.sin(t * 0.8) * 0.03 * Math.max(0, air));
-      this.heli.update(Math.max(0, Math.min(0.1, t - this.last)), p.power);
+      this.heli.update(dt, p.power);
     }
     this.last = t;
     for (const r of this.rotors) r.rotation.x = t * 1.4;
