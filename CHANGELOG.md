@@ -4,9 +4,14 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+## [2.7.0] – 2026-12-27
+
 ### Neu
 - **Lautstärke** im Hauptmenü und in der Pause: Aus, Leise, Normal, Laut. Die Wahl bleibt gespeichert, auch das Stummschalten mit `M`
 - Wechselt man den Tab oder die App, pausiert das Spiel von selbst. Im Netzwerkspiel läuft das Rennen weiter, nur der Ton verstummt
+
+### Geändert
+- Hauptmenü: passt auf Laptops ganz ins Fenster, auch mit der neuen Ton-Zeile
 
 ### Behoben
 - Server: Abgebrochene Downloads liessen Dateien offen. Nach genügend Abbrüchen konnte das den Server zum Absturz bringen

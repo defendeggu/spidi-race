@@ -170,6 +170,14 @@ select { font: inherit; padding: 4px 8px; background: #16205a; color: #fff; bord
 .toggle.pad-throttle span { font-size: 14px; opacity: 0.85; margin-right: 4px; }
 .toggle.pad-throttle button { padding: 5px 12px; font-size: 14px; }
 .toggle button.sel { border-color: var(--gold); background: linear-gradient(#4b5fc0, #26348a); }
+/* low windows (laptops): the whole main menu down to the sound buttons fits without scrolling */
+@media (max-height: 840px) {
+  .menu.main { gap: 7px; }
+  .menu.main .logo { font-size: clamp(48px, 7vw, 84px); }
+  .menu.main .tagline { margin-bottom: 6px; }
+  .menu.main button.big { padding: 9px 20px; font-size: 18px; }
+  .menu.main .toggle.graphics { margin-top: 2px; }
+}
 
 .lobby { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; gap: 16px; }
 .lobby-list { list-style: none; margin: 0; padding: 0; }
