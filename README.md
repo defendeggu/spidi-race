@@ -1,12 +1,12 @@
 # Spidi Race 🏁
 
-![Version](https://img.shields.io/badge/version-2.8.0-ffcc00)
+![Version](https://img.shields.io/badge/version-2.9.0-ffcc00)
 ![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
 ![Lizenz Assets](https://img.shields.io/badge/assets-CC0-green)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 ![Windows](https://img.shields.io/badge/windows-app-0078D4)
 
-Ein Arcade-Rennspiel für den Browser, als Windows-App oder als Android-App im Geist von 90er-Jahren Arcade Racing Games: Alpenpässe, Küstenstrassen, Stadtkurs, Superspeedway, Offroad-Pisten mit Sprüngen und ein Frühstückstisch im Micro-Machines-Stil, Splitscreen am selben Rechner und Rennen im Heimnetz. Dazu kommt eine offene Übungsstadt, in der Kinder ohne Rennstress das Fahren mit Tastatur oder Gamepad lernen. Gerendert wird mit Three.js, Autos, Karts, Züge, Menschen, Häuser, Industriehallen, Bäume und Felsen sind eigene Low-Poly-Modelle, die übrigen Modelle und Texturen stammen aus CC0-Paketen von Kenney und ambientCG.
+Ein Arcade-Rennspiel für den Browser, als Windows-App oder als Android-App im Geist von 90er-Jahren Arcade Racing Games: Alpenpässe, Küstenstrassen, Stadtkurs, Superspeedway, Offroad-Pisten mit Sprüngen und ein Frühstückstisch im Micro-Machines-Stil, Splitscreen am selben Rechner und Rennen im Heimnetz. Dazu kommt eine offene Übungsstadt, in der Kinder ohne Rennstress das Fahren mit Tastatur oder Gamepad lernen. Gerendert wird mit Three.js, Autos, Karts, Züge, Schiffe, Menschen, Häuser, Industriehallen, Friedhof, Skaterpark, Bäume und Felsen sind eigene Low-Poly-Modelle, die übrigen Modelle und Texturen stammen aus CC0-Paketen von Kenney und ambientCG.
 
 ![Hauptmenü](docs/menu.jpg)
 
@@ -275,6 +275,8 @@ Hauptmenü → **Übungsfahrt in der Stadt**. Gedacht für Kinder und alle, die 
 | ![Supermarkt](docs/stadt-supermarkt.jpg) | ![Altstadt](docs/stadt-altstadt.jpg) | ![Industrie](docs/stadt-industrie.jpg) |
 | **Skaterpark** | **Hafen** | **Wohnwagen** |
 | ![Skaterpark](docs/stadt-skaterpark.jpg) | ![Hafen](docs/stadt-hafen.jpg) | ![Roki mit Wohnwagen am Flughafen](docs/stadt-wohnwagen.jpg) |
+| **Kirche und Friedhof** | **S-Bahn** | **Boote vor der Küstenstrasse** |
+| ![Kirche und Friedhof](docs/stadt-friedhof.jpg) | ![S-Bahn](docs/stadt-bahn.jpg) | ![Boote vor der Küstenstrasse](docs/boote.jpg) |
 
 ## Netzwerkspiel
 
@@ -366,13 +368,10 @@ Alle Modelle und Texturen stehen unter **CC0 (Public Domain)** und liegen in [`c
 
 | Quelle | Paket | Verwendung |
 |---|---|---|
-| [Kenney](https://kenney.nl/assets/car-kit) | Car Kit | Formel- und Zukunftsrenner (`race`, `race-future`) und Wrackteile. Alle anderen Autos, die Karts ([kart.ts](client/src/render/kart.ts)), die Züge ([trains.ts](client/src/render/trains.ts)) und die Industrie ([halls.ts](client/src/render/halls.ts)) sind eigene Modelle aus dem Code ([streetCars.ts](client/src/render/streetCars.ts), [bodywork.ts](client/src/render/bodywork.ts)) |
+| [Kenney](https://kenney.nl/assets/car-kit) | Car Kit | Formel- und Zukunftsrenner (`race`, `race-future`) und Wrackteile. Alle anderen Autos, die Karts ([kart.ts](client/src/render/kart.ts)), die Züge ([trains.ts](client/src/render/trains.ts)), die Industrie ([halls.ts](client/src/render/halls.ts)), die Schiffe ([ships.ts](client/src/render/ships.ts)), der Friedhof ([churchyard.ts](client/src/render/churchyard.ts)) und der Skaterpark ([skatePark.ts](client/src/render/skatePark.ts)) sind eigene Modelle aus dem Code ([streetCars.ts](client/src/render/streetCars.ts), [bodywork.ts](client/src/render/bodywork.ts)) |
 | [Kenney](https://kenney.nl/assets/fantasy-town-kit) | Fantasy Town Kit | Brunnen, Marktstände und Laternen der Altstadt |
 | [Kenney](https://kenney.nl/assets/retro-urban-kit) | Retro Urban Kit | Parkbänke |
 | [Kenney](https://kenney.nl/assets/food-kit) | Food Kit | Frühstückstisch: Müslischale, Tassen, Teller, Croissant, Besteck, Obst |
-| [Kenney](https://kenney.nl/assets/mini-skate) | Mini Skate | Rails, Grind-Boxen, Bänke und Skater im Skaterpark |
-| [Kenney](https://kenney.nl/assets/watercraft-kit) | Watercraft Kit | Frachter, Schlepper, Boote, Container und Bojen im Hafen |
-| [Kenney](https://kenney.nl/assets/graveyard-kit) | Graveyard Kit | Grabsteine, Grüfte, Eisenzaun, Laternen und Kiefern des Friedhofs |
 | [Kenney](https://kenney.nl/assets/blaster-kit) | Blaster Kit | Blaster auf den Karts, Schaumstoffpfeile, Granaten als Minen |
 | [ambientCG](https://ambientcg.com) | Asphalt031, Grass004, Rock064, Snow010A, Ground080, Gravel043, Concrete034 | Strasse, Gelände, Bankett, Mauern |
 | [ambientCG](https://ambientcg.com) | Ground106, Ground037, Ground071, Ground093C, Rock029, Ground097 | Offroad: Waldweg, Waldboden, Schlamm, Dünen, roter Fels, Wüstenpiste |

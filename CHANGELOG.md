@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+## [2.9.0] – 2026-12-27
+
+### Geändert
+- **Schiffe, Friedhof und Skaterpark** sind jetzt eigene Low-Poly-Modelle statt der Modelle von Kenney
+- Hafen: Containerschiff, Massengutfrachter mit Kränen, Schlepper, Fischer-, Segel-, Motor-, Haus- und Ruderboote, Bojen sowie Schüttgutlager am Kai. Dieselben Boote fahren vor der Küstenstrasse
+- Friedhof: Gräber mit Blumen, sechs Formen von Grabsteinen, Grüfte, Obelisk, Eisenzaun, Laternen, Bänke und Zypressen
+- Skaterpark: Geländer, bemalte Grind-Boxen, Picknicktische, Paletten, Skateboards, bemalte Rampen und Stahlrohre an den Kanten der Quarterpipes. Die Geländer sind niedriger, man springt leichter darüber
+
+### Behoben
+- Die Hindernisse der Bänke im Friedhof standen quer zur Bank
+
 ## [2.8.0] – 2026-12-27
 
 ### Geändert

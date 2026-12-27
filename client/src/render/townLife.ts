@@ -1,27 +1,9 @@
 import * as THREE from 'three';
-import { planesAt, HARBOR, trainsAt } from '@spidi/shared';
+import { HARBOR, planesAt, trainsAt, type Building } from '@spidi/shared';
 import { LIVERIES, planeGeometries, planeMaterial } from './airportScenery';
-import { assetsReady, getModel } from './assets';
+import { buildingMeshes, variantColors } from './buildingKit';
 import { windTurbine } from './halls';
 import { trainCars } from './trains';
-
-/** A Kenney model centred on its footprint and scaled, or a coloured box without assets. */
-function piece(name: string, scale: number, box: [number, number, number], color: string): THREE.Object3D {
-  const src = assetsReady() ? getModel(name) : undefined;
-  const holder = new THREE.Group();
-  if (src) {
-    const m = src.clone(true);
-    const bb = new THREE.Box3().setFromObject(src);
-    m.position.set(-(bb.min.x + bb.max.x) / 2, 0, -(bb.min.z + bb.max.z) / 2);
-    const inner = new THREE.Group();
-    inner.scale.setScalar(scale);
-    inner.add(m);
-    holder.add(inner);
-  } else {
-    holder.add(new THREE.Mesh(new THREE.BoxGeometry(...box).translate(0, box[1] / 2, 0), new THREE.MeshLambertMaterial({ color })));
-  }
-  return holder;
-}
 
 let puff: THREE.Texture | null = null;
 
@@ -108,21 +90,21 @@ export class TownLife {
       this.planes.push({ obj, livery: mat });
     }
 
-    const Q = HARBOR.quayZ, y = HARBOR.waterY - 0.4;
+    const Q = HARBOR.quayZ;
     const loop = (cx: number, cz: number, rx: number, rz: number, period: number, phase: number) => (t: number): [number, number, number] => {
       const a = ((t / period) * 2 + phase) * Math.PI;
       // heading along the tangent of the ellipse
       return [cx + Math.cos(a) * rx, cz + Math.sin(a) * rz, Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz)];
     };
-    const boat = (name: string, scale: number, box: [number, number, number], path: (t: number) => [number, number, number]) => {
-      const obj = piece(name, scale, box, '#e8e8e8');
-      obj.position.y = y;
+    const boat = (model: string, variant: number, path: (t: number) => [number, number, number]) => {
+      const obj = new THREE.Group();
+      obj.add(...buildingMeshes(model, [{ matrix: new THREE.Matrix4(), ...variantColors({ model, variant } as Building) }]));
       this.group.add(obj);
       this.boats.push({ obj, path });
     };
-    boat('wc-boat-speed-a', 3, [5, 3, 10], loop(0, Q - 160, 380, 50, 70, 0));
-    boat('wc-boat-sail-b', 3, [5, 12, 12], loop(-150, Q - 260, 200, 60, 160, 0.5));
-    boat('wc-boat-tug-a', 4, [7, 8, 14], loop(150, Q - 110, 260, 25, 110, 1.2));
+    boat('wc-boat-speed-a', 2, loop(0, Q - 160, 380, 50, 70, 0));
+    boat('wc-boat-sail-b', 4, loop(-150, Q - 260, 200, 60, 160, 0.5));
+    boat('wc-boat-tug-a', 1, loop(150, Q - 110, 260, 25, 110, 1.2));
   }
 
   update(t: number) {
@@ -145,7 +127,7 @@ export class TownLife {
     for (const r of this.rotors) r.rotation.x = t * 1.4;
     for (const b of this.boats) {
       const [x, z, h] = b.path(t);
-      b.obj.position.set(x, HARBOR.waterY - 0.4 + Math.sin(t * 1.3 + x * 0.01) * 0.15, z);
+      b.obj.position.set(x, HARBOR.waterY + Math.sin(t * 1.3 + x * 0.01) * 0.15, z);
       b.obj.rotation.set(Math.sin(t * 0.9 + z) * 0.03, h, Math.sin(t * 1.1 + x) * 0.04);
     }
   }

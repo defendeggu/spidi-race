@@ -561,13 +561,13 @@ function forestScenery(track: Track, terrain: Terrain) {
 function boats(track: Track, terrain: Terrain, seed: number) {
   const rand = mulberry32(seed);
   const variants: Variant[] = [
-    { model: 'wc-boat-fishing-small', geo: () => colored(new THREE.BoxGeometry(3, 1.5, 9).translate(0, 0.5, 0), '#c8402a'), scale: 3 },
-    { model: 'wc-boat-sail-a', geo: () => colored(new THREE.BoxGeometry(3, 1.2, 8).translate(0, 0.5, 0), '#f2f2f2'), scale: 3 },
-    { model: 'wc-boat-sail-b', geo: () => colored(new THREE.BoxGeometry(3, 1.2, 8).translate(0, 0.5, 0), '#f2f2f2'), scale: 3 },
-    { model: 'wc-boat-speed-a', geo: () => colored(new THREE.BoxGeometry(2.5, 1, 7).translate(0, 0.5, 0), '#2f6fd0'), scale: 3 },
-    { model: 'wc-boat-row-small', geo: () => colored(new THREE.BoxGeometry(1.6, 0.6, 4).translate(0, 0.3, 0), '#8a5a36'), scale: 3 },
-    { model: 'wc-buoy', geo: () => colored(new THREE.CylinderGeometry(0.8, 0.8, 1.5, 8), '#e8501a'), scale: 3 },
-    { model: 'wc-buoy-flag', geo: () => colored(new THREE.CylinderGeometry(0.8, 0.8, 1.5, 8), '#e8c22a'), scale: 3 },
+    { model: 'wc-boat-fishing-small', geo: () => colored(new THREE.BoxGeometry(3, 1.5, 9).translate(0, 0.5, 0), '#c8402a'), scale: 1, kit: true },
+    { model: 'wc-boat-sail-a', geo: () => colored(new THREE.BoxGeometry(3, 1.2, 8).translate(0, 0.5, 0), '#f2f2f2'), scale: 1, kit: true },
+    { model: 'wc-boat-sail-b', geo: () => colored(new THREE.BoxGeometry(3, 1.2, 8).translate(0, 0.5, 0), '#f2f2f2'), scale: 1, kit: true },
+    { model: 'wc-boat-speed-a', geo: () => colored(new THREE.BoxGeometry(2.5, 1, 7).translate(0, 0.5, 0), '#2f6fd0'), scale: 1, kit: true },
+    { model: 'wc-boat-row-small', geo: () => colored(new THREE.BoxGeometry(1.6, 0.6, 4).translate(0, 0.3, 0), '#8a5a36'), scale: 1, kit: true },
+    { model: 'wc-buoy', geo: () => colored(new THREE.CylinderGeometry(0.8, 0.8, 1.5, 8), '#e8501a'), scale: 1, kit: true },
+    { model: 'wc-buoy-flag', geo: () => colored(new THREE.CylinderGeometry(0.8, 0.8, 1.5, 8), '#e8c22a'), scale: 1, kit: true },
   ];
   const buckets: THREE.Matrix4[][] = variants.map(() => []);
   const o = new THREE.Object3D();
@@ -577,7 +577,7 @@ function boats(track: Track, terrain: Terrain, seed: number) {
     const z = coastline(x) + 25 + Math.pow(rand(), 1.5) * 260;
     // out on the water, off the road near the shore
     if (terrain.heightAt(x, z) > -1.5 || terrain.distAt(x, z) < 40) continue;
-    o.position.set(x, -0.35, z);
+    o.position.set(x, 0, z);
     o.rotation.set(0, rand() * Math.PI * 2, 0);
     o.updateMatrix();
     buckets[Math.floor(rand() * variants.length)].push(o.matrix.clone());

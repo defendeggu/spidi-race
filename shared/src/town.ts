@@ -718,7 +718,7 @@ export class TownMap {
 
   /**
    * Skate park: a fun box in the middle, a jump line (kicker, gap, landing), a half pipe and a quarter
-   * pipe, plus rails, grind boxes, benches and a few skaters. All ramps are drivable.
+   * pipe, plus rails, grind boxes and picnic tables. All ramps are drivable.
    */
   private skatePark(b: Block, rnd: () => number) {
     const { cx, cz } = b;
@@ -731,14 +731,14 @@ export class TownMap {
     ramp(28, -6, Math.PI, 20, 3, 6, 1, 0, 'quarter');
     ramp(-8, 30, 0, 24, 2.5, 6, 1, 0, 'quarter');
     // rails and grind boxes are obstacles
-    this.addProp('sk-rail-high', 6, cx + 8, cz - 26, 0, 'box', 0, [0.7, 6, 2.7]);
-    this.addProp('sk-rail-low', 6, cx + 2, cz + 20, Math.PI / 2, 'box', 0, [0.7, 6, 1.5]);
-    this.addProp('sk-obstacle-box', 4, cx + 30, cz - 30, 0, 'box', 0, [4, 4, 0.85]);
-    this.addProp('sk-obstacle-box-grind', 4, cx + 12, cz + 34, Math.PI / 2, 'box', 0, [2, 4, 0.85]);
+    this.addProp('sk-rail-high', 1, cx + 8, cz - 26, 0, 'box', 0, [0.7, 6, 1.25]);
+    this.addProp('sk-rail-low', 1, cx + 2, cz + 20, Math.PI / 2, 'box', 0, [0.7, 6, 0.65]);
+    this.addProp('sk-obstacle-box', 1, cx + 30, cz - 30, 0, 'box', 0, [4, 4, 0.85]);
+    this.addProp('sk-obstacle-box-grind', 1, cx + 12, cz + 34, Math.PI / 2, 'box', 0, [2, 4, 0.85]);
     for (const [dx, dz, rot] of [[-38, 0, Math.PI / 2], [38, 26, -Math.PI / 2], [0, -39, 0], [20, 39, Math.PI]]) {
-      this.addProp('sk-benches', 3, cx + dx, cz + dz, rot, 'box', 0, [3, 3.3, 2]);
+      this.addProp('sk-benches', 1, cx + dx, cz + dz, rot, 'box', 0, [3, 3.3, 2]);
     }
-    this.addProp('sk-pallet', 4, cx + 22, cz - 30, 0.3, 'box', 0, [2, 2, 0.6]);
+    this.addProp('sk-pallet', 1, cx + 22, cz - 30, 0.3, 'box', 0, [2, 2, 0.6]);
     this.starSpots.push({ x: cx - 10, z: cz, heading: 0 }, { x: cx - 30, z: cz - 6, heading: 0 }, { x: cx + 28, z: cz, heading: Math.PI / 2 });
   }
 
@@ -843,7 +843,7 @@ export class TownMap {
       const n = Math.max(1, Math.round(len / seg));
       for (let k = 0; k < n; k++) {
         const t = (k + 0.5) / n;
-        this.addProp('gy-iron-fence', seg, ax + (bx - ax) * t, az + (bz - az) * t, rot, 'none', 0, [seg, 0.3, 1.9]);
+        this.addProp('gy-iron-fence', 1, ax + (bx - ax) * t, az + (bz - az) * t, rot, 'none', 0, [seg, 0.3, 1.9]);
       }
       const hx = Math.max(0.2, Math.abs(bx - ax) / 2), hz = Math.max(0.2, Math.abs(bz - az) / 2);
       this.boxes.push({ minX: (ax + bx) / 2 - hx, maxX: (ax + bx) / 2 + hx, minZ: (az + bz) / 2 - hz, maxZ: (az + bz) / 2 + hz, solid: true });
@@ -851,7 +851,7 @@ export class TownMap {
     for (const z of [z0, z1]) {
       fence(x0, z, cx - gate, z);
       fence(cx + gate, z, x1, z);
-      for (const sx of [-1, 1]) this.addProp('gy-iron-fence-border-column', 2.2, cx + sx * gate, z, 0, 'circle', 0.35);
+      for (const sx of [-1, 1]) this.addProp('gy-iron-fence-border-column', 1, cx + sx * gate, z, 0, 'circle', 0.35);
     }
     fence(x0, z0, x0, z1);
     fence(x1, z0, x1, z1);
@@ -861,20 +861,20 @@ export class TownMap {
       if (Math.abs(gx - cx) < 6) continue;
       for (let gz = z0 + 6; gz <= z1 - 5; gz += 7) {
         if (rnd() < 0.15) continue;
-        this.addProp(rnd() < 0.5 ? 'gy-grave' : 'gy-grave-border', 2.2, gx, gz, 0, 'none', 0, [1.6, 2.9, 0.2]);
-        this.addProp(stones[Math.floor(rnd() * stones.length)], 2.2, gx, gz + 1.9, 0, 'box', 0, [1.1, 0.6, 1.3]);
+        this.addProp(rnd() < 0.5 ? 'gy-grave' : 'gy-grave-border', 1, gx, gz, 0, 'none', 0, [1.6, 2.9, 0.2]);
+        this.addProp(stones[Math.floor(rnd() * stones.length)], 1, gx, gz + 1.9, 0, 'box', 0, [1.1, 0.6, 1.3]);
       }
     }
-    this.addProp('gy-crypt-small', 4, x0 + 6, z0 + 5, 0, 'box', 0, [5.4, 5.6, 4]);
-    this.addProp('gy-crypt-small', 4, x1 - 6, z0 + 5, 0, 'box', 0, [5.4, 5.6, 4]);
-    this.addProp('gy-pillar-obelisk', 3, cx - 5.5, cz - 23, 0, 'circle', 0.6);
+    this.addProp('gy-crypt-small', 1, x0 + 6, z0 + 5, 0, 'box', 0, [5.4, 5.6, 4]);
+    this.addProp('gy-crypt-small', 1, x1 - 6, z0 + 5, 0, 'box', 0, [5.4, 5.6, 4]);
+    this.addProp('gy-pillar-obelisk', 1, cx - 5.5, cz - 23, 0, 'circle', 0.6);
     for (const [px, pz] of [[x0 + 2.5, z1 - 2.5], [x1 - 2.5, z1 - 2.5], [x0 + 2.5, cz - 23], [x1 - 2.5, cz - 23]]) {
-      this.addProp(rnd() < 0.5 ? 'gy-pine' : 'gy-pine-crooked', 4, px, pz, rnd() * Math.PI * 2, 'circle', 0.8);
+      this.addProp(rnd() < 0.5 ? 'gy-pine' : 'gy-pine-crooked', 1, px, pz, rnd() * Math.PI * 2, 'circle', 0.8);
     }
     for (const pz of [z0 + 8, cz - 16, z1 - 4]) {
-      for (const sx of [-1, 1]) this.addProp('gy-lightpost-single', 2.5, cx + sx * 3.5, pz, sx > 0 ? -Math.PI / 2 : Math.PI / 2, 'circle', 0.25);
+      for (const sx of [-1, 1]) this.addProp('gy-lightpost-single', 1, cx + sx * 3.5, pz, sx > 0 ? -Math.PI / 2 : Math.PI / 2, 'circle', 0.25);
     }
-    for (const sx of [-1, 1]) this.addProp('gy-bench', 2.5, cx + sx * 4, cz - 30, sx > 0 ? -Math.PI / 2 : Math.PI / 2, 'box', 0, [1.2, 2, 1.3]);
+    for (const sx of [-1, 1]) this.addProp('gy-bench', 1, cx + sx * 4, cz - 30, sx > 0 ? -Math.PI / 2 : Math.PI / 2, 'box', 0, [2, 1.2, 1.1]);
     // trees beside the church
     for (let k = 0; k < 8; k++) {
       const sx = k % 2 ? 1 : -1, x = cx + sx * (16 + rnd() * 20), z = cz + rnd() * 34;
@@ -900,20 +900,20 @@ export class TownMap {
   private harbour(rnd: () => number) {
     const Q = HARBOR.quayZ;
     // ships and boats in the water
-    const moor = (model: string, scale: number, x: number, len: number, wid: number, rot = Math.PI / 2) => {
-      this.addProp(model, scale, x, Q - 2 - wid / 2, rot, 'none', 0, [wid, len, len * 0.3]);
-      // the hull sits a bit below the water line
-      this.props[this.props.length - 1].y = HARBOR.waterY - 0.6 - len * 0.02;
+    const moor = (model: string, x: number, len: number, wid: number, rot = Math.PI / 2) => {
+      this.addProp(model, 1, x, Q - 2 - wid / 2, rot, 'none', 0, [wid, len, len * 0.3]);
+      // the models have their water line at 0
+      this.props[this.props.length - 1].y = HARBOR.waterY;
     };
-    moor('wc-ship-cargo-a', 5, -170, 53, 19.6);
-    moor('wc-ship-cargo-b', 5, 170, 53, 19.6, -Math.PI / 2);
-    moor('wc-boat-tug-a', 4, 30, 14, 7.1);
-    moor('wc-boat-tug-a', 4, 60, 14, 7.1, -Math.PI / 2);
+    moor('wc-ship-cargo-a', -170, 53, 15.6);
+    moor('wc-ship-cargo-b', 170, 53, 15.6, -Math.PI / 2);
+    moor('wc-boat-tug-a', 30, 13.5, 6);
+    moor('wc-boat-tug-a', 60, 13.5, 6, -Math.PI / 2);
     ['wc-boat-fishing-small', 'wc-boat-house-a', 'wc-boat-fishing-small', 'wc-boat-house-b', 'wc-boat-sail-a', 'wc-boat-row-small']
-      .forEach((m, k) => moor(m, 3, -460 + k * 16, 13, 6));
-    ['wc-boat-sail-b', 'wc-boat-house-a', 'wc-boat-speed-a', 'wc-boat-fishing-small'].forEach((m, k) => moor(m, 3, 330 + k * 18, 13, 6, -Math.PI / 2));
+      .forEach((m, k) => moor(m, -460 + k * 18, 12, 4.4));
+    ['wc-boat-sail-b', 'wc-boat-house-a', 'wc-boat-speed-a', 'wc-boat-fishing-small'].forEach((m, k) => moor(m, 330 + k * 18, 12, 4.4, -Math.PI / 2));
     for (let k = 0; k < 6; k++) {
-      this.addProp(k % 2 ? 'wc-buoy-flag' : 'wc-buoy', 3, -400 + k * 160, Q - 70 - rnd() * 20, 0, 'none', 0, [2.8, 2.8, 5]);
+      this.addProp(k % 2 ? 'wc-buoy-flag' : 'wc-buoy', 1, -400 + k * 160, Q - 70 - rnd() * 20, 0, 'none', 0, [2.8, 2.8, 5]);
       this.props[this.props.length - 1].y = HARBOR.waterY;
     }
     // warehouses
@@ -948,7 +948,7 @@ export class TownMap {
     lorry(-480, -489, -Math.PI / 2);
     lorry(90, -530, Math.PI / 2);
     for (const [x, z] of [[-5, -478], [110, -480], [-205, -520]]) {
-      this.addProp(rnd() < 0.5 ? 'wc-cargo-pile-a' : 'wc-cargo-pile-b', 5, x, z, 0, 'box', 0, [13.5, 14.5, 6]);
+      this.addProp(rnd() < 0.5 ? 'wc-cargo-pile-a' : 'wc-cargo-pile-b', 1, x, z, 0, 'box', 0, [13.5, 14.5, 6]);
     }
     // parking bays in the west part, facing the water
     for (let k = 0; k < 16; k++) {

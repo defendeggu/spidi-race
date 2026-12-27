@@ -5,10 +5,11 @@ import { buildingPlan, type Building } from '@spidi/shared';
 import { getModel, getTexture } from './assets';
 import { isPlantModel, plantGeometry } from './halls';
 import { ownBuilding, ownMaterial } from './ownBuildings';
+import { isOwnProp, propGeometry } from './props';
 
 /**
  * Buildings for the practice town: our own houses and factories (ownBuildings, halls), the special buildings below
- * and Kenney's props, drawn as instanced meshes. Our buildings get their wall and roof colours per instance.
+ * the props (halls, props) and a few of Kenney's, drawn as instanced meshes. Our buildings get their wall and roof colours per instance.
  */
 
 // ------------------------------------------------------------------ colours
@@ -25,6 +26,12 @@ const INDUSTRY_WALLS = ['#c8c0b0', '#b8a890', '#a8b0b8', '#d0c8b8', '#b0b8a0', '
 const CONTAINER_COLORS = ['#b8342c', '#2f5f9e', '#3f7f4a', '#d8862a', '#8a8f96', '#e8e4dc', '#c8a020', '#6a3f8a'];
 const CAB_COLORS = ['#e83a2a', '#f2f2f2', '#2a6ad8', '#f0b020', '#3aa04a', '#202428', '#d84a9a', '#e86a20'];
 
+/** hulls and sails or funnels, gravestones, painted parts in the skate park */
+const HULLS = ['#c23a2c', '#2f66a8', '#f0eee6', '#2f7d5c', '#25415f', '#e2a52c', '#5a7f8c', '#8c3b52'];
+const SAILS = ['#e8602c', '#2f66a8', '#e2b52c', '#c23a2c', '#3f9a7a', '#d9577a', '#34495e', '#5fa3c8'];
+const STONES = ['#b9b5ab', '#8f9296', '#a89c8c', '#6f7276', '#c9c4b6', '#9a8478', '#7d8a86', '#aab0b4'];
+const SPRAY = ['#e2483a', '#2f7fc0', '#efb52a', '#4aa564', '#d9577a', '#f08030', '#7a58a8', '#38a8a0'];
+
 /** Wall and roof colour of a building (linear colours for the shader). */
 export function variantColors(b: Building) {
   const v = b.variant;
@@ -32,6 +39,12 @@ export function variantColors(b: Building) {
   if (b.model === 'container' || b.model === 'semi-truck') {
     return { wall: new THREE.Color(CONTAINER_COLORS[v % CONTAINER_COLORS.length]), roof: new THREE.Color(CAB_COLORS[(v * 3 + 1) % CAB_COLORS.length]) };
   }
+  const pick = (a: string[], b: string[]) => ({ wall: new THREE.Color(a[v % a.length]), roof: new THREE.Color(b[(v * 3 + 1) % b.length]) });
+  // the two freighters are always blue and green
+  if (b.model.startsWith('wc-ship')) return { wall: new THREE.Color(HULLS[b.model.endsWith('a') ? 1 : 3]), roof: new THREE.Color(SAILS[b.model.endsWith('a') ? 0 : 2]) };
+  if (b.model.startsWith('wc-')) return pick(HULLS, SAILS);
+  if (b.model.startsWith('gy-')) return pick(STONES, STONES);
+  if (b.model.startsWith('sk-')) return pick(SPRAY, SPRAY);
   // the church is light stone with a slate roof
   if (b.model.startsWith('tpl-church')) return { wall: new THREE.Color('#e8e2d4'), roof: new THREE.Color('#4f5866') };
   const tower = /^(building-skyscraper|skyline|office)/.test(b.model) || /^building-[lmn]$/.test(b.model);
@@ -310,6 +323,7 @@ function partsFor(model: string): Part[] {
   const plan = buildingPlan(model);
   if (plan) parts = [{ geometry: ownBuilding(plan), material: ownMaterial() }];
   else if (isPlantModel(model)) parts = [{ geometry: plantGeometry(model), material: ownMaterial() }];
+  else if (isOwnProp(model)) parts = [{ geometry: propGeometry(model), material: ownMaterial() }];
   else if (model === 'supermarket') parts = supermarket();
   else if (model === 'firestation') parts = fireStation();
   else if (model === 'policestation') parts = policeStation();

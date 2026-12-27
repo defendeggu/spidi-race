@@ -8,6 +8,7 @@ import { CaravanVisual } from './render/caravan';
 import { CarVisual } from './render/carModel';
 import { addLighting, THEMES } from './render/lighting';
 import { INDUSTRY_PROPS, windTurbine } from './render/halls';
+import { PROP_MODELS } from './render/props';
 import { trainCars } from './render/trains';
 import { isPlant, NATURE, natureGeometry } from './render/nature';
 import { Dog, doctorLook, fireLook, Person, policeLook, randomLook } from './render/personModel';
@@ -111,6 +112,18 @@ export async function preview(what: string) {
     scene.add(t);
     size = 170;
     height = 18;
+  }
+  else if (what === 'props') {
+    // ?set=wc ships and boats, gy cemetery, sk skate park; ?only=wc-buoy&v=2 (colours)
+    const only = q.get('only'), set = q.get('set') ?? 'wc', all = PROP_MODELS.filter((n) => (only ? n === only : n.startsWith(set) && !n.startsWith('wc-ship')));
+    const gap = set === 'wc' ? 16 : 5, cols = set === 'sk' ? 3 : 5;
+    all.forEach((n, i) => {
+      const at = only ? new THREE.Vector3() : new THREE.Vector3(((i % cols) - (cols - 1) / 2) * gap, 0, (1 - Math.floor(i / cols)) * gap);
+      if (n.startsWith('wc') && !n.includes('pile')) at.y = 0.9;
+      buildingMeshes(n, [{ matrix: new THREE.Matrix4().setPosition(at), ...variantColors({ model: n, variant: num('v', i) } as Building) }]).forEach((o) => { applyShadows(o); scene.add(o); });
+    });
+    size = set === 'wc' ? 95 : 30;
+    height = 2;
   }
   else if (what === 'nature') {
     // ?set=0 trees, 1 the rest; ?only=oak

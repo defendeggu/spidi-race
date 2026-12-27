@@ -34,18 +34,22 @@ export interface TownWorld {
  * Concrete body of a drivable ramp, built from the same height profile the physics uses: top surface,
  * side walls and the back wall where the profile ends in an edge.
  */
-function rampGeometry(r: Ramp) {
+/** Ramp as flat faces; `paint` colours its sides and draws two lines across the way up. */
+function rampGeometry(r: Ramp, color: string, paint = color, line = color) {
   const len = r.up + r.top + r.down, n = 24;
   const fx = Math.sin(r.rot), fz = Math.cos(r.rot), hw = r.width / 2;
   const P = (u: number, v: number, h: number) => [r.x + fx * u - fz * v, h, r.z + fz * u + fx * v];
   const us: number[] = [];
   for (let k = 0; k <= n; k++) us.push((k / n) * len);
   const h = (u: number) => Math.max(0, rampHeight(r, r.x + fx * Math.min(u, len - 1e-6), r.z + fz * Math.min(u, len - 1e-6)));
-  const pos: number[] = [];
-  const quad = (a: number[], b: number[], c: number[], d: number[]) => pos.push(...a, ...b, ...c, ...c, ...b, ...d);
+  const pos: number[] = [], col: number[] = [], top = new THREE.Color(color), side = new THREE.Color(paint), mark = new THREE.Color(line);
+  const quad = (a: number[], b: number[], c: number[], d: number[], q = side) => {
+    pos.push(...a, ...b, ...c, ...c, ...b, ...d);
+    for (let i = 0; i < 6; i++) col.push(q.r, q.g, q.b);
+  };
   for (let k = 0; k < n; k++) {
     const u0 = us[k], u1 = us[k + 1], h0 = h(u0), h1 = h(u1);
-    quad(P(u0, -hw, h0), P(u0, hw, h0), P(u1, -hw, h1), P(u1, hw, h1));
+    quad(P(u0, -hw, h0), P(u0, hw, h0), P(u1, -hw, h1), P(u1, hw, h1), k === 2 || k === 4 ? mark : top);
     // side walls
     quad(P(u0, -hw, 0), P(u0, -hw, h0), P(u1, -hw, 0), P(u1, -hw, h1));
     quad(P(u0, hw, h0), P(u0, hw, 0), P(u1, hw, h1), P(u1, hw, 0));
@@ -54,6 +58,7 @@ function rampGeometry(r: Ramp) {
   if (hEnd > 0.01) quad(P(len, -hw, hEnd), P(len, hw, hEnd), P(len, -hw, 0), P(len, hw, 0));
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.computeVertexNormals();
   return g;
 }
@@ -256,9 +261,13 @@ export function getTownWorld(): TownWorld {
   scene.add(new THREE.Mesh(mergeGeometries(quay)!, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
   // skate park ramps (concrete) and the jumps of the offroad park (earth)
   const inPark = (r: Ramp) => r.x > OFFROAD_PARK.area.x0 - 10;
-  for (const [ramps, color] of [[town.ramps.filter((r) => !inPark(r)), '#c9c6bf'], [town.ramps.filter(inPark), '#9a6a44']] as const) {
-    if (ramps.length) scene.add(new THREE.Mesh(mergeGeometries(ramps.map(rampGeometry))!, new THREE.MeshLambertMaterial({ color, flatShading: true })));
-  }
+  const PAINT = ['#d9572f', '#2f86b8', '#e3a52a', '#3f9a78'];
+  const ramps = town.ramps.map((r, k) => (inPark(r) ? rampGeometry(r, '#9a6a44') : rampGeometry(r, '#c9c6bf', PAINT[k % 4], r.curve === 'quarter' ? PAINT[(k + 1) % 4] : '#f2efe6')));
+  if (ramps.length) scene.add(new THREE.Mesh(mergeGeometries(ramps)!, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
+  // steel coping along the edge of the quarter pipes
+  const coping = town.ramps.filter((r) => r.curve === 'quarter').map((r) => new THREE.CylinderGeometry(0.07, 0.07, r.width, 8).rotateZ(Math.PI / 2).rotateY(r.rot)
+    .translate(r.x + Math.sin(r.rot) * r.up, r.height, r.z + Math.cos(r.rot) * r.up));
+  if (coping.length) scene.add(new THREE.Mesh(mergeGeometries(coping)!, new THREE.MeshLambertMaterial({ color: '#8d959c' })));
   // offroad park: the loop in desert dirt with sand and mud stretches, a water hole
   const course = railPoints(railPath(OFFROAD_PARK.loop, 10), 0, 0);
   const stretch = (surface: string) => course.filter((_, i) => OFFROAD_PARK.surfaces.some(([a, b, s]) => s === surface && i >= a && i <= b + 1));

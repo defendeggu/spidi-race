@@ -9,23 +9,6 @@ export const CAR_MODELS = [
 ];
 /** Fantasy Town Kit: fountain, market stalls, lantern (prefix 'fan-') */
 export const FANTASY_MODELS = ['fountain-round-detail', 'stall-red', 'stall-green', 'lantern'];
-/** Mini Skate (prefix 'sk-') */
-export const SKATE_MODELS = [
-  'rail-high', 'rail-low', 'rail-curve', 'obstacle-box', 'obstacle-box-grind', 'bench', 'benches',
-  'character-skate-boy', 'character-skate-girl', 'skateboard', 'pallet', 'scooter',
-];
-/** Watercraft Kit (prefix 'wc-') */
-export const WATERCRAFT_MODELS = [
-  'ship-cargo-a', 'ship-cargo-b', 'boat-tug-a', 'boat-fishing-small', 'boat-sail-a', 'boat-sail-b', 'boat-house-a',
-  'boat-house-b', 'boat-speed-a', 'boat-row-small', 'cargo-container-a', 'cargo-container-b', 'cargo-container-c',
-  'cargo-pile-a', 'cargo-pile-b', 'buoy', 'buoy-flag',
-];
-/** Graveyard Kit (prefix 'gy-') */
-export const GRAVEYARD_MODELS = [
-  'gravestone-cross', 'gravestone-round', 'gravestone-bevel', 'gravestone-wide', 'gravestone-roof', 'gravestone-decorative',
-  'grave', 'grave-border', 'crypt', 'crypt-small', 'iron-fence', 'iron-fence-border-gate', 'iron-fence-border-column',
-  'lightpost-single', 'lightpost-double', 'pine', 'pine-crooked', 'bench', 'urn-round', 'pillar-obelisk', 'cross-column',
-];
 /** Blaster Kit (prefix 'bl-') */
 export const BLASTER_MODELS = ['blaster-a', 'blaster-d', 'blaster-h', 'blaster-l', 'bullet-foam', 'bullet-foam-thick', 'grenade-a', 'grenade-b', 'crate-small'];
 /** Retro Urban Kit (prefix 'ret-') */
@@ -89,9 +72,6 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
   CAR_MODELS.forEach((m) => addModel('cars', m));
   FANTASY_MODELS.forEach((m) => addModel('fantasy', m, 'fan-'));
   RETRO_MODELS.forEach((m) => addModel('retro', m, 'ret-'));
-  SKATE_MODELS.forEach((m) => addModel('skate', m, 'sk-'));
-  WATERCRAFT_MODELS.forEach((m) => addModel('watercraft', m, 'wc-'));
-  GRAVEYARD_MODELS.forEach((m) => addModel('graveyard', m, 'gy-'));
   BLASTER_MODELS.forEach((m) => addModel('blaster', m, 'bl-'));
   FOOD_MODELS.forEach((m) => addModel('food', m));
   for (const t of TEXTURES)
