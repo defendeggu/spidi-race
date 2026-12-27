@@ -98,7 +98,7 @@ export function showLeaderboard(app: App, view: BoardView, back: () => void, ent
   const town = townBoard(view.trackId);
   const kart = !!kartBoardTrack(view.trackId);
   // from A to B a race is one single run: only its time counts
-  const open = !!TRACK_DEFS.find((t) => t.id === view.trackId)?.open;
+  const open = !!TRACK_DEFS.find((t) => t.id === view.trackId)?.piste;
   if (open) view.sort = 'bestLap';
   // town boards: total time for a fixed number of goals
   if (town) view.sort = 'time';

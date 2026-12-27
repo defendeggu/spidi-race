@@ -1,6 +1,9 @@
 import { clamp, lerp } from './math';
+import { buildCourse, buildTrack, RUNOUT, type Course, type PisteDef, type Track as Piste } from './ski';
 
 export type TrackTheme = 'alpine' | 'coast' | 'city' | 'speedway' | 'desert' | 'forest' | 'table' | 'airport' | 'snow';
+/** Every theme but the ski piste, which has a world of its own (client/src/render/ski). */
+export type LoopTheme = Exclude<TrackTheme, 'snow'>;
 /** 'race' = car race (single, splitscreen, network), 'kart' = kart race with items */
 export type TrackMode = 'race' | 'kart';
 /**
@@ -42,7 +45,7 @@ export interface TrackDef {
   theme: TrackTheme;
   /** default road width in metres */
   width: number;
-  /** closed loop (or, with `open`, a line) of control points: [x, z, height, width?] */
+  /** closed loop of control points: [x, z, height, width?]; empty with `piste` */
   points: number[][];
   /** avalanche galleries: [fromU, toU, side] with U in control-point units, side = mountain side (-1 left / +1 right) */
   galleries?: number[][];
@@ -63,32 +66,14 @@ export interface TrackDef {
    * micro ones in the kart race.
    */
   modes?: TrackMode[];
-  /** from A to B instead of a loop: start and finish line in control-point units, driven once */
-  open?: { start: number; finish: number };
-  /** super-G gates on an open track: first one and spacing in metres from the start, half the opening */
-  gates?: { first: number; every: number; halfWidth: number };
-  /** names of the sections: [fraction of the race distance where it begins, name] */
+  /**
+   * From A to B instead of a loop: up a ski piste, driven once. The start line is the finish line of the ski race; the
+   * finish line and the end of the track lie this far below the start house (m).
+   */
+  piste?: { def: PisteDef; finish: number; top: number };
+  /** names of the sections of a piste: [fraction of its length where it begins, seen from the top, name] */
   sections?: [number, string][];
-  /** structures at a control-point position, `length` metres along the track; `slant`: metres along per metre across */
-  landmarks?: { type: Landmark['type']; u: number; length: number; slant?: number }[];
-  /** measured altitudes of the landscape on a grid; `base` metres are subtracted */
-  heightmap?: { x0: number; z0: number; cell: number; nx: number; nz: number; h: number[]; base: number };
 }
-
-/** `bridge`: the track crosses a gully on it; `underpass`: a railway crosses above the track. */
-export interface Landmark {
-  type: 'bridge' | 'underpass';
-  idx: number;
-  s: number;
-  length: number;
-  slant: number;
-}
-
-/**
- * The railway above an underpass: height of the track bed above the road, its two ends in metres across the road
- * (left negative) and the length of the avalanche gallery at each end.
- */
-export const RAILWAY = { level: 9.6, from: -230, to: 130, gallery: 42 };
 
 /** A gate to drive through. */
 export interface Gate {
@@ -108,6 +93,8 @@ export interface Projection {
   lat: number;
   y: number;
   halfWidth: number;
+  /** distance of the barrier from the middle line */
+  wall: number;
   rx: number;
   rz: number;
   tx: number;
@@ -141,23 +128,54 @@ function centripetal(p0: number[], p1: number[], p2: number[], p3: number[], t: 
   }
 }
 
-/** Moving average, around the loop or (open) up to the ends. */
-function smoothAlong(a: Float64Array, radius: number, passes: number, open: boolean) {
+/** Moving average around the loop. */
+function smoothAlong(a: Float64Array, radius: number, passes: number) {
   const n = a.length;
   const tmp = new Float64Array(n);
   for (let p = 0; p < passes; p++) {
     for (let i = 0; i < n; i++) {
       let sum = 0;
-      for (let k = -radius; k <= radius; k++) sum += a[open ? clamp(i + k, 0, n - 1) : (i + k + n) % n];
+      for (let k = -radius; k <= radius; k++) sum += a[(i + k + n) % n];
       tmp[i] = sum / (radius * 2 + 1);
     }
     a.set(tmp);
   }
 }
 
+interface DenseLine {
+  x: number[];
+  z: number[];
+  h: number[];
+  /** position in control points */
+  u: number[];
+  /** length up to each point; the last value is the whole loop */
+  cum: Float64Array;
+}
+
+/** The loop through the control points in small steps. */
+function denseLine(points: number[][]): DenseLine {
+  const P = points.map((p) => [p[0], p[1], p[2]]), m = P.length, SUB = 64;
+  const x: number[] = [], z: number[] = [], h: number[] = [], u: number[] = [], tmp = [0, 0, 0];
+  for (let i = 0; i < m; i++) {
+    for (let k = 0; k < SUB; k++) {
+      centripetal(P[(i - 1 + m) % m], P[i], P[(i + 1) % m], P[(i + 2) % m], k / SUB, tmp);
+      x.push(tmp[0]);
+      z.push(tmp[1]);
+      h.push(tmp[2]);
+      u.push(i + k / SUB);
+    }
+  }
+  const cum = new Float64Array(x.length + 1);
+  for (let j = 0; j < x.length; j++) {
+    const k = (j + 1) % x.length;
+    cum[j + 1] = cum[j] + Math.hypot(x[k] - x[j], z[k] - z[j]);
+  }
+  return { x, z, h, u, cum };
+}
+
 /**
- * A race track, a closed loop or an open line: centripetal Catmull-Rom spline through the control points,
- * resampled at equal arc length (~2 m) in the horizontal plane.
+ * A race track: a closed loop, a centripetal Catmull-Rom spline through the control points resampled at equal
+ * arc length (~2 m) in the horizontal plane; or an open line up a ski piste, one sample per metre.
  */
 export class Track {
   readonly def: TrackDef;
@@ -171,7 +189,10 @@ export class Track {
   readonly startS: number;
   readonly raceLength: number;
   readonly gates: Gate[] = [];
-  readonly landmarks: Landmark[] = [];
+  /** names of the sections in driving direction and where they begin (m from the start line) */
+  readonly sections: [number, string][] = [];
+  /** the ski piste this track runs up; `bottom`: place on the piste (m from the top) of the first sample */
+  readonly piste: { track: Piste; course: Course; bottom: number } | null = null;
   readonly px: Float64Array;
   readonly py: Float64Array;
   readonly pz: Float64Array;
@@ -180,6 +201,8 @@ export class Track {
   readonly rx: Float64Array;
   readonly rz: Float64Array;
   readonly hw: Float64Array;
+  /** distance of the barrier (piste: the net) from the middle line */
+  readonly wall: Float64Array;
   readonly curv: Float64Array;
   readonly bank: Float64Array;
   readonly grade: Float64Array;
@@ -193,55 +216,82 @@ export class Track {
 
   constructor(def: TrackDef) {
     this.def = def;
-    const P = def.points.map((p) => [p[0], p[1], p[2]]);
-    const m = P.length;
-    const open = (this.open = !!def.open);
-    const SUB = 64;
-    // the open line ends at its last control point
-    const ctrl = (i: number) => {
-      if (!open) return P[(i + m) % m];
-      if (i < 0) return P[0].map((v, k) => 2 * v - P[1][k]);
-      return i < m ? P[i] : P[m - 1].map((v, k) => 2 * v - P[m - 2][k]);
-    };
-    const dx: number[] = [], dz: number[] = [], dh: number[] = [], du: number[] = [];
-    const tmp = [0, 0, 0];
-    for (let i = 0; i < (open ? m - 1 : m); i++) {
-      for (let k = 0; k < (open && i === m - 2 ? SUB + 1 : SUB); k++) {
-        centripetal(ctrl(i - 1), ctrl(i), ctrl(i + 1), ctrl(i + 2), k / SUB, tmp);
-        dx.push(tmp[0]);
-        dz.push(tmp[1]);
-        dh.push(tmp[2]);
-        du.push(i + k / SUB);
-      }
+    const open = (this.open = !!def.piste);
+    const line = def.piste ? null : denseLine(def.points);
+    if (def.piste) {
+      const track = buildTrack(def.piste.def);
+      // from the middle of the run-out, a few metres before its net
+      this.piste = { track, course: buildCourse(track), bottom: Math.floor(track.length) + RUNOUT - 2 };
+      this.length = this.piste.bottom - def.piste.top;
+      this.n = this.length + 1;
+      this.ds = 1;
+    } else {
+      this.length = line!.cum[line!.x.length];
+      this.n = Math.round(this.length / SPACING);
+      this.ds = this.length / this.n;
     }
-    const D = open ? dx.length - 1 : dx.length;
-    const wrap = dx.length;
-    const cum = new Float64Array(D + 1);
-    for (let j = 0; j < D; j++) {
-      const k = (j + 1) % wrap;
-      cum[j + 1] = cum[j] + Math.hypot(dx[k] - dx[j], dz[k] - dz[j]);
-    }
-    this.length = cum[D];
-    // an open line has one sample more than it has segments
-    const segments = Math.round(this.length / SPACING);
-    const n = (this.n = open ? segments + 1 : segments);
-    this.ds = this.length / segments;
+    const n = this.n;
 
     const alloc = () => new Float64Array(n);
     this.px = alloc(); this.py = alloc(); this.pz = alloc();
     this.tx = alloc(); this.tz = alloc(); this.rx = alloc(); this.rz = alloc();
-    this.hw = alloc(); this.curv = alloc(); this.bank = alloc(); this.grade = alloc();
+    this.hw = alloc(); this.wall = alloc(); this.curv = alloc(); this.bank = alloc(); this.grade = alloc();
     this.gallery = new Int8Array(n);
     this.surface = new Uint8Array(n);
     this.jumpH = alloc();
-    const u = (this.u = alloc());
+    this.u = alloc();
+    if (line) this.sampleLoop(line);
+    else this.samplePiste();
 
+    const prev = (j: number) => (open ? Math.max(0, j - 1) : (j - 1 + n) % n), next = (j: number) => this.next(j);
+    for (let j = 0; j < n; j++) {
+      const a = prev(j), b = next(j);
+      const tx = this.px[b] - this.px[a], tz = this.pz[b] - this.pz[a];
+      const l = Math.hypot(tx, tz) || 1;
+      this.tx[j] = tx / l;
+      this.tz[j] = tz / l;
+      this.rx[j] = -this.tz[j];
+      this.rz[j] = this.tx[j];
+      this.grade[j] = (this.py[b] - this.py[a]) / (open && (j === 0 || j === n - 1) ? this.ds : 2 * this.ds);
+    }
+    if (line) {
+      for (let j = 0; j < n; j++) {
+        const a = prev(j), b = next(j);
+        this.curv[j] = ((this.tx[b] - this.tx[a]) * this.rx[j] + (this.tz[b] - this.tz[a]) * this.rz[j]) / (2 * this.ds);
+      }
+      smoothAlong(this.curv, 3, 2);
+      const bk = def.banking ?? { gain: 4, max: 0.08 };
+      for (let j = 0; j < n; j++) this.bank[j] = clamp(-this.curv[j] * bk.gain, -bk.max, bk.max);
+      smoothAlong(this.bank, 4, 2);
+    }
+
+    const bd = this.bounds;
+    for (let j = 0; j < n; j++) {
+      bd.minX = Math.min(bd.minX, this.px[j]); bd.maxX = Math.max(bd.maxX, this.px[j]);
+      bd.minZ = Math.min(bd.minZ, this.pz[j]); bd.maxZ = Math.max(bd.maxZ, this.pz[j]);
+      bd.minY = Math.min(bd.minY, this.py[j]); bd.maxY = Math.max(bd.maxY, this.py[j]);
+    }
+
+    this.startS = this.piste ? this.piste.bottom - this.piste.course.finishS : 0;
+    this.raceLength = this.piste ? this.piste.course.finishS - def.piste!.finish : this.length;
+    // the gates of the ski race, those above the finish line of the cars left out; the first one is the lowest
+    for (const g of this.piste?.course.gates ?? []) {
+      const s = this.piste!.bottom - g.s;
+      if (g.s > def.piste!.finish + 20) this.gates.unshift({ s, idx: this.indexAt(s), lat: -g.d, halfWidth: g.width / 2 });
+    }
+    // driving up, a section begins where the next one of the ski race begins
+    if (this.piste) (def.sections ?? []).forEach(([, name], i, all) => this.sections.unshift([this.piste!.course.finishS - (all[i + 1]?.[0] ?? 1) * this.piste!.track.length, name]));
+  }
+
+  /** Samples of a loop: middle line, width, surfaces and jumps. */
+  private sampleLoop({ x: dx, z: dz, h: dh, u: du, cum }: DenseLine) {
+    const { def, n, u } = this, D = dx.length, m = def.points.length;
     let seg = 0;
     for (let j = 0; j < n; j++) {
       const s = j * this.ds;
       while (seg < D - 1 && cum[seg + 1] < s) seg++;
       const f = (s - cum[seg]) / (cum[seg + 1] - cum[seg] || 1);
-      const a = seg, b = (seg + 1) % wrap;
+      const a = seg, b = (seg + 1) % D;
       this.px[j] = lerp(dx[a], dx[b], f);
       this.pz[j] = lerp(dz[a], dz[b], f);
       this.py[j] = lerp(dh[a], dh[b], f);
@@ -251,13 +301,13 @@ export class Track {
     for (let j = 0; j < n; j++) {
       const i0 = Math.floor(u[j]) % m;
       const w0 = def.points[i0][3] ?? def.width;
-      const w1 = def.points[open ? Math.min(i0 + 1, m - 1) : (i0 + 1) % m][3] ?? def.width;
+      const w1 = def.points[(i0 + 1) % m][3] ?? def.width;
       this.hw[j] = lerp(w0, w1, u[j] - Math.floor(u[j])) / 2;
       for (const g of def.galleries ?? []) if (u[j] >= g[0] && u[j] <= g[1]) this.gallery[j] = g[2] >= 0 ? 1 : -1;
       this.surface[j] = SURFACES.indexOf(def.surface ?? 'asphalt');
       for (const [a, b, sf] of def.surfaces ?? []) if (u[j] >= a && u[j] <= b) this.surface[j] = SURFACES.indexOf(sf);
     }
-    smoothAlong(this.py, 2, 3, open);
+    smoothAlong(this.py, 2, 3);
     // jumps are added after smoothing so the kicker lip stays sharp
     for (const jd of def.jumps ?? []) {
       let start = 0;
@@ -274,71 +324,38 @@ export class Track {
       }
     }
     for (let j = 0; j < n; j++) this.py[j] += this.jumpH[j];
-    smoothAlong(this.hw, 3, 2, open);
-    const prev = (j: number) => (open ? Math.max(0, j - 1) : (j - 1 + n) % n), next = (j: number) => this.next(j);
-
-    for (let j = 0; j < n; j++) {
-      const a = prev(j), b = next(j);
-      const tx = this.px[b] - this.px[a], tz = this.pz[b] - this.pz[a];
-      const l = Math.hypot(tx, tz) || 1;
-      this.tx[j] = tx / l;
-      this.tz[j] = tz / l;
-      this.rx[j] = -this.tz[j];
-      this.rz[j] = this.tx[j];
-      this.grade[j] = (this.py[b] - this.py[a]) / (open && (j === 0 || j === n - 1) ? this.ds : 2 * this.ds);
-    }
-    for (let j = 0; j < n; j++) {
-      const a = prev(j), b = next(j);
-      this.curv[j] = ((this.tx[b] - this.tx[a]) * this.rx[j] + (this.tz[b] - this.tz[a]) * this.rz[j]) / (2 * this.ds);
-    }
-    smoothAlong(this.curv, 3, 2, open);
-    const bk = def.banking ?? { gain: 4, max: 0.08 };
-    for (let j = 0; j < n; j++) this.bank[j] = clamp(-this.curv[j] * bk.gain, -bk.max, bk.max);
-    smoothAlong(this.bank, 4, 2, open);
-
-    const bd = this.bounds;
-    for (let j = 0; j < n; j++) {
-      bd.minX = Math.min(bd.minX, this.px[j]); bd.maxX = Math.max(bd.maxX, this.px[j]);
-      bd.minZ = Math.min(bd.minZ, this.pz[j]); bd.maxZ = Math.max(bd.maxZ, this.pz[j]);
-      bd.minY = Math.min(bd.minY, this.py[j]); bd.maxY = Math.max(bd.maxY, this.py[j]);
-    }
-
-    const lineAt = (at: number) => this.ds * Math.max(0, u.findIndex((v) => v >= at));
-    this.startS = def.open ? lineAt(def.open.start) : 0;
-    this.raceLength = def.open ? lineAt(def.open.finish) - this.startS : this.length;
-    for (const m of def.landmarks ?? []) {
-      const idx = this.indexAt(lineAt(m.u) + 0.01);
-      this.landmarks.push({ type: m.type, idx, s: idx * this.ds, length: m.length, slant: m.slant ?? 0 });
-    }
-    if (def.gates) this.placeGates(def.gates);
+    smoothAlong(this.hw, 3, 2);
+    for (let j = 0; j < n; j++) this.wall[j] = this.hw[j] + WALL_OFFSET;
   }
 
-  /** Gates alternate from side to side, in bends they stand on the inside; none on a jump. */
-  private placeGates({ first, every, halfWidth }: NonNullable<TrackDef['gates']>) {
-    let side = 1;
-    for (let d = first; d < this.raceLength - 60; d += every) {
-      let idx = this.indexAt(this.startS + d);
-      const nearJump = (i: number) => [-45, -35, -25, -15, -8, 0, 8].some((k) => this.jumpH[clamp(i + k, 0, this.n - 1)] !== 0);
-      const nearLandmark = (i: number) => this.landmarks.some((m) => Math.abs(i * this.ds - m.s) < m.length / 2 + 22);
-      while ((nearJump(idx) || nearLandmark(idx)) && idx < this.n - 1) idx++;
-      const k = this.curv[idx];
-      side = Math.abs(k) > 0.008 ? Math.sign(k) : -side;
-      const lat = side * (this.hw[idx] - halfWidth - 1) * 0.8;
-      this.gates.push({ s: idx * this.ds, idx, lat, halfWidth });
-      d = Math.max(d, idx * this.ds - this.startS);
+  /** Samples of the piste, from the bottom to the top; left and right change sides. */
+  private samplePiste() {
+    const { track: t, bottom } = this.piste!, { radius, centre } = t.runout;
+    this.surface.fill(SURFACES.indexOf(this.def.surface ?? 'snow'));
+    for (let j = 0; j < this.n; j++) {
+      const s = bottom - j, below = Math.max(0, s - t.length), i = clamp(s, 0, t.n - 1);
+      const c = t.center(s), tg = t.tangent(s);
+      this.u[j] = j;
+      this.px[j] = c.x + tg.x * below;
+      this.pz[j] = c.z + tg.z * below;
+      this.py[j] = c.y + t.kick[i];
+      this.jumpH[j] = t.kick[i];
+      this.curv[j] = below ? 0 : t.curvature[i];
+      this.bank[j] = -t.bankSlope[i];
+      // behind the piste the nets close in a half circle
+      this.wall[j] = below > centre ? Math.sqrt(radius ** 2 - (below - centre) ** 2) : t.netOffset(s);
+      this.hw[j] = Math.min(t.widthAt(s) / 2, this.wall[j]);
     }
   }
 
-  /** A place seen from a landmark: metres across the track (right positive) and beside the axis of the stream or railway. */
-  landmarkAxes(m: Landmark, x: number, z: number): [number, number] {
-    const dx = x - this.px[m.idx], dz = z - this.pz[m.idx];
-    const across = dx * this.rx[m.idx] + dz * this.rz[m.idx];
-    return [across, dx * this.tx[m.idx] + dz * this.tz[m.idx] - across * m.slant];
-  }
-
-  /** Is sample i on a bridge? */
-  onBridge(i: number) {
-    return this.landmarks.some((m) => m.type === 'bridge' && Math.abs(i * this.ds - m.s) <= m.length / 2);
+  /** Height of the ground at arc length s, `lat` metres beside the middle line; x, z is the same place. */
+  private groundY(i: number, t: number, lat: number, x: number, z: number) {
+    if (this.piste) {
+      const s = this.piste.bottom - i - t, L = this.piste.track.length;
+      return this.piste.track.surfaceY(Math.min(s, L), -lat, x, z, Math.max(0, s - L));
+    }
+    const j = this.next(i);
+    return lerp(this.py[i], this.py[j], t) + lat * lerp(this.bank[i], this.bank[j], t);
   }
 
   /** The sample after i (the last one of an open line is its own neighbour). */
@@ -409,8 +426,9 @@ export class Track {
       t,
       s: (i + t) * this.ds,
       lat,
-      y: lerp(this.py[i], this.py[j], t) + lat * lerp(this.bank[i], this.bank[j], t),
+      y: this.groundY(i, t, lat, x, z),
       halfWidth: lerp(this.hw[i], this.hw[j], t),
+      wall: lerp(this.wall[i], this.wall[j], t),
       rx,
       rz,
       tx: rz,
@@ -429,8 +447,7 @@ export class Track {
     const rx = lerp(this.rx[i], this.rx[j], t), rz = lerp(this.rz[i], this.rz[j], t);
     const x = lerp(this.px[i], this.px[j], t) + rx * lat;
     const z = lerp(this.pz[i], this.pz[j], t) + rz * lat;
-    const y = lerp(this.py[i], this.py[j], t) + lat * lerp(this.bank[i], this.bank[j], t);
-    return { x, y, z, heading: Math.atan2(lerp(this.tx[i], this.tx[j], t), lerp(this.tz[i], this.tz[j], t)), idx: i };
+    return { x, y: this.groundY(i, t, lat, x, z), z, heading: Math.atan2(lerp(this.tx[i], this.tx[j], t), lerp(this.tz[i], this.tz[j], t)), idx: i };
   }
 
   /** Surface normal of the (banked, sloped) road at sample i. */

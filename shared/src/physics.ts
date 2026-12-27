@@ -1,6 +1,6 @@
 import type { CarSpec } from './cars';
 import { approach, clamp, wrapAngle } from './math';
-import { SURFACE_PROPS, WALL_OFFSET, type Track } from './track';
+import { SURFACE_PROPS, type Track } from './track';
 
 export interface CarInput {
   throttle: number;
@@ -239,7 +239,7 @@ export function stepCar(c: CarState, spec: CarSpec, inp: CarInput, track: Track,
   c.s = p.s;
   c.lat = p.lat;
   c.impact = 0;
-  const wall = p.halfWidth + WALL_OFFSET - CAR_HALF_WIDTH;
+  const wall = p.wall - CAR_HALF_WIDTH;
   if (Math.abs(p.lat) > wall) {
     const sgn = Math.sign(p.lat);
     const pen = p.lat - sgn * wall;

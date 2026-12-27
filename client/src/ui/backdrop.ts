@@ -59,6 +59,7 @@ export class Backdrop {
     const r = [8, 8, 11, 14, 17][Math.min(4, this.visuals.length)];
     this.camera.position.set(this.center.x + Math.sin(a) * r, this.center.y + 2.6, this.center.z + Math.cos(a) * r);
     this.camera.lookAt(this.center.x, this.center.y + 0.6, this.center.z);
+    this.world.piste?.animate(Math.min(dt, 0.1), this.visuals.map((v) => v.group.position));
     renderViewports(this.world.scene, [{ camera: this.camera, rect: [0, 0, 1, 1] }]);
   }
 
@@ -95,6 +96,7 @@ export class Backdrop {
     const q = world.track.pointAt(this.debugS + 40, 0);
     this.camera.position.set(p.x, p.y + 2.5, p.z);
     this.camera.lookAt(q.x, q.y + 1.5, q.z);
+    world.piste?.animate(Math.min(dt, 0.1), [p]);
     renderViewports(world.scene, [{ camera: this.camera, rect: [0, 0, 1, 1] }]);
     return true;
   }

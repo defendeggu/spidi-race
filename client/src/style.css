@@ -238,6 +238,13 @@ kbd { background: #eee; color: #111; border-radius: 3px; padding: 1px 6px; font-
 .hud-msg { position: absolute; left: 0; right: 0; top: 18%; text-align: center; font-size: 22px; opacity: 0; transition: opacity 0.3s; }
 .hud-msg.show { opacity: 1; }
 @keyframes blink { 50% { opacity: 0.3; } }
+/* way to the finish with the sections of the piste */
+.hud-progress { position: absolute; left: 18px; right: 18px; top: 5px; height: 5px; background: rgba(0, 20, 50, 0.35); border-radius: 3px; }
+.hud-progress div { height: 100%; width: 0; background: linear-gradient(90deg, #8fdcff, #fff); border-radius: 3px; }
+.hud-progress i { position: absolute; top: -2px; width: 2px; height: 9px; background: rgba(255, 255, 255, 0.8); }
+.hud-section { position: absolute; left: 0; right: 0; top: 15px; text-align: center; color: #fff; font-size: 24px; text-shadow: 0 2px 5px #0a2040; }
+.hud-section.show { animation: section-in 0.5s ease-out; }
+@keyframes section-in { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 .hud.compact .hud-pos { font-size: 40px; }
 .hud.compact .hud-pos small { font-size: 20px; }
@@ -245,6 +252,7 @@ kbd { background: #eee; color: #111; border-radius: 3px; padding: 1px 6px; font-
 .hud.compact .hud-center { font-size: 64px; top: 22%; }
 .hud.compact .hud-standings { display: none; }
 .hud.compact .hud-times { font-size: 11px; }
+.hud.compact .hud-section { font-size: 18px; }
 /* a quarter of the screen (three and four players) */
 .hud.quad .hud-tl { left: 10px; top: 6px; }
 .hud.quad .hud-pos { font-size: 32px; }
@@ -260,6 +268,8 @@ kbd { background: #eee; color: #111; border-radius: 3px; padding: 1px 6px; font-
 .hud.quad .hud-center { font-size: 44px; }
 .hud.quad .hud-center.warn { font-size: 26px; }
 .hud.quad .hud-msg { font-size: 16px; }
+.hud.quad .hud-progress { left: 10px; right: 10px; top: 3px; height: 4px; }
+.hud.quad .hud-section { font-size: 13px; top: 10px; }
 .hud.quad .hud-rocket { bottom: 8px !important; padding: 4px 8px !important; font-size: 11px; }
 
 /* ------------------------------------------------------------ loading / version / credits */

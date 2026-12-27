@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mulberry32 } from '@spidi/shared';
 
 function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
   const c = document.createElement('canvas');
@@ -42,47 +41,6 @@ export function bannerTexture(text: string, sub: string) {
     g.fillStyle = '#ffffff';
     g.fillText(sub, 512, 104);
   });
-}
-
-/** Safety net: a mesh with a stronger rope along top and bottom, transparent in between. */
-export function netTexture() {
-  const t = canvasTexture(128, 128, (g) => {
-    g.fillStyle = 'rgba(214, 40, 40, 0.28)';
-    g.fillRect(0, 0, 128, 128);
-    g.strokeStyle = 'rgba(200, 30, 34, 0.95)';
-    g.lineWidth = 5;
-    for (let k = 0; k <= 128; k += 32) {
-      g.beginPath();
-      g.moveTo(k, 0);
-      g.lineTo(k, 128);
-      g.moveTo(0, k);
-      g.lineTo(128, k);
-      g.stroke();
-    }
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
-
-/** Wall of natural stone, one tile is 4 m. */
-export function stoneTexture() {
-  const rand = mulberry32(77);
-  const t = canvasTexture(256, 256, (g) => {
-    g.fillStyle = '#54565a';
-    g.fillRect(0, 0, 256, 256);
-    for (let row = 0; row < 8; row++)
-      for (let x = row % 2 ? -18 : 0; x < 256; ) {
-        const w = 26 + rand() * 26, v = Math.round(118 + rand() * 60);
-        g.fillStyle = `rgb(${v},${v},${Math.round(v * 0.97)})`;
-        g.beginPath();
-        g.roundRect(x + 1.5, row * 32 + 1.5 + rand() * 2, w - 3, 27 + rand() * 2, 5);
-        g.fill();
-        x += w;
-      }
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(1 / 4, 1 / 4);
-  return t;
 }
 
 export function gateSignTexture(penalty: number) {

@@ -5,6 +5,7 @@ import { buildScenery } from './scenery';
 import { buildTerrain } from './terrain';
 import { buildTrackMesh } from './trackMesh';
 import { addLighting, THEMES } from './lighting';
+import { PisteView } from './ski/pisteView';
 import { applyShadows, fixedShadow, moving } from './shadows';
 import { waterMaterial } from './water';
 
@@ -14,6 +15,8 @@ export interface World {
   /** container for cars and other per-race objects */
   dynamic: THREE.Group;
   sun: THREE.DirectionalLight;
+  /** the ski piste: gates to point out, spectators and animals */
+  piste?: PisteView;
 }
 
 const cache = new Map<string, World>();
@@ -24,14 +27,17 @@ export function getWorld(trackId: string): World {
   const track = getTrack(trackId);
   const theme = THEMES[track.def.theme];
   const scene = new THREE.Scene();
+  if (track.piste) {
+    const piste = new PisteView(scene, track), dynamic = moving(new THREE.Group());
+    scene.add(dynamic);
+    shadowArea(scene, track, 170);
+    w = { track, scene, dynamic, piste, sun: scene.userData.sun };
+    cache.set(trackId, w);
+    return w;
+  }
   const { sun, dome } = addLighting(scene, theme, 200);
   const b = track.bounds;
   dome.position.set((b.minX + b.maxX) / 2, 0, (b.minZ + b.maxZ) / 2);
-
-  if (track.open) {
-    // so much height difference that a fixed sky would tilt the horizon: it moves along with each camera
-    dome.onBeforeRender = (_r, _s, camera) => dome.matrixWorld.setPosition(new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld));
-  }
 
   const terrain = buildTerrain(track);
   const road = buildTrackMesh(track);
@@ -65,10 +71,14 @@ export function getWorld(trackId: string): World {
 
   const dynamic = moving(new THREE.Group());
   scene.add(dynamic);
-  // everything near the road; the hills further out are too far away to see a shadow
-  const edge = track.def.theme === 'table' ? 20 : 170, ys = Array.from(track.py);
-  fixedShadow(scene, new THREE.Box3(new THREE.Vector3(b.minX - edge, Math.min(...ys) - 15, b.minZ - edge), new THREE.Vector3(b.maxX + edge, Math.max(...ys) + 60, b.maxZ + edge)));
+  shadowArea(scene, track, track.def.theme === 'table' ? 20 : 170);
   w = { track, scene, dynamic, sun };
   cache.set(trackId, w);
   return w;
+}
+
+/** The fixed shadows cover everything near the road; the hills further out are too far away to see one. */
+function shadowArea(scene: THREE.Scene, track: Track, edge: number) {
+  const b = track.bounds;
+  fixedShadow(scene, new THREE.Box3(new THREE.Vector3(b.minX - edge, b.minY - 15, b.minZ - edge), new THREE.Vector3(b.maxX + edge, b.maxY + 60, b.maxZ + edge)));
 }

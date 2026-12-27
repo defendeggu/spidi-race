@@ -71,7 +71,7 @@ export function sanitizeSubmission(s: Partial<LeaderboardSubmission>, trusted = 
   const time = Number(s.time), bestLap = Number(s.bestLap);
   if (!(laps >= 1 && laps <= 10) || !Number.isFinite(time) || !Number.isFinite(bestLap)) return null;
   // from A to B there is only one lap
-  if (track.open && laps !== 1) return null;
+  if (track.piste && laps !== 1) return null;
   // no lap can be faster than driving the whole length at the car's top speed
   const minLap = getTrack(track.id).raceLength / (car.topSpeed * (kartTrack ? KART_BOOST_MARGIN : 1));
   if (bestLap < minLap || bestLap > 3600 || time < bestLap * laps - 0.05 || time > 3600 * laps) return null;

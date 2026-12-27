@@ -117,7 +117,7 @@ export function settingsBlock(s: RaceSettings, editable: boolean, maxAi: number,
           </button>`)}
       </div>
       <div class="opts">
-        ${tracks.find((t) => t.id === s.trackId)?.open ? '' : html`<label>Runden <span class="stepper"><button data-a="lapsDown" ${dis ? html`disabled` : ''}>−</button><b>${s.laps}</b><button data-a="lapsUp" ${dis ? html`disabled` : ''}>+</button></span></label>`}
+        ${tracks.find((t) => t.id === s.trackId)?.piste ? '' : html`<label>Runden <span class="stepper"><button data-a="lapsDown" ${dis ? html`disabled` : ''}>−</button><b>${s.laps}</b><button data-a="lapsUp" ${dis ? html`disabled` : ''}>+</button></span></label>`}
         <label>Computergegner <span class="stepper"><button data-a="aiDown" ${dis ? html`disabled` : ''}>−</button><b>${Math.min(s.aiCount, maxAi)}</b><button data-a="aiUp" ${dis ? html`disabled` : ''}>+</button></span></label>
         <label>KI-Stärke <select data-a="skill" ${dis ? html`disabled` : ''}>${SKILLS.map((k) => html`<option value="${k.v}" ${Math.abs(k.v - s.aiSkill) < 0.001 ? html`selected` : ''}>${k.label}</option>`)}</select></label>
       </div>

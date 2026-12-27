@@ -84,6 +84,9 @@ class TrackMap {
   }
 }
 
+/** Name of the section at this distance from the start line. */
+export const sectionAt = (list: readonly [number, string][], distance: number) => (list.filter(([at]) => at <= distance).pop() ?? list[0])[1];
+
 /** The free quarter with three players: a big map and the standings. */
 export class RaceOverview {
   private map: TrackMap;
@@ -119,7 +122,9 @@ export class Hud {
   constructor(parent: HTMLElement, track: Track, private entryId: string, views: number) {
     this.root = document.createElement('div');
     this.root.className = 'hud' + hudSize(views);
+    const { sections, raceLength } = track;
     setHtml(this.root, html`
+      ${sections.length ? html`<div class="hud-progress"><div data-k="progress"></div>${sections.slice(1).map(([at]) => html`<i style="left:${((at / raceLength) * 100).toFixed(2)}%"></i>`)}</div><div class="hud-section" data-k="section"></div>` : ''}
       <div class="hud-tl">
         <div class="hud-pos"><span data-k="pos">1</span><small>/<span data-k="cnt">1</span></small></div>
         <div class="hud-lap">${track.open ? 'TOR' : 'RUNDE'} <span data-k="lap">1/3</span></div>
@@ -170,6 +175,7 @@ export class Hud {
       this.el.last.textContent = formatTime(e.lastLap);
       this.el.best.textContent = formatTime(e.bestLap);
     }
+    if (t.sections.length) this.showProgress(t, e.distance);
     this.el.speed.textContent = String(Math.round(Math.abs(speed) * 3.6));
     this.el.gear.textContent = gear === 0 ? 'R' : String(gear);
     (this.el.rpm as HTMLElement).style.width = `${Math.min(100, (rpm / 7600) * 100)}%`;
@@ -193,6 +199,18 @@ export class Hud {
 
     setHtml(this.el.standings, standings(race, [this.entryId]));
     this.map.draw(dots);
+  }
+
+  /** Bar along the way to the finish with the name of the section below it, as in Spidi Ski. */
+  private showProgress(t: Track, distance: number) {
+    this.el.progress.style.width = `${(Math.min(1, Math.max(0, distance / t.raceLength)) * 100).toFixed(1)}%`;
+    const el = this.el.section, name = sectionAt(t.sections, distance);
+    if (el.textContent === name) return;
+    el.textContent = name;
+    // restart the animation for every new name
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
   }
 
   showCameraMode(mode: number) {

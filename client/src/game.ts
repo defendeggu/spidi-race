@@ -70,9 +70,8 @@ interface LocalPlayer {
   voice: EngineVoice | null;
   wrongWay: number;
   impactCooldown: number;
-  /** gates missed and section reached so far, to announce changes */
+  /** gates missed so far, to announce changes */
   missed: number;
-  section: number;
 }
 
 export class Game {
@@ -163,7 +162,7 @@ export class Game {
       const voice = audio.ctx ? new EngineVoice(viewPan(k, views), viewVolume(views), pitch) : null;
       // karts: the driver's big helmet would block the normal chase view; the camper is tall
       const view = viewForSpec(car.spec, car.visual.height, car.spec.class === 'kart');
-      this.players.push({ car, cfg, cam: new ChaseCamera(this.track.def.camera === 'topdown' ? TOPDOWN_MODE : 0, view), hud, voice, wrongWay: 0, impactCooldown: 0, missed: 0, section: 0 });
+      this.players.push({ car, cfg, cam: new ChaseCamera(this.track.def.camera === 'topdown' ? TOPDOWN_MODE : 0, view), hud, voice, wrongWay: 0, impactCooldown: 0, missed: 0 });
     });
     const free = freeView(hudLayer, views);
     if (free) {
@@ -385,6 +384,7 @@ export class Game {
     this.landings.length = 0;
     this.handleItemEvents();
     this.itemVisuals?.update(dt);
+    this.world.piste?.animate(dt, this.cars.map((c) => c.state));
     this.particles.update(dt);
 
     // countdown beeps
@@ -407,7 +407,12 @@ export class Game {
       const v = forwardSpeed(s);
       tmp.copy(c.visual.group.position);
       pl.cam.update(tmp, c.renderHeading, c.visual.up, v, dt);
-      views.push({ camera: pl.cam.camera, rect: viewRect(k, this.players.length) });
+      const { piste } = this.world, entry = this.race.entry(c.slot.id);
+      views.push({
+        camera: pl.cam.camera, rect: viewRect(k, this.players.length),
+        // arrows over this player's next gate
+        before: piste && (() => piste.showNextGate(entry && !entry.finished ? this.track.gates[entry.nextGate] : undefined, pl.cam.camera.position)),
+      });
 
       const along = Math.sin(s.heading) * this.track.tx[s.idx] + Math.cos(s.heading) * this.track.tz[s.idx];
       pl.wrongWay = along < -0.2 && this.race.started ? pl.wrongWay + dt : 0;
@@ -431,20 +436,15 @@ export class Game {
     renderViewports(this.world.scene, views);
   }
 
-  /** Missed gates and the names of the sections. */
+  /** Missed gates. */
   private announce(pl: LocalPlayer) {
-    const e = this.race.entry(pl.car.slot.id), sections = this.track.def.sections;
+    const e = this.race.entry(pl.car.slot.id);
     if (!e || !this.race.started || e.finished) return;
     if (e.missed > pl.missed) {
       pl.hud.flash(`Tor verpasst! +${GATE_PENALTY} s`, 1.8);
       audio.beep(220, 0.35, 0.2);
     }
     pl.missed = e.missed;
-    const next = sections?.[pl.section];
-    if (next && e.distance >= next[0] * this.track.raceLength) {
-      pl.section++;
-      pl.hud.flash(next[1], 2.2);
-    }
   }
 
   /** Sounds, messages and camera shake for what happened with the items. */

@@ -24,6 +24,8 @@ export interface Viewport {
   camera: THREE.PerspectiveCamera;
   /** fractions of the canvas: x, y (from top), w, h */
   rect: [number, number, number, number];
+  /** called right before this view is drawn */
+  before?: () => void;
 }
 
 /**
@@ -93,6 +95,9 @@ function guardShadows(sun: THREE.DirectionalLight) {
 
 export function renderViewports(scene: THREE.Scene, views: Viewport[]) {
   adaptResolution(views.length);
+  // a scene may have its own tones (the ski piste)
+  renderer.toneMapping = scene.userData.toneMapping ?? THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = scene.userData.exposure ?? 1;
   reflections(scene);
   shaderTime.value = performance.now() / 1000;
   const sun = scene.userData.sun as THREE.DirectionalLight | undefined;
@@ -112,6 +117,7 @@ export function renderViewports(scene: THREE.Scene, views: Viewport[]) {
       v.camera.updateProjectionMatrix();
     }
     if (sun) followShadow(sun, v.camera, views.length);
+    v.before?.();
     renderer.render(scene, v.camera);
   }
   renderer.setScissorTest(false);

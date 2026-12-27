@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AIRPORT, fbm, lerp, mulberry32, RAILWAY, smoothstep, WALL_OFFSET, type Track, type TrackTheme } from '@spidi/shared';
+import { AIRPORT, fbm, lerp, mulberry32, smoothstep, WALL_OFFSET, type Track, type LoopTheme } from '@spidi/shared';
 import { getTexture, type TextureName } from './assets';
 
 export interface Terrain {
@@ -11,49 +11,16 @@ export interface Terrain {
 }
 
 /** terrain beyond the track bounds; the breakfast table ends close to the track */
-const margin = (track: Track) => (track.def.theme === 'table' ? 60 : track.def.theme === 'snow' ? 550 : 750);
-/** grid cells per side: the steep mountain needs a finer grid */
-const resolution = (track: Track) => (track.def.theme === 'snow' ? 360 : 230);
-
-/** Measured altitude at a point (the edge value outside the grid). */
-function measured(m: NonNullable<Track['def']['heightmap']>, x: number, z: number) {
-  const fx = THREE.MathUtils.clamp((x - m.x0) / m.cell, 0, m.nx - 1.001), fz = THREE.MathUtils.clamp((z - m.z0) / m.cell, 0, m.nz - 1.001);
-  const ix = Math.floor(fx), iz = Math.floor(fz), k = iz * m.nx + ix;
-  return lerp(lerp(m.h[k], m.h[k + 1], fx - ix), lerp(m.h[k + m.nx], m.h[k + m.nx + 1], fx - ix), fz - iz) - m.base;
-}
+const margin = (track: Track) => (track.def.theme === 'table' ? 60 : 750);
+const RES = 230;
 
 export function coastline(x: number) {
   return 395 + 25 * Math.sin(x / 130) + 12 * Math.sin(x / 47);
 }
 
-/** Embankment and cutting of a railway that crosses the track. */
-function railwayBed(track: Track, x: number, z: number, ground: number) {
-  for (const m of track.landmarks) {
-    if (m.type !== 'underpass') continue;
-    const [u, v] = track.landmarkAxes(m, x, z), bed = track.py[m.idx] + RAILWAY.level - 0.9;
-    const slope = 8 + Math.abs(bed - ground) * 1.4;
-    const ends = smoothstep(RAILWAY.from - 45, RAILWAY.from - 8, u) * smoothstep(RAILWAY.to + 45, RAILWAY.to + 8, u);
-    ground = lerp(ground, bed, ends * smoothstep(8 + slope, 8, Math.abs(v)));
-  }
-  return ground;
-}
-
-/** How much deeper the ground lies in the gully under a bridge; `d`: distance to the road, `idx`: nearest sample. */
-function gully(track: Track, x: number, z: number, d: number, idx: number, near: number) {
-  let deep = 0;
-  for (const m of track.landmarks) {
-    if (m.type !== 'bridge') continue;
-    const [u, v] = track.landmarkAxes(m, x, z);
-    // beside the bridge itself, or far enough from the rest of the road
-    const free = track.onBridge(idx) ? 1 : smoothstep(near, near + 12, d);
-    deep = Math.max(deep, 7 * free * smoothstep(m.length * 0.62, m.length * 0.2, Math.abs(v)) * smoothstep(75, 38, Math.abs(u)));
-  }
-  return deep;
-}
-
 function naturalHeight(track: Track, x: number, z: number, d: number, hRef: number) {
   const seed = track.def.seed;
-  switch (track.def.theme) {
+  switch (track.def.theme as LoopTheme) {
     case 'alpine': {
       const n = fbm(x * 0.004, z * 0.004, seed, 5);
       const ridges = 1 - Math.abs(fbm(x * 0.0018, z * 0.0018, seed + 5, 3) * 2 - 1);
@@ -77,9 +44,6 @@ function naturalHeight(track: Track, x: number, z: number, d: number, hRef: numb
     }
     case 'forest':
       return hRef - 4 + fbm(x * 0.006, z * 0.006, seed, 4) * (10 + Math.min(d, 500) * 0.12);
-    case 'snow':
-      // the real mountain, a little rougher than its 30 m grid
-      return railwayBed(track, x, z, measured(track.def.heightmap!, x, z) + (fbm(x * 0.02, z * 0.02, seed, 3) - 0.5) * 5);
     case 'table':
       return 0;
     case 'airport':
@@ -100,7 +64,7 @@ function terrainBounds(track: Track) {
 
 export function buildTerrain(track: Track): Terrain {
   const b = terrainBounds(track);
-  const MARGIN = margin(track), RES = resolution(track);
+  const MARGIN = margin(track);
   const minX = b.minX - MARGIN, minZ = b.minZ - MARGIN;
   const size = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) + MARGIN * 2;
   const step = size / RES;
@@ -142,7 +106,7 @@ export function buildTerrain(track: Track): Terrain {
       const below = hRef - 1.3 - Math.abs(track.bank[bestIdx]) * near;
       // the table top is perfectly flat, the road lies directly on it
       const h = track.def.theme === 'table' ? 0 : track.def.theme === 'airport' ? AIRPORT_GROUND : lerp(below, naturalHeight(track, x, z, d, hRef), t);
-      heights[iz * N + ix] = track.landmarks.length ? h - gully(track, x, z, d, bestIdx, near) : h;
+      heights[iz * N + ix] = h;
       dists[iz * N + ix] = d;
     }
   }
@@ -161,9 +125,9 @@ export function buildTerrain(track: Track): Terrain {
   const splat = new Float32Array(pos.count * 4);
   const rand = mulberry32(track.def.seed);
   const c = new THREE.Color();
-  const textures = splatTextures(THEMES[track.def.theme].textures);
+  const textures = splatTextures(THEMES[track.def.theme as LoopTheme].textures);
   // with textures the vertex colours only tint; without, they are the whole look
-  const theme = THEMES[track.def.theme];
+  const theme = THEMES[track.def.theme as LoopTheme];
   const pal = textures ? theme.tint : theme.flat;
   const w = [0, 0, 0, 0];
   /** blend colour and texture weights towards layer `layer` (see THEMES[..].textures) */
@@ -186,10 +150,6 @@ export function buildTerrain(track: Track): Terrain {
         if (y > snowLine && slope < 0.55) mix(pal.l2, 2, smoothstep(snowLine, snowLine + 25, y));
         break;
       }
-      case 'snow':
-        // snow everywhere, bare rock where it is too steep
-        if (slope > 0.24) mix(pal.l1, 1, smoothstep(0.24, 0.4, slope) * 0.9);
-        break;
       case 'coast':
         if (slope > 0.3) mix(pal.l1, 1, smoothstep(0.3, 0.5, slope));
         if (y < 3) mix(pal.l2, 2, smoothstep(3, 0.5, y));
@@ -231,7 +191,7 @@ export function buildTerrain(track: Track): Terrain {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setAttribute('splat', new THREE.BufferAttribute(splat, 4));
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !textures });
-  if (textures) applySplatShader(material, textures, THEMES[track.def.theme].scale);
+  if (textures) applySplatShader(material, textures, THEMES[track.def.theme as LoopTheme].scale);
   const mesh = new THREE.Mesh(geo, material);
 
   const sample = (arr: Float32Array, x: number, z: number) => {
@@ -254,7 +214,7 @@ const P = (o: Record<keyof Palette, string>) =>
  * Per theme: the 4 splat textures (layer 0 = base ground, 3 = verge next to the road), their repeat
  * in metres, the vertex tints used on top of the textures and the flat colours of the fallback.
  */
-const THEMES: Record<TrackTheme, { textures: TextureName[]; scale: number[]; tint: Palette; flat: Palette }> = {
+const THEMES: Record<LoopTheme, { textures: TextureName[]; scale: number[]; tint: Palette; flat: Palette }> = {
   alpine: {
     textures: ['grass', 'rock', 'snow', 'gravel'],
     scale: [7, 12, 10, 4],
@@ -297,12 +257,6 @@ const THEMES: Record<TrackTheme, { textures: TextureName[]; scale: number[]; tin
     scale: [6, 9, 4, 6],
     tint: P({ base: '#d8fabe', base2: '#c4eca0', l1: '#e8e0b0', l2: '#d8d0c0', deep: '#ffffff', verge: '#dce8c0' }),
     flat: P({ base: '#6f9a46', base2: '#628c3e', l1: '#8a9a52', l2: '#8a8070', deep: '#555555', verge: '#6f9a46' }),
-  },
-  snow: {
-    textures: ['snow', 'rock', 'snow', 'snow'],
-    scale: [11, 13, 10, 6],
-    tint: P({ base: '#ffffff', base2: '#eaf1fa', l1: '#c9c8cc', l2: '#ffffff', deep: '#ffffff', verge: '#ffffff' }),
-    flat: P({ base: '#f1f5fa', base2: '#e2eaf4', l1: '#7d7c80', l2: '#ffffff', deep: '#555555', verge: '#eef3f9' }),
   },
   speedway: {
     textures: ['grass', 'rock', 'sand', 'asphalt'],

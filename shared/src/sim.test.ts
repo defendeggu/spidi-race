@@ -187,7 +187,7 @@ describe('race with AI drivers', () => {
       expect(res.every((r) => r.finished)).toBe(true);
       if (t.gates.length) expect(res.filter((r) => r.missed > 2), JSON.stringify(res.map((r) => r.missed))).toEqual([]);
       // road tracks have no jumps: at most tiny hops over crests
-      if (!def.jumps) expect(maxAir).toBeLessThan(0.3);
+      if (!t.jumpH.some((h) => h !== 0)) expect(maxAir).toBeLessThan(0.3);
       else expect(maxAir).toBeGreaterThan(0.6);
     });
   }
