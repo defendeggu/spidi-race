@@ -7,6 +7,7 @@ import { buildingMeshes, variantColors } from './render/buildingKit';
 import { CaravanVisual } from './render/caravan';
 import { CarVisual } from './render/carModel';
 import { addLighting, THEMES } from './render/lighting';
+import { isPlant, NATURE, natureGeometry } from './render/nature';
 import { Dog, doctorLook, fireLook, Person, policeLook, randomLook } from './render/personModel';
 import { streetColor } from './render/streetCars';
 import { applyShadows } from './render/shadows';
@@ -66,6 +67,18 @@ export async function preview(what: string) {
     });
     size = 70;
     height = 3;
+  }
+  else if (what === 'nature') {
+    // ?set=0 trees, 1 the rest; ?only=oak
+    const only = q.get('only'), set = num('set', 0), all = NATURE.filter((n) => (only ? n === only : isPlant(n) === !set)), gap = set ? 7 : 8;
+    all.forEach((n, i) => {
+      const o = new THREE.Mesh(natureGeometry(n, q.has('desert')), new THREE.MeshLambertMaterial({ vertexColors: true }));
+      if (!only) o.position.set(((i % 7) - 3) * gap, 0, -Math.floor(i / 7) * gap * 1.6 + 6);
+      applyShadows(o);
+      scene.add(o);
+    });
+    size = 55;
+    height = 4;
   }
   else if (what === 'street') {
     // all everyday cars in rows

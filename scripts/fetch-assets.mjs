@@ -55,22 +55,6 @@ const KENNEY = [
     files: ['detail-bench.glb', 'Textures/metal.png', 'Textures/planks.png'],
   },
   {
-    name: 'Nature Kit',
-    page: 'https://kenney.nl/assets/nature-kit',
-    url: 'https://kenney.nl/media/pages/assets/nature-kit/37ac38a37b-1677698939/kenney_nature-kit.zip',
-    dir: 'Models/GLTF format/',
-    out: 'nature',
-    files: [
-      'tree_pineTallA.glb', 'tree_pineTallB.glb', 'tree_pineDefaultA.glb', 'tree_pineRoundA.glb', 'tree_pineSmallA.glb',
-      'tree_oak.glb', 'tree_default.glb', 'tree_fat.glb', 'tree_thin.glb', 'tree_palmTall.glb', 'tree_palmBend.glb',
-      'rock_largeA.glb', 'rock_largeB.glb', 'rock_largeC.glb', 'rock_tallA.glb', 'stone_tallA.glb', 'plant_bushLarge.glb',
-      // offroad scenery
-      'cactus_short.glb', 'cactus_tall.glb', 'cliff_large_rock.glb', 'log.glb', 'log_large.glb', 'log_stack.glb',
-      'stump_old.glb', 'stump_round.glb', 'mushroom_redGroup.glb', 'mushroom_tanGroup.glb', 'tent_detailedOpen.glb',
-      'campfire_logs.glb', 'fence_simple.glb',
-    ],
-  },
-  {
     name: 'Food Kit',
     page: 'https://kenney.nl/assets/food-kit',
     url: 'https://kenney.nl/media/pages/assets/food-kit/83086fa91c-1719418518/kenney_food-kit.zip',

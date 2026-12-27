@@ -8,13 +8,6 @@ export const CAR_MODELS = [
   'kart-oobi', 'kart-oodi', 'kart-ooli', 'kart-oopi', 'kart-oozi',
   'debris-bolt', 'debris-tire', 'debris-plate-small-a', 'debris-spoiler-a', 'debris-door',
 ];
-export const NATURE_MODELS = [
-  'tree_pineTallA', 'tree_pineTallB', 'tree_pineDefaultA', 'tree_pineRoundA', 'tree_pineSmallA',
-  'tree_oak', 'tree_default', 'tree_fat', 'tree_thin', 'tree_palmTall', 'tree_palmBend',
-  'rock_largeA', 'rock_largeB', 'rock_largeC', 'rock_tallA', 'stone_tallA', 'plant_bushLarge',
-  'cactus_short', 'cactus_tall', 'cliff_large_rock', 'log', 'log_large', 'log_stack', 'stump_old', 'stump_round',
-  'mushroom_redGroup', 'mushroom_tanGroup', 'tent_detailedOpen', 'campfire_logs', 'fence_simple',
-];
 /** City Kit Industrial (prefix 'ind-') */
 export const INDUSTRIAL_MODELS = [
   ...'abcdefghijklmnopqrst'.split('').map((c) => `building-${c}`),
@@ -106,7 +99,6 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
       models.set(prefix + name, gltf.scene);
     });
   CAR_MODELS.forEach((m) => addModel('cars', m));
-  NATURE_MODELS.forEach((m) => addModel('nature', m));
   INDUSTRIAL_MODELS.forEach((m) => addModel('industrial', m, 'ind-'));
   FANTASY_MODELS.forEach((m) => addModel('fantasy', m, 'fan-'));
   RETRO_MODELS.forEach((m) => addModel('retro', m, 'ret-'));

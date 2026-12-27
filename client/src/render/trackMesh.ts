@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mulberry32, onRunwayStrip, WALL_OFFSET, type Track, type TrackTheme } from '@spidi/shared';
 import { getTexture, type TextureName } from './assets';
+import { moving } from './shadows';
 import { waterMaterial } from './water';
 import { bannerTexture, checkerTexture, chevronTexture } from './textures';
 
@@ -188,10 +189,11 @@ export function buildTrackMesh(track: Track): THREE.Group {
     const wall = (height: number, thick: number, tint: [string, string], metres: number) => {
       const t = C(textured ? tint[0] : tint[1]);
       const top = t.clone().multiplyScalar(1.08);
-      group.add(new THREE.Mesh(
+      // too thin for the fixed shadow map: the wall would shade itself in stripes
+      group.add(moving(new THREE.Mesh(
         strip(track, (i) => [[L(i), 0], [L(i), height], [L(i) + side * thick, height], [L(i) + side * thick, 0]], (_i, k) => (k === 1 ? top : t)),
         surface('concrete', metres, true),
-      ));
+      )));
     };
     switch (style.barrier) {
       case 'guardrail':

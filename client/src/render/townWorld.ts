@@ -9,12 +9,13 @@ import {
 import { assetsReady, getModel, getTexture, type TextureName } from './assets';
 import { TownPeople } from './townPeople';
 import { buildingMeshes, variantColors, type BuildingInstance } from './buildingKit';
-import { colored, fallback, instanced, towerGeo, type Variant } from './scenery';
+import { colored, instanced, towerGeo, type Variant } from './scenery';
 import { buildTownAirport, TOWN_AIRPORT_MODELS } from './townAirport';
 import { parkedCars } from './streetCars';
 import { TownLife } from './townLife';
 import { addLighting, THEMES } from './lighting';
-import { applyShadows } from './shadows';
+import { isNature, type NatureModel } from './nature';
+import { applyShadows, fixedShadow, moving } from './shadows';
 import { waterMaterial } from './water';
 
 export interface TownWorld {
@@ -111,8 +112,10 @@ export function ground(tex: TextureName, metres: number, tint: string, plain: st
 }
 
 const TREES: Variant[] = [
-  { model: 'tree_default', geo: fallback.round, scale: 6 },
-  { model: 'tree_oak', geo: fallback.round, scale: 6 },
+  { nature: 'oak', scale: 0.86 },
+  { nature: 'linden', scale: 0.86 },
+  { nature: 'maple', scale: 0.95 },
+  { nature: 'birch', scale: 0.86 },
 ];
 
 function addVariants(group: THREE.Group, variants: Variant[], buckets: THREE.Matrix4[][]) {
@@ -355,7 +358,13 @@ export function getTownWorld(): TownWorld {
   const fallbackBoxes: BuildingInstance[] = [];
   const q = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
   const windmills: typeof town.props = [];
+  const nature = new Map<NatureModel, THREE.Matrix4[]>();
   for (const b of [...town.buildings, ...town.props]) {
+    if (isNature(b.model)) {
+      const m = new THREE.Matrix4().compose(new THREE.Vector3(b.x, 0, b.z), q.setFromAxisAngle(yAxis, b.rot), new THREE.Vector3(b.scale, b.scale, b.scale));
+      nature.set(b.model, [...(nature.get(b.model) ?? []), m]);
+      continue;
+    }
     // terminal, tower, aircraft … of the airfield are drawn by buildTownAirport
     if (TOWN_AIRPORT_MODELS.has(b.model)) continue;
     // the wind turbine is drawn separately so its rotor can turn
@@ -388,6 +397,7 @@ export function getTownWorld(): TownWorld {
     city.add(box);
   }
   addVariants(city, TREES, trees);
+  for (const [model, items] of nature) addVariants(city, [{ nature: model, scale: 1, desert: true }], [items]);
   city.add(buildTownAirport(town));
 
   // the wall around the town and a skyline behind it
@@ -460,10 +470,10 @@ export function getTownWorld(): TownWorld {
   scene.add(city);
 
   scene.add(hospitalDecor(town));
-  const dynamic = new THREE.Group();
+  const dynamic = moving(new THREE.Group());
   scene.add(dynamic);
   const life = new TownLife();
-  scene.add(life.group);
+  scene.add(moving(life.group));
   for (const w of windmills) life.addWindmill(w.model, w.scale, w.x, w.z, w.rot);
   // steam from the cooling towers of the power plant
   const tower = assetsReady() ? getModel('ind-chimney-large') : undefined;
@@ -472,8 +482,9 @@ export function getTownWorld(): TownWorld {
     life.addSteam(p.x, p.z, towerSize.y * p.scale, (Math.max(towerSize.x, towerSize.z) * p.scale) / 2);
   }
   const people = new TownPeople(town);
-  scene.add(people.group);
+  scene.add(moving(people.group));
   applyShadows(scene);
+  fixedShadow(scene, new THREE.Box3(new THREE.Vector3(minX - 40, -5, TOWN_BOUNDS.minZ - 40), new THREE.Vector3(maxX + 40, 70, maxZ + 40)));
   cached = { town, scene, dynamic, life, people };
   return cached;
 }

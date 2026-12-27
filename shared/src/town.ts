@@ -770,7 +770,7 @@ export class TownMap {
     this.addRamp({ x: 530, z: -384, rot: Math.PI / 2, width: O.width, height: 1.7, up: 4, top: 5, down: 9, curve: 'straight' });
     this.addRamp({ x: 632, z: -396, rot: Math.PI, width: O.width, height: 1.3, up: 5, top: 6, down: 6, curve: 'straight' });
     // canyon scenery off the course: red rocks, cacti, logs
-    const deco: [string, number, number][] = [['rock_largeA', 5, 2.4], ['rock_largeB', 5, 2.4], ['rock_largeC', 5, 2.2], ['rock_tallA', 5, 1.6], ['cactus_tall', 4, 0.5], ['cactus_short', 4, 0.5], ['log_stack', 4, 1.6]];
+    const deco: [string, number, number][] = [['rockFlat', 1, 2.4], ['rockRound', 1, 2.4], ['rockWide', 1, 2.2], ['rockTall', 1, 1.6], ['cactusTall', 0.8, 0.5], ['cactusShort', 0.8, 0.5], ['logStack', 0.9, 1.6]];
     let placed = 0;
     for (let k = 0; k < 120 && placed < 26; k++) {
       const x = a.x0 + 4 + rnd() * (a.x1 - a.x0 - 8), z = a.z0 + 4 + rnd() * (a.z1 - a.z0 - 8);

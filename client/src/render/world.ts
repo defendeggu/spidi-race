@@ -5,7 +5,7 @@ import { buildScenery } from './scenery';
 import { buildTerrain } from './terrain';
 import { buildTrackMesh } from './trackMesh';
 import { addLighting, THEMES } from './lighting';
-import { applyShadows } from './shadows';
+import { applyShadows, fixedShadow, moving } from './shadows';
 import { waterMaterial } from './water';
 
 export interface World {
@@ -58,8 +58,11 @@ export function getWorld(trackId: string): World {
     scene.add(water);
   }
 
-  const dynamic = new THREE.Group();
+  const dynamic = moving(new THREE.Group());
   scene.add(dynamic);
+  // everything near the road; the hills further out are too far away to see a shadow
+  const edge = track.def.theme === 'table' ? 20 : 170, ys = Array.from(track.py);
+  fixedShadow(scene, new THREE.Box3(new THREE.Vector3(b.minX - edge, Math.min(...ys) - 15, b.minZ - edge), new THREE.Vector3(b.maxX + edge, Math.max(...ys) + 60, b.maxZ + edge)));
   w = { track, scene, dynamic, sun };
   cache.set(trackId, w);
   return w;

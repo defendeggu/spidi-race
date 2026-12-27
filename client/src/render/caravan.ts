@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import { CARAVAN } from '@spidi/shared';
 import { buildWheel, curve, mergeParts, Parts, rounded, Shell } from './bodywork';
 import { glassMat, lampMat, metalMat, paintMat, plasticMat, rubberMat } from './carPaint';
-import { lowGraphics } from './quality';
-import { applyShadows } from './shadows';
+import { applyShadows, groundPatch } from './shadows';
 
 /**
  * Single-axle touring caravan: white body with a raked front and blue swooshes, A-frame drawbar with a coupler head.
@@ -119,8 +118,7 @@ export class CaravanVisual {
       shade,
     );
     shadow.position.set(0, 0.03, mid);
-    // the sun casts a real one
-    shadow.visible = lowGraphics;
+    groundPatch(shadow, 0.16, 0);
     this.group.add(shadow);
     applyShadows(this.group);
   }

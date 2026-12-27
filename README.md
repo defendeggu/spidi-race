@@ -1,12 +1,12 @@
 # Spidi Race 🏁
 
-![Version](https://img.shields.io/badge/version-2.5.0-ffcc00)
+![Version](https://img.shields.io/badge/version-2.6.0-ffcc00)
 ![Lizenz Code](https://img.shields.io/badge/code-MIT-blue)
 ![Lizenz Assets](https://img.shields.io/badge/assets-CC0-green)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED)
 ![Windows](https://img.shields.io/badge/windows-app-0078D4)
 
-Ein Arcade-Rennspiel für den Browser, als Windows-App oder als Android-App im Geist von 90er-Jahren Arcade Racing Games: Alpenpässe, Küstenstrassen, Stadtkurs, Superspeedway, Offroad-Pisten mit Sprüngen und ein Frühstückstisch im Micro-Machines-Stil, Splitscreen am selben Rechner und Rennen im Heimnetz. Dazu kommt eine offene Übungsstadt, in der Kinder ohne Rennstress das Fahren mit Tastatur oder Gamepad lernen. Gerendert wird mit Three.js, Autos, Menschen und Häuser sind eigene Low-Poly-Modelle, die übrigen Modelle und Texturen stammen aus CC0-Paketen von Kenney und ambientCG.
+Ein Arcade-Rennspiel für den Browser, als Windows-App oder als Android-App im Geist von 90er-Jahren Arcade Racing Games: Alpenpässe, Küstenstrassen, Stadtkurs, Superspeedway, Offroad-Pisten mit Sprüngen und ein Frühstückstisch im Micro-Machines-Stil, Splitscreen am selben Rechner und Rennen im Heimnetz. Dazu kommt eine offene Übungsstadt, in der Kinder ohne Rennstress das Fahren mit Tastatur oder Gamepad lernen. Gerendert wird mit Three.js, Autos, Menschen, Häuser, Bäume und Felsen sind eigene Low-Poly-Modelle, die übrigen Modelle und Texturen stammen aus CC0-Paketen von Kenney und ambientCG.
 
 ![Hauptmenü](docs/menu.jpg)
 
@@ -221,7 +221,7 @@ Die Lautstärke (Aus, Leise, Normal, Laut) lässt sich im Hauptmenü und in der 
 - **Logitech Chillstream:** wie ein PS3-Controller gebaut und gleich belegt (✕ Gas, ○ Bremse, □ Handbremse, Select Kamera, △ Raketensprung bzw. Item). Er braucht keinen Treiber (Linux und Windows), wird in Chrome und Firefox erkannt und zeigt in der Steuerungshilfe die PlayStation-Symbole.
 - Viele Tastaturen erkennen nur eine begrenzte Zahl gleichzeitig gedrückter Tasten. Gehen im Splitscreen Eingaben verloren, hilft ein Gamepad für einen der Spieler an der Tastatur.
 - **Smartphone und Tablet (Touch):** Im Spiel erscheinen Bildschirm-Knöpfe für Spieler 1 – links ein Lenkfeld (Daumen auflegen und seitlich ziehen), rechts **Gas**, **Bremse** und **Drift**, in den Kart-Modi **Item**, oben Kamera und Pause. Am besten quer halten; das Spiel wechselt beim Start in den Vollbildmodus. Auf Touch-Geräten rechnet die Grafik mit geringerer Auflösung und ohne Kantenglättung, damit es flüssig läuft.
-- **Grafik:** Unten im Hauptmenü lässt sich die Grafik auf **Auto**, **Hoch** oder **Niedrig** stellen. Hoch zeigt Sonnenschatten, Wolken, Wellen und Spiegelungen. Niedrig lässt sie weg und rechnet ohne Kantenglättung und mit geringerer Auflösung – hilft auf älteren Laptops. Auto ist auf Handys und Tablets niedrig, sonst hoch. Beim Umschalten lädt die Seite kurz neu. Für Neigungssteuerung bräuchte es HTTPS; sie ist noch nicht eingebaut.
+- **Grafik:** Unten im Hauptmenü lässt sich die Grafik auf **Auto**, **Hoch** oder **Niedrig** stellen. Bäume, Felsen und Häuser werfen in jeder Stufe Schatten. Hoch zeigt dazu bewegte Schatten von Autos und Menschen, Wolken, Wellen und Spiegelungen. Niedrig lässt sie weg und rechnet ohne Kantenglättung und mit geringerer Auflösung – hilft auf älteren Laptops. Auto ist auf Handys und Tablets niedrig, sonst hoch. Beim Umschalten lädt die Seite kurz neu. Für Neigungssteuerung bräuchte es HTTPS; sie ist noch nicht eingebaut.
 
 ## Kart-Rennen mit Items
 
@@ -367,7 +367,6 @@ Alle Modelle und Texturen stehen unter **CC0 (Public Domain)** und liegen in [`c
 | Quelle | Paket | Verwendung |
 |---|---|---|
 | [Kenney](https://kenney.nl/assets/car-kit) | Car Kit | Formel- und Zukunftsrenner (`race`, `race-future`), Karts und Wrackteile. Alle anderen Autos und der Stadtverkehr sind eigene Modelle aus dem Code ([streetCars.ts](client/src/render/streetCars.ts), [bodywork.ts](client/src/render/bodywork.ts)) |
-| [Kenney](https://kenney.nl/assets/nature-kit) | Nature Kit | Bäume, Felsen, Büsche, Kakteen, Klippen, Baumstämme, Pilze, Zelt, Lagerfeuer |
 | [Kenney](https://kenney.nl/assets/city-kit-industrial) | City Kit (Industrial) | Hallen, Fabriken, Wasserturm, Schornsteine, Container, Windrad (Übungsstadt) |
 | [Kenney](https://kenney.nl/assets/fantasy-town-kit) | Fantasy Town Kit | Brunnen, Marktstände und Laternen der Altstadt |
 | [Kenney](https://kenney.nl/assets/retro-urban-kit) | Retro Urban Kit | Parkbänke |
@@ -398,6 +397,7 @@ client/   Vite + Three.js
   src/game.ts   Spielschleife (feste 60 Hz), Splitscreen, Interpolation, Netz-Sync
   src/townGame.ts, townHud.ts, render/townWorld.ts   Übungsfahrt in der Stadt
   src/render/buildingKit.ts   Gebäude der Übungsstadt: Farbvarianten per Shader, Industriehallen, Supermarkt
+  src/render/nature.ts     Bäume, Büsche, Felsen, Kakteen und Lagerplatz (Vorschau: nature-preview.html)
   src/render/ownBuildings.ts  Häuser, Läden und Hochhäuser aus den Grundrissen in shared/src/buildingPlans.ts
   src/androidApp.ts, localBoard.ts   Android-App: Serveradresse, Update, Rangliste auf dem Gerät
   src/render/airportScenery.ts   Flughafen-Kulisse (drei gekreuzte Pisten, Docks, Tower, Hangars, Fracht, Rollwegbrücke, prozedurale Jets, startende Flugzeuge)

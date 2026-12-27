@@ -4,7 +4,8 @@ import { AIRPORT, getTrack, mulberry32, onStrip, WALL_OFFSET, type Area, type St
 import { assetsReady, getModel, getTexture, type TextureName } from './assets';
 import { buildingMeshes, type BuildingInstance } from './buildingKit';
 import { curve } from './bodywork';
-import { colored, fallback, instanced, type Variant } from './scenery';
+import { colored, instanced, type Variant } from './scenery';
+import { moving } from './shadows';
 import { parkedCars } from './streetCars';
 import type { Terrain } from './terrain';
 
@@ -646,7 +647,7 @@ export function departures(group: THREE.Group, list: Departure[]) {
       m.matrixWorld.compose(pos, q, one);
     };
     for (const [geo, mat] of [[body, bodyMat], [livery, planeMaterial(dep.livery)]] as const) {
-      const m = new THREE.Mesh(geo, mat);
+      const m = moving(new THREE.Mesh(geo, mat));
       m.matrixAutoUpdate = false;
       m.matrixWorldAutoUpdate = false;
       m.frustumCulled = false;
@@ -755,10 +756,11 @@ function fence(group: THREE.Group) {
 
 function trees(group: THREE.Group, rand: () => number) {
   const variants: Variant[] = [
-    { model: 'tree_default', geo: fallback.round, scale: 7 },
-    { model: 'tree_oak', geo: fallback.round, scale: 7 },
-    { model: 'tree_pineRoundA', geo: fallback.pine, scale: 7 },
-    { model: 'plant_bushLarge', geo: fallback.round, scale: 7 },
+    { nature: 'linden', scale: 1 },
+    { nature: 'oak', scale: 1 },
+    { nature: 'birch', scale: 1 },
+    { nature: 'spruceWide', scale: 1 },
+    { nature: 'bush', scale: 1 },
   ];
   const buckets: THREE.Matrix4[][] = variants.map(() => []);
   const b = AIRPORT.bounds;

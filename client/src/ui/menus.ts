@@ -25,7 +25,7 @@ export function showMain(app: App, error = '') {
       <button class="big" data-a="board">Rangliste</button>
       <button class="big secondary" data-a="controls">Steuerung</button>
       <button class="big secondary" data-a="credits">Credits</button>
-      <div class="toggle graphics" title="Hoch: mit Schatten, Wolken und Spiegelungen. Niedrig: ohne diese, ohne Kantenglättung und mit geringerer Auflösung – für ältere Laptops und Handys">
+      <div class="toggle graphics" title="Hoch: mit Wolken, Spiegelungen und bewegten Schatten. Niedrig: ohne diese (Bäume und Häuser behalten ihren Schatten), ohne Kantenglättung und mit geringerer Auflösung – für ältere Laptops und Handys">
         <span>Grafik</span>
         ${GRAPHICS.map((g) => html`<button class="${app.prefs.graphics === g.id ? 'sel' : ''}" data-a="gfx" data-id="${g.id}">${g.label}</button>`)}
       </div>
@@ -87,7 +87,7 @@ function showCredits(app: App) {
       <div class="update" id="update"></div>
       <p class="hint">Grafiken (alle ${link('https://creativecommons.org/publicdomain/zero/1.0/', 'CC0')}, Public Domain) – herzlichen Dank an:</p>
       <ul class="credits">
-        <li><b>Kenney</b> (${link('https://kenney.nl', 'kenney.nl')}): Car Kit, Nature Kit, City Kit (Industrial), Fantasy Town Kit, Retro Urban Kit, Mini Skate, Watercraft Kit, Train Kit, Graveyard Kit, Blaster Kit</li>
+        <li><b>Kenney</b> (${link('https://kenney.nl', 'kenney.nl')}): Car Kit, City Kit (Industrial), Fantasy Town Kit, Retro Urban Kit, Mini Skate, Watercraft Kit, Train Kit, Graveyard Kit, Blaster Kit</li>
         <li><b>ambientCG</b> (${link('https://ambientcg.com', 'ambientcg.com')}): Asphalt031, Grass004, Rock064, Snow010A, Ground080, Gravel043, Concrete034, Ground106, Ground037, Ground071, Ground093C, Rock029, Ground097</li>
       </ul>
       <p class="hint">Sounds werden live im Browser synthetisiert. Inspiriert von <i>Need for Speed II: Special Edition</i> (1997).</p>
