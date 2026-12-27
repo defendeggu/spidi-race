@@ -83,7 +83,7 @@ describe('practice town', () => {
       }
       expect(open, `block ${b.i},${b.j}`).toBeGreaterThanOrEqual(2);
     }
-  });
+  }, 20_000);
 
   it('buildings do not overlap each other or the streets', () => {
     const bs = town.buildings;

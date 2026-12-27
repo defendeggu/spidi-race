@@ -1,4 +1,4 @@
-import { formatTime, getCar, type KartState, type Race, type Track } from '@spidi/shared';
+import { formatTime, GATE_PENALTY, getCar, type KartState, type Race, type Track } from '@spidi/shared';
 import { ItemSlot } from './itemSlot';
 import { CAMERA_MODES } from './render/cameras';
 import { hudSize } from './splitLayout';
@@ -38,7 +38,7 @@ class TrackMap {
     g.lineJoin = 'round';
     g.beginPath();
     for (let i = 0; i <= t.n; i += 2) {
-      const k = i % t.n;
+      const k = t.open ? Math.min(i, t.n - 1) : i % t.n;
       const [x, y] = this.toMap(t.px[k], t.pz[k]);
       if (i === 0) g.moveTo(x, y);
       else g.lineTo(x, y);
@@ -50,9 +50,13 @@ class TrackMap {
     g.strokeStyle = 'rgba(255,255,255,0.85)';
     g.lineWidth = 2.5 * f;
     g.stroke();
-    const [sx, sy] = this.toMap(t.px[0], t.pz[0]);
-    g.fillStyle = '#ffcc00';
-    g.fillRect(sx - 3, sy - 3, 6, 6);
+    const mark = (i: number, color: string) => {
+      const [sx, sy] = this.toMap(t.px[i], t.pz[i]);
+      g.fillStyle = color;
+      g.fillRect(sx - 3, sy - 3, 6, 6);
+    };
+    mark(t.indexAt(t.startS), '#ffcc00');
+    if (t.open) mark(t.indexAt(t.startS + t.raceLength), '#ff4040');
   }
 
   private toMap(x: number, z: number): [number, number] {
@@ -118,11 +122,12 @@ export class Hud {
     setHtml(this.root, html`
       <div class="hud-tl">
         <div class="hud-pos"><span data-k="pos">1</span><small>/<span data-k="cnt">1</span></small></div>
-        <div class="hud-lap">RUNDE <span data-k="lap">1/3</span></div>
+        <div class="hud-lap">${track.open ? 'TOR' : 'RUNDE'} <span data-k="lap">1/3</span></div>
         <div class="hud-times">
           <div>ZEIT <span data-k="time">0:00.00</span></div>
-          <div>LETZTE <span data-k="last">--:--.--</span></div>
-          <div>BESTE <span data-k="best">--:--.--</span></div>
+          ${track.open
+            ? html`<div>VERPASST <span data-k="missed">0</span></div><div>HÖHE <span data-k="climb">0 m</span></div>`
+            : html`<div>LETZTE <span data-k="last">--:--.--</span></div><div>BESTE <span data-k="best">--:--.--</span></div>`}
         </div>
       </div>
       <div class="hud-standings" data-k="standings"></div>
@@ -153,11 +158,18 @@ export class Hud {
     const n = race.entries.length;
     this.el.pos.textContent = String(e.position);
     this.el.cnt.textContent = String(n);
-    this.el.lap.textContent = `${race.displayLap(e)}/${race.laps}`;
-    const lapTime = e.finished ? e.lastLap : race.phase === 'countdown' ? 0 : race.time - e.lapStart;
+    const t = race.track;
+    this.el.lap.textContent = t.open ? `${e.nextGate}/${t.gates.length}` : `${race.displayLap(e)}/${race.laps}`;
+    const lapTime = e.finished ? e.lastLap : race.phase === 'countdown' ? 0 : race.time - e.lapStart + e.missed * GATE_PENALTY;
     this.el.time.textContent = formatTime(Math.max(0.0001, lapTime));
-    this.el.last.textContent = formatTime(e.lastLap);
-    this.el.best.textContent = formatTime(e.bestLap);
+    if (t.open) {
+      this.el.missed.textContent = e.missed ? `${e.missed} (+${e.missed * GATE_PENALTY} s)` : '0';
+      const from = t.indexAt(t.startS), at = t.indexAt(t.startS + e.distance);
+      this.el.climb.textContent = `${Math.max(0, Math.round(t.py[at] - t.py[from]))} m`;
+    } else {
+      this.el.last.textContent = formatTime(e.lastLap);
+      this.el.best.textContent = formatTime(e.bestLap);
+    }
     this.el.speed.textContent = String(Math.round(Math.abs(speed) * 3.6));
     this.el.gear.textContent = gear === 0 ? 'R' : String(gear);
     (this.el.rpm as HTMLElement).style.width = `${Math.min(100, (rpm / 7600) * 100)}%`;

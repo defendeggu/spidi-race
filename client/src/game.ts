@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { updateRocketHud } from './rocketHud';
 import {
-  AIDriver, applyNetCar, collideCars, ItemMirror, createCarState, forwardSpeed, getCar, getTrack, gridPosition, idleCar,
+  AIDriver, applyNetCar, collideCars, ItemMirror, createCarState, forwardSpeed, GATE_PENALTY, getCar, getTrack, gridPosition, idleCar,
   ItemWorld, KartBrain, lerp, lerpAngle, NO_INPUT, Race, stepCar, stepKart, SURFACE_PROPS, toNetCar, toNetKart,
   type ItemEvent, type ItemKind, type Surface,
   type CarSpec, type CarState, type NetCar, type ResultRow, type ServerMsg, type Slot, type Track,
@@ -23,7 +23,7 @@ import { viewPan, viewRect, viewVolume } from './splitLayout';
 const STEP = 1 / 60;
 
 function dustColor(surface: Surface) {
-  return { asphalt: '#bbbbbb', dirt: '#a88866', sand: '#d9b88a', mud: '#4a3a2a', water: '#d8ecf4' }[surface];
+  return { asphalt: '#bbbbbb', dirt: '#a88866', sand: '#d9b88a', mud: '#4a3a2a', water: '#d8ecf4', snow: '#f4f8ff' }[surface];
 }
 const INTERP_DELAY = 110;
 
@@ -70,6 +70,9 @@ interface LocalPlayer {
   voice: EngineVoice | null;
   wrongWay: number;
   impactCooldown: number;
+  /** gates missed and section reached so far, to announce changes */
+  missed: number;
+  section: number;
 }
 
 export class Game {
@@ -160,7 +163,7 @@ export class Game {
       const voice = audio.ctx ? new EngineVoice(viewPan(k, views), viewVolume(views), pitch) : null;
       // karts: the driver's big helmet would block the normal chase view; the camper is tall
       const view = viewForSpec(car.spec, car.visual.height, car.spec.class === 'kart');
-      this.players.push({ car, cfg, cam: new ChaseCamera(this.track.def.camera === 'topdown' ? TOPDOWN_MODE : 0, view), hud, voice, wrongWay: 0, impactCooldown: 0 });
+      this.players.push({ car, cfg, cam: new ChaseCamera(this.track.def.camera === 'topdown' ? TOPDOWN_MODE : 0, view), hud, voice, wrongWay: 0, impactCooldown: 0, missed: 0, section: 0 });
     });
     const free = freeView(hudLayer, views);
     if (free) {
@@ -314,7 +317,7 @@ export class Game {
       this.items.events.length = 0;
     }
     if (!this.opts.net) {
-      race.update(dt, (id) => this.cars.find((c) => c.slot.id === id)?.state.s);
+      race.update(dt, (id) => this.cars.find((c) => c.slot.id === id)?.state.s, (id) => this.cars.find((c) => c.slot.id === id)?.state.lat ?? 0);
     } else if (++this.stepCount % 2 === 0) {
       const mine = this.cars.filter((c) => c.simulated);
       const items = this.items;
@@ -351,6 +354,7 @@ export class Game {
       const p = this.track.project(s.x, s.z, s.idx);
       s.idx = p.idx;
       s.s = p.s;
+      s.lat = p.lat;
       c.prev.x = s.x;
       c.prev.y = s.y;
       c.prev.z = s.z;
@@ -409,6 +413,7 @@ export class Game {
       pl.wrongWay = along < -0.2 && this.race.started ? pl.wrongWay + dt : 0;
       const myDots = [...dots.map((d, i) => ({ ...d, self: this.cars[i] === c })), ...shots];
       pl.hud.update(this.race, v, s.gear, s.rpm, myDots, pl.wrongWay > 1.2, dt, this.items?.kart(c.slot.id));
+      this.announce(pl);
       updateRocketHud(pl.hud.root, c.spec, s, pl.cfg);
 
       const rough = s.airborne ? 0 : SURFACE_PROPS[this.track.surfaceAt(s.idx)].rough;
@@ -424,6 +429,22 @@ export class Game {
     // own name tag is hidden for the player looking through that car
     for (const c of this.cars) c.visual.setLabelVisible(!this.players.some((p) => p.car === c) && !c.slot.isAI);
     renderViewports(this.world.scene, views);
+  }
+
+  /** Missed gates and the names of the sections. */
+  private announce(pl: LocalPlayer) {
+    const e = this.race.entry(pl.car.slot.id), sections = this.track.def.sections;
+    if (!e || !this.race.started || e.finished) return;
+    if (e.missed > pl.missed) {
+      pl.hud.flash(`Tor verpasst! +${GATE_PENALTY} s`, 1.8);
+      audio.beep(220, 0.35, 0.2);
+    }
+    pl.missed = e.missed;
+    const next = sections?.[pl.section];
+    if (next && e.distance >= next[0] * this.track.raceLength) {
+      pl.section++;
+      pl.hud.flash(next[1], 2.2);
+    }
   }
 
   /** Sounds, messages and camera shake for what happened with the items. */

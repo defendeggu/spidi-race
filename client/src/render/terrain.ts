@@ -11,8 +11,16 @@ export interface Terrain {
 }
 
 /** terrain beyond the track bounds; the breakfast table ends close to the track */
-const margin = (track: Track) => (track.def.theme === 'table' ? 60 : 750);
-const RES = 230;
+const margin = (track: Track) => (track.def.theme === 'table' ? 60 : track.def.theme === 'snow' ? 550 : 750);
+/** grid cells per side: the steep mountain needs a finer grid */
+const resolution = (track: Track) => (track.def.theme === 'snow' ? 360 : 230);
+
+/** Measured altitude at a point (the edge value outside the grid). */
+function measured(m: NonNullable<Track['def']['heightmap']>, x: number, z: number) {
+  const fx = THREE.MathUtils.clamp((x - m.x0) / m.cell, 0, m.nx - 1.001), fz = THREE.MathUtils.clamp((z - m.z0) / m.cell, 0, m.nz - 1.001);
+  const ix = Math.floor(fx), iz = Math.floor(fz), k = iz * m.nx + ix;
+  return lerp(lerp(m.h[k], m.h[k + 1], fx - ix), lerp(m.h[k + m.nx], m.h[k + m.nx + 1], fx - ix), fz - iz) - m.base;
+}
 
 export function coastline(x: number) {
   return 395 + 25 * Math.sin(x / 130) + 12 * Math.sin(x / 47);
@@ -44,6 +52,9 @@ function naturalHeight(track: Track, x: number, z: number, d: number, hRef: numb
     }
     case 'forest':
       return hRef - 4 + fbm(x * 0.006, z * 0.006, seed, 4) * (10 + Math.min(d, 500) * 0.12);
+    case 'snow':
+      // the real mountain, a little rougher than its 30 m grid
+      return measured(track.def.heightmap!, x, z) + (fbm(x * 0.02, z * 0.02, seed, 3) - 0.5) * 5;
     case 'table':
       return 0;
     case 'airport':
@@ -64,7 +75,7 @@ function terrainBounds(track: Track) {
 
 export function buildTerrain(track: Track): Terrain {
   const b = terrainBounds(track);
-  const MARGIN = margin(track);
+  const MARGIN = margin(track), RES = resolution(track);
   const minX = b.minX - MARGIN, minZ = b.minZ - MARGIN;
   const size = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) + MARGIN * 2;
   const step = size / RES;
@@ -150,6 +161,10 @@ export function buildTerrain(track: Track): Terrain {
         if (y > snowLine && slope < 0.55) mix(pal.l2, 2, smoothstep(snowLine, snowLine + 25, y));
         break;
       }
+      case 'snow':
+        // snow everywhere, bare rock where it is too steep
+        if (slope > 0.24) mix(pal.l1, 1, smoothstep(0.24, 0.4, slope) * 0.9);
+        break;
       case 'coast':
         if (slope > 0.3) mix(pal.l1, 1, smoothstep(0.3, 0.5, slope));
         if (y < 3) mix(pal.l2, 2, smoothstep(3, 0.5, y));
@@ -257,6 +272,12 @@ const THEMES: Record<TrackTheme, { textures: TextureName[]; scale: number[]; tin
     scale: [6, 9, 4, 6],
     tint: P({ base: '#d8fabe', base2: '#c4eca0', l1: '#e8e0b0', l2: '#d8d0c0', deep: '#ffffff', verge: '#dce8c0' }),
     flat: P({ base: '#6f9a46', base2: '#628c3e', l1: '#8a9a52', l2: '#8a8070', deep: '#555555', verge: '#6f9a46' }),
+  },
+  snow: {
+    textures: ['snow', 'rock', 'snow', 'snow'],
+    scale: [11, 13, 10, 6],
+    tint: P({ base: '#ffffff', base2: '#eaf1fa', l1: '#c9c8cc', l2: '#ffffff', deep: '#ffffff', verge: '#ffffff' }),
+    flat: P({ base: '#f1f5fa', base2: '#e2eaf4', l1: '#7d7c80', l2: '#ffffff', deep: '#555555', verge: '#eef3f9' }),
   },
   speedway: {
     textures: ['grass', 'rock', 'sand', 'asphalt'],

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getTown, SEMI_TRUCK } from '@spidi/shared';
+import { CONTAINER_20, CONTAINER_40, getTown, SEMI_TRUCK } from '@spidi/shared';
 import { describe, expect, it } from 'vitest';
 import { PROP_MODELS, isOwnProp, propGeometry } from './props';
 
@@ -45,6 +45,18 @@ describe('ships, cemetery and skate park', () => {
     expect(min.z).toBeGreaterThanOrEqual(-l / 2 - 0.05);
     expect(max.x).toBeLessThan(w / 2 + 0.35);
     expect(max.x).toBeCloseTo(-min.x, 1);
+  });
+
+  it('containers have their real size', () => {
+    for (const [n, [w, l, h]] of [['container-20', CONTAINER_20], ['container-40', CONTAINER_40], ['container-40-spidi', CONTAINER_40]] as const) {
+      const g = propGeometry(n);
+      g.computeBoundingBox();
+      const { min, max } = g.boundingBox!;
+      expect(max.x - min.x, n).toBeCloseTo(w, 1);
+      expect(max.y - min.y, n).toBeCloseTo(h, 1);
+      expect(max.z - min.z, n).toBeCloseTo(l, 0);
+      expect(min.y, n).toBeCloseTo(0, 2);
+    }
   });
 
   it('every ship, grave and skate obstacle of the town has a model that fits its box', () => {

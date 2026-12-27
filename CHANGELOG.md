@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+### Neu
+- **Neue Strecke Lauberhorn** (Offroad, nur Autorennen): die Weltcup-Abfahrt aus Spidi Ski verkehrt herum, vom Ziel bei Wengen 1000 Höhenmeter hinauf zum Starthaus. Linie und Gelände sind echt, im Hintergrund stehen Eiger, Mönch und Jungfrau
+- Die Strecke führt von A nach B statt im Kreis. Man fährt sie einmal und zwischen **Super-G-Toren** hindurch, jedes verpasste Tor kostet 2 Sekunden. Fünf Sprünge, die Namen der Abschnitte erscheinen beim Durchfahren
+
+### Geändert
+- **Container** im Hafen, am Flugplatz und im Fahrerlager des Speedways sind neu gebaut: gerippte Wände, Eckbeschläge, Türen mit Verriegelung, einige mit Aufschrift
+
 ## [2.10.0] – 2026-12-27
 
 ### Neu

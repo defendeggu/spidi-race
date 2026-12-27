@@ -1,12 +1,13 @@
 import type * as THREE from 'three';
 import { Mass } from './buildingParts';
 import { CHURCHYARD } from './churchyard';
+import { CONTAINERS } from './containers';
 import { LORRY } from './lorry';
 import { SHIPS } from './ships';
 import { SKATE_PARK } from './skatePark';
 
-/** Our own ships, cemetery, skate park and lorry, by model name. */
-const PROPS: Record<string, (m: Mass) => void> = { ...SHIPS, ...CHURCHYARD, ...SKATE_PARK, ...LORRY };
+/** Our own ships, cemetery, skate park, lorry and containers, by model name. */
+const PROPS: Record<string, (m: Mass) => void> = { ...SHIPS, ...CHURCHYARD, ...SKATE_PARK, ...LORRY, ...CONTAINERS };
 export const PROP_MODELS = Object.keys(PROPS);
 export const isOwnProp = (model: string) => model in PROPS;
 

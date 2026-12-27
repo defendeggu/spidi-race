@@ -21,16 +21,17 @@ export function showResults(app: App, results: ResultRow[], ranks?: Record<strin
   const game = app.game instanceof Game ? app.game : null;
   // kart races have their own boards ('kart:<track>')
   const trackId = (game?.items ? KART_PREFIX : '') + (game?.track.def.id ?? app.prefs.trackId);
+  const open = !!game?.track.open;
   const myIds = new Set(game ? game.race.entries.filter((e) => !e.isAI && (!online || e.ownerId === app.net!.clientId)).map((e) => e.id) : []);
   const rows = results.map((r) => html`
     <tr class="${myIds.has(r.id) ? 'me' : ''}">
       <td>${r.position}</td><td>${r.name}${r.isAI ? html` <small>KI</small>` : ''}</td><td>${getCar(r.carId).name}</td>
-      <td>${r.finished ? formatTime(r.time) : html`<small>${r.lapsDone} Rd.</small>`}</td><td>${formatTime(r.bestLap)}</td>
+      <td>${r.finished ? formatTime(r.time) : html`<small>${open ? 'unterwegs' : html`${r.lapsDone} Rd.`}</small>`}</td><td>${open ? r.missed : formatTime(r.bestLap)}</td>
     </tr>`);
   app.setScreen('results', html`
     <div class="menu panel overlay">
       <h2>Ergebnis</h2>
-      <table class="results"><tr><th>#</th><th>Fahrer</th><th>Auto</th><th>Zeit</th><th>Beste Runde</th></tr>${rows}</table>
+      <table class="results"><tr><th>#</th><th>Fahrer</th><th>Auto</th><th>Zeit</th><th>${open ? 'Tore verpasst' : 'Beste Runde'}</th></tr>${rows}</table>
       <div class="lb-info" id="lb-info"></div>
       <div class="row">
         ${online ? html`<button class="go" data-a="lobby">Zurück zur Lobby</button>` : html`<button class="go" data-a="again">Nochmal</button>`}
@@ -58,7 +59,7 @@ export function showResults(app: App, results: ResultRow[], ranks?: Record<strin
     if (!el) return;
     const kt = kartBoardTrack(trackId);
     const trackName = kt ? `${kt.name} (Kart)` : TRACK_DEFS.find((t) => t.id === trackId)?.name ?? trackId;
-    const lines = mine.filter((_, i) => rk[i] > 0).map((r) => html`🏆 <b>${r.name}</b>: Platz ${rk[mine.indexOf(r)]} der Rundenrekorde auf ${trackName}<br />`);
+    const lines = mine.filter((_, i) => rk[i] > 0).map((r) => html`🏆 <b>${r.name}</b>: Platz ${rk[mine.indexOf(r)]} der ${open ? 'Bestzeiten' : 'Rundenrekorde'} auf ${trackName}<br />`);
     setHtml(el, html`${lines}`);
   };
   const known = ranks;
@@ -96,6 +97,9 @@ export function showLeaderboard(app: App, view: BoardView, back: () => void, ent
   }
   const town = townBoard(view.trackId);
   const kart = !!kartBoardTrack(view.trackId);
+  // from A to B a race is one single run: only its time counts
+  const open = !!TRACK_DEFS.find((t) => t.id === view.trackId)?.open;
+  if (open) view.sort = 'bestLap';
   // town boards: total time for a fixed number of goals
   if (town) view.sort = 'time';
   const onTrack = entries.filter((e) => e.trackId === view.trackId);
@@ -127,7 +131,7 @@ export function showLeaderboard(app: App, view: BoardView, back: () => void, ent
           .map((t) => html`<button class="${t.id === view.trackId ? 'sel' : ''}" data-a="track" data-id="${t.id}">${t.name}</button>`)}
       </div>
       <div class="opts">
-        ${town ? '' : html`<label>Wertung
+        ${town || open ? '' : html`<label>Wertung
           <select data-a="sort">
             <option value="bestLap" ${sel(view.sort === 'bestLap')}>Beste Runde</option>
             <option value="time" ${sel(view.sort === 'time')}>Rennzeit</option>
@@ -137,7 +141,7 @@ export function showLeaderboard(app: App, view: BoardView, back: () => void, ent
         <span class="hint">${onTrack.length} ${town ? (onTrack.length === 1 ? 'Fahrt' : 'Fahrten') : 'Rennen'} gespeichert</span>
       </div>
       ${ranked.length
-        ? html`<div class="board-wrap"><table class="results board"><tr><th>#</th><th>Fahrer</th><th>Auto</th><th>${town ? 'Schnellstes Ziel' : 'Beste Runde'}</th><th>${town ? 'Zeit' : 'Rennzeit'}</th><th>Modus</th><th>Datum</th></tr>${rows}</table></div>`
+        ? html`<div class="board-wrap"><table class="results board"><tr><th>#</th><th>Fahrer</th><th>Auto</th><th>${town ? 'Schnellstes Ziel' : open ? 'Bestzeit' : 'Beste Runde'}</th><th>${town ? 'Zeit' : 'Rennzeit'}</th><th>Modus</th><th>Datum</th></tr>${rows}</table></div>`
         : html`<p class="hint">${town ? `Noch keine Zeiten für ${view.laps} ${town.unit} – fahr die erste!` : 'Noch keine Zeiten auf dieser Strecke – fahr die erste!'}</p>`}
       <div class="row"><button data-a="back">Zurück</button></div>
     </div>`);

@@ -90,6 +90,7 @@ function showCredits(app: App) {
         <li><b>Kenney</b> (${link('https://kenney.nl', 'kenney.nl')}): Car Kit, Fantasy Town Kit, Retro Urban Kit, Blaster Kit</li>
         <li><b>ambientCG</b> (${link('https://ambientcg.com', 'ambientcg.com')}): Asphalt031, Grass004, Rock064, Snow010A, Ground080, Gravel043, Concrete034, Ground106, Ground037, Ground071, Ground093C, Rock029, Ground097</li>
       </ul>
+      <p class="hint"><b>Lauberhorn</b> – Linie: © ${link('https://www.openstreetmap.org/copyright', 'OpenStreetMap-Mitwirkende')} (ODbL), Höhen: ${link('https://www.swisstopo.admin.ch/de/hoehenmodell-swissalti3d', 'swisstopo, swissALTI3D')}</p>
       <p class="hint">Sounds werden live im Browser synthetisiert. Inspiriert von <i>Need for Speed II: Special Edition</i> (1997).</p>
       <div class="row"><button data-a="back">Zurück</button></div>
     </div>`);

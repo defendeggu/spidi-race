@@ -6,6 +6,7 @@ import { buildAirportScenery } from './airportScenery';
 import { buildingMeshes, variantColors } from './buildingKit';
 import { isPlant, natureGeometry, type NatureModel } from './nature';
 import { lowGraphics, shaderTime } from './quality';
+import { snowScenery } from './snowTrack';
 import { coastline, type Terrain } from './terrain';
 import { tiles } from './tiles';
 
@@ -53,6 +54,8 @@ export interface Variant {
   nature?: NatureModel;
   /** rocks of red sandstone */
   desert?: boolean;
+  /** covered with snow */
+  snow?: boolean;
   model?: string;
   geo?: () => THREE.BufferGeometry;
   /** scale applied to the Kenney model (its units are ~1 m) */
@@ -67,6 +70,7 @@ export interface Variant {
 export const kitHouse = (model: string, scale: number, wall: string, roof: string, radius?: number): Variant =>
   ({ model, scale, kit: true, radius, geo: () => fallback.house(wall, roof) });
 
+const SNOW_ROOF = new THREE.Color('#eef3f8');
 let kitSeed = 0;
 
 /** Leaves sway gently in the wind: the higher above the ground, the more (metres). */
@@ -112,7 +116,7 @@ function instancedTile(variant: Variant, matrices: THREE.Matrix4[]): THREE.Objec
   const scaleM = new THREE.Matrix4().makeScale(variant.scale, variant.scale, variant.scale);
   if (variant.nature) {
     const plant = isPlant(variant.nature), tmp = new THREE.Matrix4();
-    const im = new THREE.InstancedMesh(natureGeometry(variant.nature, variant.desert), plant ? plantMat : stoneMat, matrices.length);
+    const im = new THREE.InstancedMesh(natureGeometry(variant.nature, variant.desert, variant.snow), plant ? plantMat : stoneMat, matrices.length);
     matrices.forEach((m, i) => im.setMatrixAt(i, tmp.copy(m).multiply(scaleM)));
     if (plant) matrices.forEach((m, i) => im.setColorAt(i, SHADES[Math.abs(Math.round(m.elements[12] * 7 + m.elements[14] * 3)) % SHADES.length]));
     im.computeBoundingSphere();
@@ -125,6 +129,7 @@ function instancedTile(variant: Variant, matrices: THREE.Matrix4[]): THREE.Objec
     const items = matrices.map((m) => ({
       matrix: m.clone().multiply(scaleM),
       ...variantColors({ model: variant.model, variant: kitSeed++ % BUILDING_VARIANTS } as Building),
+      ...(variant.snow ? { roof: SNOW_ROOF } : {}),
     }));
     return buildingMeshes(variant.model, items);
   }
@@ -212,6 +217,8 @@ export function buildScenery(track: Track, terrain: Terrain): THREE.Group {
     group.add(speedwayScenery(track, terrain));
   } else if (track.def.theme === 'airport') {
     group.add(buildAirportScenery(track, terrain));
+  } else if (track.def.theme === 'snow') {
+    group.add(snowScenery(track, terrain));
   } else if (track.def.theme === 'alpine') {
     const pines: Variant[] = [
       { nature: 'spruceTall', scale: 1 },

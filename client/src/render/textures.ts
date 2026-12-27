@@ -43,6 +43,43 @@ export function bannerTexture(text: string, sub: string) {
   });
 }
 
+/** Safety net: a mesh with a stronger rope along top and bottom, transparent in between. */
+export function netTexture() {
+  const t = canvasTexture(128, 128, (g) => {
+    g.fillStyle = 'rgba(214, 40, 40, 0.28)';
+    g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = 'rgba(200, 30, 34, 0.95)';
+    g.lineWidth = 5;
+    for (let k = 0; k <= 128; k += 32) {
+      g.beginPath();
+      g.moveTo(k, 0);
+      g.lineTo(k, 128);
+      g.moveTo(0, k);
+      g.lineTo(128, k);
+      g.stroke();
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+export function gateSignTexture(penalty: number) {
+  return canvasTexture(512, 256, (g) => {
+    g.fillStyle = '#0b1236';
+    g.fillRect(0, 0, 512, 256);
+    g.strokeStyle = '#ffcc00';
+    g.lineWidth = 10;
+    g.strokeRect(8, 8, 496, 240);
+    g.textAlign = 'center';
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 54px Arial, sans-serif';
+    g.fillText('DURCH DIE TORE', 256, 100);
+    g.fillStyle = '#ffcc00';
+    g.font = 'bold 50px Arial, sans-serif';
+    g.fillText(`verpasst: +${penalty} s`, 256, 190);
+  });
+}
+
 export function chevronTexture() {
   return canvasTexture(128, 96, (g) => {
     g.fillStyle = '#ffd200';

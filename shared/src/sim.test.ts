@@ -18,7 +18,7 @@ describe('track', () => {
         const p = t.pointAt(s, 3);
         const pr = t.project(p.x, p.z);
         const ds = Math.abs(pr.s - s);
-        expect(Math.min(ds, t.length - ds)).toBeLessThan(0.5);
+        expect(t.open ? ds : Math.min(ds, t.length - ds)).toBeLessThan(0.5);
         expect(pr.lat).toBeCloseTo(3, 1);
       }
     });
@@ -147,7 +147,7 @@ describe('offroad', () => {
     const roki = getCar('roki'), raider = getCar('raider');
     for (const k of ['topSpeed', 'accel', 'brake', 'grip', 'steer', 'wheelbase', 'gears', 'mass'] as const) expect(roki[k], k).toBe(raider[k]);
     expect(roki.rocket).toBe(true);
-    expect(TRACK_DEFS.filter((d) => d.class === 'offroad').map((d) => d.id)).toEqual(['canyon', 'waldtrail']);
+    expect(TRACK_DEFS.filter((d) => d.class === 'offroad').map((d) => d.id)).toEqual(['canyon', 'waldtrail', 'lauberhorn']);
     expect(TRACK_DEFS.filter((d) => d.class === 'micro').map((d) => d.id)).toEqual(['fruehstueck']);
   });
 });
@@ -178,13 +178,14 @@ describe('race with AI drivers', () => {
           for (let i = 0; i < states.length; i++)
             for (let j = i + 1; j < states.length; j++) collideCars(states[i], states[j], 1400, 1400);
         }
-        race.update(DT, (id) => states.find((s) => s.id === id)!.s);
+        race.update(DT, (id) => states.find((s) => s.id === id)!.s, (id) => states.find((s) => s.id === id)!.lat);
         steps++;
       }
       const res = race.results();
       const avgLap = res.reduce((s, r) => s + r.bestLap, 0) / res.length;
       console.log(`${def.id}: length ${t.length.toFixed(0)} m, winner ${res[0].time.toFixed(1)} s, avg best lap ${avgLap.toFixed(1)} s, longest flight ${maxAir.toFixed(2)} s`);
       expect(res.every((r) => r.finished)).toBe(true);
+      if (t.gates.length) expect(res.filter((r) => r.missed > 2), JSON.stringify(res.map((r) => r.missed))).toEqual([]);
       // road tracks have no jumps: at most tiny hops over crests
       if (!def.jumps) expect(maxAir).toBeLessThan(0.3);
       else expect(maxAir).toBeGreaterThan(0.6);

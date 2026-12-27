@@ -1,6 +1,6 @@
 import { clamp, lerp } from './math';
 
-export type TrackTheme = 'alpine' | 'coast' | 'city' | 'speedway' | 'desert' | 'forest' | 'table' | 'airport';
+export type TrackTheme = 'alpine' | 'coast' | 'city' | 'speedway' | 'desert' | 'forest' | 'table' | 'airport' | 'snow';
 /** 'race' = car race (single, splitscreen, network), 'kart' = kart race with items */
 export type TrackMode = 'race' | 'kart';
 /**
@@ -8,8 +8,8 @@ export type TrackMode = 'race' | 'kart';
  * (no race track has these classes)
  */
 export type CarClass = 'road' | 'offroad' | 'micro' | 'town' | 'kart';
-export type Surface = 'asphalt' | 'dirt' | 'sand' | 'mud' | 'water';
-export const SURFACES: Surface[] = ['asphalt', 'dirt', 'sand', 'mud', 'water'];
+export type Surface = 'asphalt' | 'dirt' | 'sand' | 'mud' | 'water' | 'snow';
+export const SURFACES: Surface[] = ['asphalt', 'dirt', 'sand', 'mud', 'water', 'snow'];
 
 /** Grip factor, rolling drag (per m/s) and visual roughness of each surface. */
 export const SURFACE_PROPS: Record<Surface, { grip: number; drag: number; rough: number }> = {
@@ -18,6 +18,8 @@ export const SURFACE_PROPS: Record<Surface, { grip: number; drag: number; rough:
   sand: { grip: 0.72, drag: 0.07, rough: 0.5 },
   mud: { grip: 0.55, drag: 0.24, rough: 0.9 },
   water: { grip: 0.6, drag: 0.24, rough: 0.4 },
+  // groomed piste: slippery, but it rolls well
+  snow: { grip: 0.66, drag: 0.02, rough: 0.3 },
 };
 
 /**
@@ -40,7 +42,7 @@ export interface TrackDef {
   theme: TrackTheme;
   /** default road width in metres */
   width: number;
-  /** closed loop of control points: [x, z, height, width?] */
+  /** closed loop (or, with `open`, a line) of control points: [x, z, height, width?] */
   points: number[][];
   /** avalanche galleries: [fromU, toU, side] with U in control-point units, side = mountain side (-1 left / +1 right) */
   galleries?: number[][];
@@ -61,6 +63,24 @@ export interface TrackDef {
    * micro ones in the kart race.
    */
   modes?: TrackMode[];
+  /** from A to B instead of a loop: start and finish line in control-point units, driven once */
+  open?: { start: number; finish: number };
+  /** super-G gates on an open track: first one and spacing in metres from the start, half the opening */
+  gates?: { first: number; every: number; halfWidth: number };
+  /** names of the sections: [fraction of the race distance where it begins, name] */
+  sections?: [number, string][];
+  /** measured altitudes of the landscape on a grid; `base` metres are subtracted */
+  heightmap?: { x0: number; z0: number; cell: number; nx: number; nz: number; h: number[]; base: number };
+}
+
+/** A gate to drive through. */
+export interface Gate {
+  /** arc length on the track */
+  s: number;
+  idx: number;
+  /** lateral offset of its middle and half its width */
+  lat: number;
+  halfWidth: number;
 }
 
 export interface Projection {
@@ -104,13 +124,14 @@ function centripetal(p0: number[], p1: number[], p2: number[], p3: number[], t: 
   }
 }
 
-function smoothCircular(a: Float64Array, radius: number, passes: number) {
+/** Moving average, around the loop or (open) up to the ends. */
+function smoothAlong(a: Float64Array, radius: number, passes: number, open: boolean) {
   const n = a.length;
   const tmp = new Float64Array(n);
   for (let p = 0; p < passes; p++) {
     for (let i = 0; i < n; i++) {
       let sum = 0;
-      for (let k = -radius; k <= radius; k++) sum += a[(i + k + n) % n];
+      for (let k = -radius; k <= radius; k++) sum += a[open ? clamp(i + k, 0, n - 1) : (i + k + n) % n];
       tmp[i] = sum / (radius * 2 + 1);
     }
     a.set(tmp);
@@ -118,14 +139,21 @@ function smoothCircular(a: Float64Array, radius: number, passes: number) {
 }
 
 /**
- * A closed race track: centripetal Catmull-Rom spline through the control points,
+ * A race track, a closed loop or an open line: centripetal Catmull-Rom spline through the control points,
  * resampled at equal arc length (~2 m) in the horizontal plane.
  */
 export class Track {
   readonly def: TrackDef;
   readonly n: number;
   readonly ds: number;
+  /** length of the whole line (closed: one lap) */
   readonly length: number;
+  /** from A to B: the samples do not wrap around */
+  readonly open: boolean;
+  /** arc length of the start line, and distance from there to the finish (closed: one lap) */
+  readonly startS: number;
+  readonly raceLength: number;
+  readonly gates: Gate[] = [];
   readonly px: Float64Array;
   readonly py: Float64Array;
   readonly pz: Float64Array;
@@ -149,27 +177,37 @@ export class Track {
     this.def = def;
     const P = def.points.map((p) => [p[0], p[1], p[2]]);
     const m = P.length;
+    const open = (this.open = !!def.open);
     const SUB = 64;
+    // the open line ends at its last control point
+    const ctrl = (i: number) => {
+      if (!open) return P[(i + m) % m];
+      if (i < 0) return P[0].map((v, k) => 2 * v - P[1][k]);
+      return i < m ? P[i] : P[m - 1].map((v, k) => 2 * v - P[m - 2][k]);
+    };
     const dx: number[] = [], dz: number[] = [], dh: number[] = [], du: number[] = [];
     const tmp = [0, 0, 0];
-    for (let i = 0; i < m; i++) {
-      for (let k = 0; k < SUB; k++) {
-        centripetal(P[(i - 1 + m) % m], P[i], P[(i + 1) % m], P[(i + 2) % m], k / SUB, tmp);
+    for (let i = 0; i < (open ? m - 1 : m); i++) {
+      for (let k = 0; k < (open && i === m - 2 ? SUB + 1 : SUB); k++) {
+        centripetal(ctrl(i - 1), ctrl(i), ctrl(i + 1), ctrl(i + 2), k / SUB, tmp);
         dx.push(tmp[0]);
         dz.push(tmp[1]);
         dh.push(tmp[2]);
         du.push(i + k / SUB);
       }
     }
-    const D = dx.length;
+    const D = open ? dx.length - 1 : dx.length;
+    const wrap = dx.length;
     const cum = new Float64Array(D + 1);
     for (let j = 0; j < D; j++) {
-      const k = (j + 1) % D;
+      const k = (j + 1) % wrap;
       cum[j + 1] = cum[j] + Math.hypot(dx[k] - dx[j], dz[k] - dz[j]);
     }
     this.length = cum[D];
-    const n = (this.n = Math.round(this.length / SPACING));
-    this.ds = this.length / n;
+    // an open line has one sample more than it has segments
+    const segments = Math.round(this.length / SPACING);
+    const n = (this.n = open ? segments + 1 : segments);
+    this.ds = this.length / segments;
 
     const alloc = () => new Float64Array(n);
     this.px = alloc(); this.py = alloc(); this.pz = alloc();
@@ -183,9 +221,9 @@ export class Track {
     let seg = 0;
     for (let j = 0; j < n; j++) {
       const s = j * this.ds;
-      while (cum[seg + 1] < s) seg++;
+      while (seg < D - 1 && cum[seg + 1] < s) seg++;
       const f = (s - cum[seg]) / (cum[seg + 1] - cum[seg] || 1);
-      const a = seg, b = (seg + 1) % D;
+      const a = seg, b = (seg + 1) % wrap;
       this.px[j] = lerp(dx[a], dx[b], f);
       this.pz[j] = lerp(dz[a], dz[b], f);
       this.py[j] = lerp(dh[a], dh[b], f);
@@ -195,13 +233,13 @@ export class Track {
     for (let j = 0; j < n; j++) {
       const i0 = Math.floor(u[j]) % m;
       const w0 = def.points[i0][3] ?? def.width;
-      const w1 = def.points[(i0 + 1) % m][3] ?? def.width;
+      const w1 = def.points[open ? Math.min(i0 + 1, m - 1) : (i0 + 1) % m][3] ?? def.width;
       this.hw[j] = lerp(w0, w1, u[j] - Math.floor(u[j])) / 2;
       for (const g of def.galleries ?? []) if (u[j] >= g[0] && u[j] <= g[1]) this.gallery[j] = g[2] >= 0 ? 1 : -1;
       this.surface[j] = SURFACES.indexOf(def.surface ?? 'asphalt');
       for (const [a, b, sf] of def.surfaces ?? []) if (u[j] >= a && u[j] <= b) this.surface[j] = SURFACES.indexOf(sf);
     }
-    smoothCircular(this.py, 2, 3);
+    smoothAlong(this.py, 2, 3, open);
     // jumps are added after smoothing so the kicker lip stays sharp
     for (const jd of def.jumps ?? []) {
       let start = 0;
@@ -218,26 +256,27 @@ export class Track {
       }
     }
     for (let j = 0; j < n; j++) this.py[j] += this.jumpH[j];
-    smoothCircular(this.hw, 3, 2);
+    smoothAlong(this.hw, 3, 2, open);
+    const prev = (j: number) => (open ? Math.max(0, j - 1) : (j - 1 + n) % n), next = (j: number) => this.next(j);
 
     for (let j = 0; j < n; j++) {
-      const a = (j - 1 + n) % n, b = (j + 1) % n;
+      const a = prev(j), b = next(j);
       const tx = this.px[b] - this.px[a], tz = this.pz[b] - this.pz[a];
       const l = Math.hypot(tx, tz) || 1;
       this.tx[j] = tx / l;
       this.tz[j] = tz / l;
       this.rx[j] = -this.tz[j];
       this.rz[j] = this.tx[j];
-      this.grade[j] = (this.py[b] - this.py[a]) / (2 * this.ds);
+      this.grade[j] = (this.py[b] - this.py[a]) / (open && (j === 0 || j === n - 1) ? this.ds : 2 * this.ds);
     }
     for (let j = 0; j < n; j++) {
-      const a = (j - 1 + n) % n, b = (j + 1) % n;
+      const a = prev(j), b = next(j);
       this.curv[j] = ((this.tx[b] - this.tx[a]) * this.rx[j] + (this.tz[b] - this.tz[a]) * this.rz[j]) / (2 * this.ds);
     }
-    smoothCircular(this.curv, 3, 2);
+    smoothAlong(this.curv, 3, 2, open);
     const bk = def.banking ?? { gain: 4, max: 0.08 };
     for (let j = 0; j < n; j++) this.bank[j] = clamp(-this.curv[j] * bk.gain, -bk.max, bk.max);
-    smoothCircular(this.bank, 4, 2);
+    smoothAlong(this.bank, 4, 2, open);
 
     const bd = this.bounds;
     for (let j = 0; j < n; j++) {
@@ -245,6 +284,38 @@ export class Track {
       bd.minZ = Math.min(bd.minZ, this.pz[j]); bd.maxZ = Math.max(bd.maxZ, this.pz[j]);
       bd.minY = Math.min(bd.minY, this.py[j]); bd.maxY = Math.max(bd.maxY, this.py[j]);
     }
+
+    const lineAt = (at: number) => this.ds * Math.max(0, u.findIndex((v) => v >= at));
+    this.startS = def.open ? lineAt(def.open.start) : 0;
+    this.raceLength = def.open ? lineAt(def.open.finish) - this.startS : this.length;
+    if (def.gates) this.placeGates(def.gates);
+  }
+
+  /** Gates alternate from side to side, in bends they stand on the inside; none on a jump. */
+  private placeGates({ first, every, halfWidth }: NonNullable<TrackDef['gates']>) {
+    let side = 1;
+    for (let d = first; d < this.raceLength - 60; d += every) {
+      let idx = this.indexAt(this.startS + d);
+      const nearJump = (i: number) => [-45, -35, -25, -15, -8, 0, 8].some((k) => this.jumpH[clamp(i + k, 0, this.n - 1)] !== 0);
+      while (nearJump(idx) && idx < this.n - 1) idx++;
+      const k = this.curv[idx];
+      side = Math.abs(k) > 0.008 ? Math.sign(k) : -side;
+      const lat = side * (this.hw[idx] - halfWidth - 1) * 0.8;
+      this.gates.push({ s: idx * this.ds, idx, lat, halfWidth });
+      d = Math.max(d, idx * this.ds - this.startS);
+    }
+  }
+
+  /** The sample after i (the last one of an open line is its own neighbour). */
+  next(i: number) {
+    return i + 1 < this.n ? i + 1 : this.open ? this.n - 1 : 0;
+  }
+
+  /** Sample at arc length s (closed: any number of laps on or back; open: the nearest end). */
+  indexAt(s: number) {
+    if (this.open) return clamp(Math.floor(s / this.ds), 0, this.n - 1);
+    const L = this.length;
+    return Math.floor((((s % L) + L) % L) / this.ds) % this.n;
   }
 
   surfaceAt(i: number): Surface {
@@ -273,8 +344,9 @@ export class Track {
     const start = hint < 0 ? 0 : hint - SEARCH_WINDOW;
     let best = 0, bestT = 0, bestD = Infinity;
     for (let k = 0; k < count; k++) {
+      if (this.open && (start + k < 0 || start + k > n - 2)) continue;
       const i = (((start + k) % n) + n) % n;
-      const j = i + 1 === n ? 0 : i + 1;
+      const j = this.next(i);
       const ax = this.px[i], az = this.pz[i];
       const bx = this.px[j] - ax, bz = this.pz[j] - az;
       const t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz), 0, 1);
@@ -290,7 +362,7 @@ export class Track {
   }
 
   private frame(i: number, t: number, x: number, z: number): Projection {
-    const j = i + 1 === this.n ? 0 : i + 1;
+    const j = this.next(i);
     const cx = lerp(this.px[i], this.px[j], t), cz = lerp(this.pz[i], this.pz[j], t);
     let rx = lerp(this.rx[i], this.rx[j], t), rz = lerp(this.rz[i], this.rz[j], t);
     const l = Math.hypot(rx, rz) || 1;
@@ -314,11 +386,11 @@ export class Track {
   /** World position at arc length s and lateral offset lat. */
   pointAt(s: number, lat = 0): TrackPoint {
     const L = this.length;
-    s = ((s % L) + L) % L;
+    s = this.open ? clamp(s, 0, L) : ((s % L) + L) % L;
     const f = s / this.ds;
-    const i = Math.floor(f) % this.n;
-    const t = f - Math.floor(f);
-    const j = i + 1 === this.n ? 0 : i + 1;
+    const i = this.open ? Math.min(Math.floor(f), this.n - 2) : Math.floor(f) % this.n;
+    const t = this.open ? f - i : f - Math.floor(f);
+    const j = this.next(i);
     const rx = lerp(this.rx[i], this.rx[j], t), rz = lerp(this.rz[i], this.rz[j], t);
     const x = lerp(this.px[i], this.px[j], t) + rx * lat;
     const z = lerp(this.pz[i], this.pz[j], t) + rz * lat;
@@ -339,11 +411,11 @@ export class Track {
   }
 }
 
-/** Starting grid position for slot k (0 = pole). */
+/** Starting grid position for slot k (0 = pole); its `s` counts from the start line and is negative. */
 export function gridPosition(track: Track, slot: number) {
   const row = Math.floor(slot / 2);
   const side = slot % 2 === 0 ? -1 : 1;
   const s = -12 - row * 9 - (slot % 2) * 3;
-  const p = track.pointAt(s, side * track.hw[0] * 0.45);
+  const p = track.pointAt(track.startS + s, side * track.hw[track.indexAt(track.startS)] * 0.45);
   return { ...p, s };
 }

@@ -28,6 +28,11 @@ export function getWorld(trackId: string): World {
   const b = track.bounds;
   dome.position.set((b.minX + b.maxX) / 2, 0, (b.minZ + b.maxZ) / 2);
 
+  if (track.open) {
+    // so much height difference that a fixed sky would tilt the horizon: it moves along with each camera
+    dome.onBeforeRender = (_r, _s, camera) => dome.matrixWorld.setPosition(new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld));
+  }
+
   const terrain = buildTerrain(track);
   const road = buildTrackMesh(track);
   applyShadows(road);

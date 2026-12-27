@@ -122,6 +122,11 @@ export function stepRocket(c: CarState, spec: CarSpec, inp: CarInput, dt: number
 /** the ground must fall away this much below the ballistic path before the car takes off */
 const TAKEOFF_TOLERANCE = 0.03;
 
+/** Grip factor of the surface at sample i for this car. */
+export function surfaceGrip(spec: CarSpec, track: Track, i: number) {
+  return surfaceFor(spec, track, i).grip;
+}
+
 /** Grip factor and rolling drag of the surface for this car (offroad cars suffer only half the penalty). */
 function surfaceFor(spec: CarSpec, track: Track, i: number) {
   const sp = SURFACE_PROPS[track.surfaceAt(i)];
@@ -243,11 +248,14 @@ export function stepCar(c: CarState, spec: CarSpec, inp: CarInput, track: Track,
     c.lat = sgn * wall;
     const vn = c.vx * p.rx + c.vz * p.rz;
     if (vn * sgn > 0) {
+      const before = Math.hypot(c.vx, c.vz);
       c.vx -= p.rx * vn * 1.3;
       c.vz -= p.rz * vn * 1.3;
       const scrape = 1 - Math.min(0.35, Math.abs(vn) * 0.022);
       c.vx *= scrape;
       c.vz *= scrape;
+      // on a slope the climbing speed is lost too, or the car would shoot straight up
+      if (!c.airborne) c.vy *= Math.min(1, Math.hypot(c.vx, c.vz) / before);
       c.impact = Math.abs(vn);
       // turn the car a bit along the barrier so it does not get stuck
       const fwdAlong = fx * p.tx + fz * p.tz;
@@ -255,7 +263,32 @@ export function stepCar(c: CarState, spec: CarSpec, inp: CarInput, track: Track,
       c.heading = wrapAngle(c.heading + wrapAngle(target - c.heading) * Math.min(0.35, Math.abs(vn) * 0.04));
     }
   }
+  if (track.open) {
+    // nets across both ends of an open track
+    const last = track.n - 1, e = c.idx < 3 ? 0 : c.idx > last - 4 ? last : -1;
+    if (e >= 0) {
+      const out = e === 0 ? -1 : 1, tx = track.tx[e] * out, tz = track.tz[e] * out;
+      const over = (c.x - track.px[e]) * tx + (c.z - track.pz[e]) * tz + 3;
+      if (over > 0) {
+        c.x -= tx * over;
+        c.z -= tz * over;
+        const vn = c.vx * tx + c.vz * tz;
+        if (vn > 0) {
+          c.vx -= tx * vn * 1.2;
+          c.vz -= tz * vn * 1.2;
+          c.impact = Math.max(c.impact, vn);
+        }
+      }
+    }
+  }
   updateVertical(c, p.y, dt, track.carClass === 'offroad');
+  if (track.open && !c.airborne) {
+    // on the inside of a bend the nearest point of the middle line skips ahead, on a steep slope that is a step
+    // up: the car climbs no faster than its speed and the slope allow, otherwise it would be thrown into the air
+    const slope = Math.max(track.grade[p.idx], track.grade[Math.max(0, p.idx - 1)], track.grade[Math.max(0, p.idx - 2)]);
+    const along = c.vx * p.tx + c.vz * p.tz;
+    c.vy = Math.min(c.vy, Math.max(0, along * slope) + 0.5);
+  }
 
   updateGearbox(c, spec, vf, dt);
 }

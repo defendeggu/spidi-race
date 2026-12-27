@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { tiles } from './tiles';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { buildingPlan, type Building } from '@spidi/shared';
+import { buildingPlan, CONTAINER_20, CONTAINER_40, type Building } from '@spidi/shared';
 import { getModel, getTexture } from './assets';
 import { isPlantModel, plantGeometry } from './halls';
 import { ownBuilding, ownMaterial } from './ownBuildings';
@@ -36,7 +36,7 @@ const SPRAY = ['#e2483a', '#2f7fc0', '#efb52a', '#4aa564', '#d9577a', '#f08030',
 export function variantColors(b: Building) {
   const v = b.variant;
   // shipping containers and lorries: typical container colours, cabs in bright colours
-  if (b.model === 'container' || b.model === 'semi-truck') {
+  if (b.model.startsWith('container') || b.model === 'semi-truck') {
     return { wall: new THREE.Color(CONTAINER_COLORS[v % CONTAINER_COLORS.length]), roof: new THREE.Color(CAB_COLORS[(v * 3 + 1) % CAB_COLORS.length]) };
   }
   const pick = (a: string[], b: string[]) => ({ wall: new THREE.Color(a[v % a.length]), roof: new THREE.Color(b[(v * 3 + 1) % b.length]) });
@@ -120,40 +120,6 @@ function mergeParts(parts: Part[]): Part[] {
 }
 
 const templateCache = new Map<string, Part[]>();
-
-/** Corrugated steel for containers (the instance colour tints it). */
-let ribTex: THREE.Texture | null = null;
-function containerMaterial() {
-  if (!ribTex) {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 16;
-    const g = c.getContext('2d')!;
-    for (let x = 0; x < 256; x += 8) {
-      g.fillStyle = '#f0f0f0';
-      g.fillRect(x, 0, 5, 16);
-      g.fillStyle = '#b8b8b8';
-      g.fillRect(x + 5, 0, 3, 16);
-    }
-    ribTex = new THREE.CanvasTexture(c);
-    ribTex.colorSpace = THREE.SRGBColorSpace;
-  }
-  const m = new THREE.MeshLambertMaterial({ map: ribTex });
-  m.userData.keep = true;
-  return m;
-}
-let containerMat: THREE.Material | null = null;
-
-/** Shipping container of unit size (scaled per instance to 2.44 × 2.59 × 12.19 or 6.06 m). */
-function containerUnit(): Part[] {
-  containerMat ??= containerMaterial();
-  return [
-    { geometry: new THREE.BoxGeometry(1, 0.96, 1).translate(0, 0.5, 0), material: containerMat, tint: 'wall' },
-    // dark corner posts and rails
-    { geometry: new THREE.BoxGeometry(1.01, 0.05, 1.01).translate(0, 0.025, 0), material: mats().metal },
-    { geometry: new THREE.BoxGeometry(1.01, 0.05, 1.01).translate(0, 0.975, 0), material: mats().metal },
-  ];
-}
 
 /** Tunnel portal: a stone block (unit size, scaled per instance) – the dark opening is drawn by the town. */
 function portalUnit(): Part[] {
@@ -310,7 +276,6 @@ function partsFor(model: string): Part[] {
   else if (model === 'cart-shelter') parts = cartShelter();
   else if (model === 'fence') parts = fenceUnit();
   else if (model === 'tunnel-portal') parts = portalUnit();
-  else if (model === 'container') parts = containerUnit();
   else parts = mergeParts(modelParts(model));
   templateCache.set(model, parts);
   return parts;
@@ -329,8 +294,25 @@ export interface BuildingInstance {
 /** Instanced meshes for all instances of one model; each instance gets its own wall and roof colour. */
 export function buildingMeshes(model: string, items: BuildingInstance[]): THREE.Object3D[] {
   if (items.length === 0) return [];
+  if (model === 'container') return containerMeshes(items);
   const parts = tiles(items, (it) => it.matrix);
   return parts.flatMap((p) => buildingTile(model, p));
+}
+
+/**
+ * Containers come as unit boxes scaled to their size (like fences); here each gets the model of its length,
+ * and some of the long ones carry lettering.
+ */
+function containerMeshes(items: BuildingInstance[]) {
+  const by: Record<string, BuildingInstance[]> = {}, size = new THREE.Vector3();
+  for (const it of items) {
+    size.setFromMatrixScale(it.matrix);
+    const e = it.matrix.elements, long = size.z > 9, length = long ? CONTAINER_40[1] : CONTAINER_20[1];
+    const painted = Math.abs(Math.round(e[12] * 3 + e[13] * 7 + e[14] * 5)) % 5 === 0;
+    const model = !long ? 'container-20' : painted ? 'container-40-spidi' : 'container-40';
+    (by[model] ??= []).push({ ...it, matrix: it.matrix.clone().scale(new THREE.Vector3(1 / CONTAINER_40[0], 1 / CONTAINER_40[2], 1 / length)) });
+  }
+  return Object.entries(by).flatMap(([model, list]) => buildingMeshes(model, list));
 }
 
 function buildingTile(model: string, items: BuildingInstance[]): THREE.Object3D[] {

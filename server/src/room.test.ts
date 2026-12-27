@@ -134,6 +134,31 @@ describe('room', () => {
     expect(other.state.x).toBe(ox);
   });
 
+  it('Lauberhorn: one run whatever the laps say, and the server sees who misses a gate', () => {
+    const { inner, join } = setup();
+    const a = join('Anna'), b = join('Ben');
+    a.msg({ type: 'settings', settings: { trackId: 'lauberhorn', laps: 5, aiCount: 0, aiSkill: 0.93, kart: false } });
+    a.msg({ type: 'start' });
+    clearInterval(inner.timer!);
+    const race = inner.race!, track = race.track, gate = track.gates[0];
+    expect(race.laps).toBe(1);
+    while (!race.started) inner.tick();
+    const drive = (ws: typeof a, name: string, lat: number) => {
+      const car = inner.cars.find((c) => c.slot.name === name)!;
+      // right in front of the gate, then through or past it
+      const near = track.pointAt(gate.s - 2, lat);
+      Object.assign(car.state, { x: near.x, z: near.z, idx: near.idx });
+      for (const d of [-1, 2]) {
+        const p = track.pointAt(gate.s + d, lat);
+        ws.msg({ type: 'state', cars: [{ id: car.slot.id, x: p.x, z: p.z, y: p.y, h: p.heading }] });
+        inner.tick();
+      }
+      return race.entry(car.slot.id)!;
+    };
+    expect(drive(a, 'Anna', gate.lat)).toMatchObject({ nextGate: 1, missed: 0 });
+    expect(drive(b, 'Ben', gate.lat - Math.sign(gate.lat) * (gate.halfWidth + 1))).toMatchObject({ nextGate: 1, missed: 1 });
+  });
+
   it('the race clock runs at real time (F-1)', () => {
     // simulated time: real timers fire only every ~15.6 ms on Windows, which made this test flaky there
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'performance'] });

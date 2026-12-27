@@ -26,6 +26,7 @@ export const THEMES: Record<TrackTheme, Lighting> = {
   desert: { skyTop: '#3280d6', horizon: '#f7ddb4', fog: '#eed2ab', sun: '#ffeccb', ground: '#c47a50', fogFar: 1400, sunAt: [-2.0, 50], sunPower: 3.8, skyPower: 1.36, clouds: 0.18 },
   forest: { skyTop: '#4a86c8', horizon: '#d3e4cd', fog: '#bfd2b8', sun: '#fff0d0', ground: '#64804c', fogFar: 850, sunAt: [-2.2, 50], sunPower: 3.8, skyPower: 1.52, clouds: 0.45 },
   table: { skyTop: '#e9dcc8', horizon: '#f5ead8', fog: '#efe3cf', sun: '#fff1d8', ground: '#b98d62', fogFar: 1100, sunAt: [-2.2, 55], sunPower: 3.0, skyPower: 1.44, clouds: 0 },
+  snow: { skyTop: '#1f63c0', horizon: '#dbe9f6', fog: '#d3e3f2', sun: '#fff3dc', ground: '#c9c6c0', fogFar: 4200, sunAt: [-0.9, 38], sunPower: 3.1, skyPower: 1.3, clouds: 0.3 },
   airport: { skyTop: '#3a80d2', horizon: '#e2edf5', fog: '#dae7ef', sun: '#fff4dc', ground: '#a9ac9c', fogFar: 2600, sunAt: [-2.2, 46], sunPower: 3.7, skyPower: 1.52, clouds: 0.5 },
 };
 

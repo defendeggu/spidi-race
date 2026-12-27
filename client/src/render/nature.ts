@@ -358,13 +358,25 @@ function palm(m: Mesh, trunk: V[], leaves: number) {
 const cache = new Map<string, THREE.BufferGeometry>();
 
 /** The model in metres, standing on y = 0 (stems and rocks reach a little below); in the desert rocks are red sandstone. */
-export function natureGeometry(model: NatureModel, desert = false) {
-  const key = `${model}|${desert}`;
+/** Snow lies on everything that faces up. */
+function snowOn(g: THREE.BufferGeometry) {
+  const n = g.attributes.normal, c = g.attributes.color, white = new THREE.Color('#f2f6fb'), t = new THREE.Color();
+  for (let i = 0; i < c.count; i++) {
+    const k = Math.min(1, Math.max(0, (n.getY(i) - 0.15) / 0.35)) * 0.9;
+    t.fromBufferAttribute(c as THREE.BufferAttribute, i).lerp(white, k);
+    c.setXYZ(i, t.r, t.g, t.b);
+  }
+}
+
+export function natureGeometry(model: NatureModel, desert = false, snow = false) {
+  const key = `${model}|${desert}|${snow}`;
   let g = cache.get(key);
   if (!g) {
     const m = new Mesh(mulberry32(NATURE.indexOf(model) * 97 + 5));
     BUILD[model](m, desert ? SANDSTONE : GREY);
-    cache.set(key, (g = m.build()));
+    g = m.build();
+    if (snow) snowOn(g);
+    cache.set(key, g);
   }
   return g;
 }

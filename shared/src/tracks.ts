@@ -1,3 +1,4 @@
+import { LAUBERHORN } from './lauberhorn';
 import { FLUGHAFEN_KART_POINTS, FLUGHAFEN_POINTS } from './airport';
 import { Track, type TrackDef, type TrackMode } from './track';
 
@@ -232,6 +233,7 @@ export const TRACK_DEFS: TrackDef[] = [
     points: FLUGHAFEN_KART_POINTS,
     banking: { gain: 0, max: 0 },
   },
+  LAUBERHORN,
 ];
 
 /** Whether a track is offered in a mode (see TrackDef.modes for the defaults). */

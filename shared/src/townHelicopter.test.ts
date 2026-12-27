@@ -34,8 +34,9 @@ describe('rescue helicopter', () => {
   it('keeps clear of all buildings, the tower and the aircraft', () => {
     const solid = [...town.buildings, ...town.props.filter((p) => p.h > 3)];
     const close = flight.flatMap((p) => solid.filter((b) => {
-      const gap = Math.hypot(Math.max(0, Math.abs(p.x - b.x) - b.w / 2), Math.max(0, Math.abs(p.z - b.z) - b.d / 2));
-      return b !== town.hospital && gap < 8 && p.y < b.h + 5;
+      // the cheap comparison first: most of the time the helicopter is far above everything
+      if (p.y >= b.h + 5 || b === town.hospital) return false;
+      return Math.hypot(Math.max(0, Math.abs(p.x - b.x) - b.w / 2), Math.max(0, Math.abs(p.z - b.z) - b.d / 2)) < 8;
     }).map((b) => `${b.model} ${b.x},${b.z}`));
     expect(close).toEqual([]);
     const { x, z, r } = TOWN_AIRPORT.helipad;

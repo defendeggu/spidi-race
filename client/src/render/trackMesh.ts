@@ -3,7 +3,10 @@ import { mulberry32, onRunwayStrip, WALL_OFFSET, type Track, type TrackTheme } f
 import { getTexture, type TextureName } from './assets';
 import { moving } from './shadows';
 import { waterMaterial } from './water';
-import { bannerTexture, checkerTexture, chevronTexture } from './textures';
+import { buildGates, startHouse } from './snowTrack';
+import { bannerTexture, checkerTexture, chevronTexture, netTexture } from './textures';
+
+const NET_HEIGHT = 2;
 
 type Profile = (i: number) => number[][]; // [lat, dy][]
 type Colorer = (i: number, k: number) => THREE.Color;
@@ -21,8 +24,9 @@ function strip(track: Track, profile: Profile, color: Colorer, include: (i: numb
   // texture coordinates in metres: across = lateral offset + height (so walls are not stretched), along = arc length
   const tc = (i: number, p: number[]) => [p[0] + p[1], i * ds];
   for (let i = 0; i < n; i++) {
-    if (!include(i)) continue;
-    const j = (i + 1) % n;
+    // an open track has no quad behind its last sample
+    if (!include(i) || (track.open && i === n - 1)) continue;
+    const j = track.next(i);
     const A = profile(i), B = profile(j);
     for (let k = 0; k < A.length - 1; k++) {
       const a = pt(i, A[k][0], A[k][1]);
@@ -72,7 +76,9 @@ interface TrackStyle {
   centre: 'dashed-white' | 'dashed-yellow' | 'lanes' | 'edges' | 'taxiway' | 'none';
   shoulder: [string, string];
   curbs: 'redwhite' | 'kerb' | 'none';
-  barrier: 'guardrail' | 'stonewall' | 'jersey' | 'safer' | 'fence' | 'berm' | 'straw';
+  barrier: 'guardrail' | 'stonewall' | 'jersey' | 'safer' | 'fence' | 'berm' | 'straw' | 'net';
+  /** colour of the edge lines (default white) */
+  edge?: string;
   verge: [string, string];
   vergeTex: TextureName;
   chevrons: boolean;
@@ -107,6 +113,11 @@ const STYLES: Record<TrackTheme, TrackStyle> = {
     asphalt: ['#9c9c9c', '#46484b'], centre: 'taxiway', shoulder: ['#c8c8c4', '#8a8a88'], curbs: 'none', barrier: 'jersey',
     verge: ['#dce8c0', '#6f9a46'], vergeTex: 'grass', chevrons: true, shoulderTex: 'concrete',
     altRoad: { tex: 'concrete', tint: ['#e2e0da', '#a8a6a0'], where: onRunway }, bridge: true,
+  },
+  // groomed piste, blue lines along the edge and safety nets like at a ski race
+  snow: {
+    asphalt: ['#e9edf0', '#dfe8f2'], centre: 'edges', edge: '#2f62d8', shoulder: ['#ffffff', '#f1f5fa'], curbs: 'none', barrier: 'net',
+    verge: ['#ffffff', '#eef3f9'], vergeTex: 'snow', chevrons: false, roadTex: 'snow', shoulderTex: 'snow', galleryTex: 'concrete',
   },
   // micro track: a darker lane on the wooden table, edged with icing lines and drinking straws
   table: {
@@ -161,8 +172,9 @@ export function buildTrackMesh(track: Track): THREE.Group {
     group.add(new THREE.Mesh(strip(track, () => [[-0.45, 0.025], [0.45, 0.025]], () => white, (i) => runway(track, i) && Math.floor(i / 6) % 3 !== 2), vc));
   }
   if (style.centre !== 'none') {
-    line((i) => -hw[i] + 0.45, 0.2, white, false);
-    line((i) => hw[i] - 0.45, 0.2, style.centre === 'lanes' || style.centre === 'taxiway' ? yellow : white, false);
+    const edge = style.edge ? C(style.edge) : white;
+    line((i) => -hw[i] + 0.45, style.edge ? 0.3 : 0.2, edge, false);
+    line((i) => hw[i] - 0.45, style.edge ? 0.3 : 0.2, style.edge ? edge : style.centre === 'lanes' || style.centre === 'taxiway' ? yellow : white, false);
   }
 
   // shoulders, curbs in corners (racing) or grey kerbstones (city)
@@ -183,6 +195,10 @@ export function buildTrackMesh(track: Track): THREE.Group {
 
   // barriers + skirts down to the terrain (deeper where the road is banked)
   const verge = pick(style.verge);
+  const netMap = style.barrier === 'net' ? netTexture() : null;
+  // the texture runs in metres
+  netMap?.repeat.set(1, 1);
+  const net = new THREE.MeshLambertMaterial({ map: netMap, transparent: true, side: THREE.DoubleSide, depthWrite: false });
   const outerSide = -Math.sign(track.curv.reduce((a, b) => a + b, 0)) || 1;
   for (const side of [-1, 1]) {
     const L = (i: number) => side * (hw[i] + W);
@@ -212,6 +228,9 @@ export function buildTrackMesh(track: Track): THREE.Group {
         group.add(new THREE.Mesh(strip(track, (i) => [[L(i), 0.9], [L(i), 1.05]], () => wood), vcDouble));
         break;
       }
+      case 'net':
+        group.add(new THREE.Mesh(strip(track, (i) => [[L(i), 0.05], [L(i), NET_HEIGHT]], () => white), net));
+        break;
       case 'berm':
         // low sand berm; rocks along it come from the scenery
         group.add(new THREE.Mesh(strip(track, (i) => [[L(i) - side * 0.3, 0], [L(i) + side * 0.6, 0.7], [L(i) + side * 1.6, 0]], () => verge), surface(style.vergeTex, 4, true)));
@@ -258,19 +277,20 @@ export function buildTrackMesh(track: Track): THREE.Group {
   }
 
   // guardrail / fence posts
-  const postEvery = style.barrier === 'guardrail' || style.barrier === 'fence' ? 2 : style.barrier === 'safer' ? 3 : 0;
+  const postEvery = style.barrier === 'guardrail' || style.barrier === 'fence' ? 2 : style.barrier === 'safer' || style.barrier === 'net' ? 3 : 0;
   if (postEvery) {
     const tall = style.barrier === 'safer';
     const wooden = style.barrier === 'fence';
-    const postGeo = wooden ? new THREE.BoxGeometry(0.18, 1.2, 0.18) : new THREE.BoxGeometry(0.14, tall ? 5.5 : 0.9, 0.14);
-    const postColor = wooden ? '#6e4a2c' : tall ? '#9aa0a6' : '#8d949a';
+    const netPost = style.barrier === 'net';
+    const postGeo = netPost ? new THREE.BoxGeometry(0.1, NET_HEIGHT + 0.2, 0.1) : wooden ? new THREE.BoxGeometry(0.18, 1.2, 0.18) : new THREE.BoxGeometry(0.14, tall ? 5.5 : 0.9, 0.14);
+    const postColor = netPost ? '#e8a020' : wooden ? '#6e4a2c' : tall ? '#9aa0a6' : '#8d949a';
     const posts = new THREE.InstancedMesh(postGeo, new THREE.MeshLambertMaterial({ color: postColor }), Math.ceil(track.n / postEvery) * 2);
     const o = new THREE.Object3D();
     let k = 0;
     for (let i = 0; i < track.n; i += postEvery)
       for (const side of [-1, 1]) {
         if (tall && side !== outerSide) continue;
-        placeAt(track, o, i, side * (hw[i] + W + (tall ? 0.25 : 0.1)), tall ? 2.75 : wooden ? 0.6 : 0.45);
+        placeAt(track, o, i, side * (hw[i] + W + (tall ? 0.25 : 0.1)), tall ? 2.75 : netPost ? NET_HEIGHT / 2 + 0.1 : wooden ? 0.6 : 0.45);
         o.updateMatrix();
         posts.setMatrixAt(k++, o.matrix);
       }
@@ -279,7 +299,21 @@ export function buildTrackMesh(track: Track): THREE.Group {
   }
 
   addGalleries(track, group);
-  addStartLine(track, group);
+  if (track.open) {
+    const start = track.indexAt(track.startS + 0.01), finish = track.indexAt(track.startS + track.raceLength + 0.01);
+    addStartLine(track, group, start, 'START');
+    addStartLine(track, group, finish, 'ZIEL');
+    group.add(buildGates(track), startHouse(track));
+    // nets across both ends
+    for (const i of [0, track.n - 1]) {
+      const w = (hw[i] + W) * 2, end = new THREE.Mesh(new THREE.PlaneGeometry(w, NET_HEIGHT), net);
+      const uv = end.geometry.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w, uv.getY(k) * NET_HEIGHT);
+      placeAt(track, end, i, 0, NET_HEIGHT / 2);
+      group.add(end);
+    }
+    addGrandstands(track, group, 1, { from: start + 4, to: start + Math.round(75 / track.ds), rows: 7 });
+  } else addStartLine(track, group);
   if (style.chevrons) addChevrons(track, group);
   if (track.def.theme === 'speedway') addGrandstands(track, group, outerSide);
   return group;
@@ -342,10 +376,9 @@ function addGalleries(track: Track, group: THREE.Group) {
 }
 
 /** Stepped grandstands with a crowd along the start/finish straight (outside of the oval). */
-function addGrandstands(track: Track, group: THREE.Group, side: number) {
-  const from = Math.round(40 / track.ds), to = Math.round(820 / track.ds);
+function addGrandstands(track: Track, group: THREE.Group, side: number, { from, to, rows } = { from: Math.round(40 / track.ds), to: Math.round(820 / track.ds), rows: 14 }) {
   const inRange = (i: number) => i >= from && i < to;
-  const rows = 14, depth = 1.1, rise = 0.65, base = 2.2;
+  const depth = 1.1, rise = 0.65, base = 2.2;
   const start = (i: number) => track.hw[i] + WALL_OFFSET + 3;
   const profile = (i: number) => {
     const L = start(i);
@@ -379,12 +412,14 @@ function addGrandstands(track: Track, group: THREE.Group, side: number) {
   }
 }
 
-function addStartLine(track: Track, group: THREE.Group) {
-  const hw = track.hw[0];
+function addStartLine(track: Track, group: THREE.Group, at = 0, title = 'SPIDI RACE') {
+  const hw = track.hw[at];
   const line = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, 2.4), new THREE.MeshLambertMaterial({ map: checkerTexture() }));
   line.rotation.x = -Math.PI / 2;
   const holder = new THREE.Group();
-  placeAt(track, holder, 0, 0, 0.03);
+  placeAt(track, holder, at, 0, 0.03);
+  // lies on the slope
+  if (track.open) holder.rotation.set(-Math.atan(track.grade[at]), holder.rotation.y, 0, 'YXZ');
   holder.add(line);
   group.add(holder);
 
@@ -396,13 +431,13 @@ function addStartLine(track: Track, group: THREE.Group) {
     p.position.set(side * span / 2, 3.75, 0);
     gantry.add(p);
   }
-  const tex = bannerTexture('SPIDI RACE', track.def.name.toUpperCase());
+  const tex = bannerTexture(title, track.def.name.toUpperCase());
   const bannerMat = new THREE.MeshLambertMaterial({ map: tex });
   const edgeMat = new THREE.MeshLambertMaterial({ color: '#0b1236' });
   const banner = new THREE.Mesh(new THREE.BoxGeometry(span, 1.6, 0.4), [edgeMat, edgeMat, edgeMat, edgeMat, bannerMat, bannerMat]);
   banner.position.y = 6.9;
   gantry.add(banner);
-  placeAt(track, gantry, 0, 0, 0);
+  placeAt(track, gantry, at, 0, 0);
   group.add(gantry);
 }
 

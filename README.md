@@ -23,6 +23,8 @@ Ein Arcade-Rennspiel für den Browser, als Windows-App oder als Android-App im G
 | ![Kart-Rennen](docs/kart.jpg) | ![Kart-Battle](docs/battle.jpg) |
 | **Flughafen (Autorennen)** | **Flughafen Kart** |
 | ![Flughafen](docs/flughafen.jpg) | ![Flughafen Kart](docs/flughafen-kart.jpg) |
+| **Lauberhorn (Offroad)** | |
+| ![Lauberhorn](docs/lauberhorn.jpg) | |
 
 Eigene Modelle: Roki, Steinbock DC, Weltenbummler, Toro Fulmine, Wohnwagen und Flugzeug.
 
@@ -55,7 +57,7 @@ Und die Häuser in der Übungsstadt und an den Strecken:
 
 ## Features
 
-- **9 Strecken** in drei Klassen
+- **10 Strecken** in drei Klassen
 
   | Strecke | Klasse | Modus | Länge | Charakter |
   |---|---|---|---|---|
@@ -68,6 +70,7 @@ Und die Häuser in der Übungsstadt und an den Strecken:
   | Frühstückstisch | Micro | Auto | 0,9 km | Spielzeugautos auf dem Küchentisch: Müslischale, Kaffeetasse, Croissant, Strohhalme als Banden |
   | Flughafen | Strasse | nur Auto | 5,2 km | Nach dem Luftbild des Zürcher Flughafens: lange Gerade auf der Schräg-Piste 14/32, Rollweg über die Querpiste, Haken ins Vorfeld vor den Docks, Schleife über die Hauptpiste, Parallelrollweg, Haarnadel am Pistenende; startende Flugzeuge |
   | Flughafen Kart | Strasse | nur Kart | 3,4 km | Kurze Pistengerade, dann Rollwege und Vorfeld: schneller Bogen, Schikane, S-Kurven, Haarnadel am Tower, Hangars |
+  | Lauberhorn | Offroad | nur Auto | 4,0 km | Von A nach B: die Weltcup-Abfahrt verkehrt herum, 1000 Höhenmeter hinauf im Schnee, 28 Super-G-Tore (verpasst: +2 s), 5 Sprünge |
 
 - **24 Fahrzeuge** mit eigenen Fahrwerten, je nach Streckenklasse bzw. Modus:
 
@@ -95,7 +98,7 @@ Und die Häuser in der Übungsstadt und an den Strecken:
   | alle Strassen- und Offroad-Autos | Stadt | Stadt-Varianten | gezähmt auf ca. 65–85 km/h; Weltenbummler (80 km/h), Sturmvogel, Steinbock und Roki mit Raketensprung |
   | Oobi, Oodi, Ooli, Oopi, Oozi | Kart | Eigene Karts mit Helm-Fahrern, jedes mit eigener Form und Startnummer | Allrounder, Beschleunigung, Kurven, Spitze, Gewicht |
 
-- **Kart-Rennen mit Items** auf allen Strassen- und Offroad-Strecken (auf dem Flughafen mit eigener Kartstrecke) und **Kart-Battle** in der Übungsstadt (3 Ballons, Bots): ?-Boxen, Blaster, Zielsucher, Minen, Turbo und Schild, Drift-Boost, KI-Karts mit Items, siehe [unten](#kart-rennen-mit-items)
+- **Kart-Rennen mit Items** auf allen Strassen- und Offroad-Strecken ausser dem Lauberhorn (auf dem Flughafen mit eigener Kartstrecke) und **Kart-Battle** in der Übungsstadt (3 Ballons, Bots): ?-Boxen, Blaster, Zielsucher, Minen, Turbo und Schild, Drift-Boost, KI-Karts mit Items, siehe [unten](#kart-rennen-mit-items)
 - **Übungsfahrt**: eine offene Stadt von 1 × 1 km ohne Rennen, mit 4 Alltagsautos und einem Formelwagen, Aufgaben (Sterne sammeln, Einparken) und langsamem Verkehr, siehe [unten](#übungsfahrt-in-der-stadt)
 - **Offroad**: echte Sprünge mit Flugphase, Untergründe Schotter, Sand, Schlamm und Wasser mit eigenem Grip, Federung, Staub- und Schlammpartikel
 - **Micro**: Spielzeugautos im Massstab 1:100 auf einem Frühstückstisch, gefahren aus der Vogelperspektive wie bei *Micro Machines*
@@ -225,7 +228,7 @@ Die Lautstärke (Aus, Leise, Normal, Laut) lässt sich im Hauptmenü und in der 
 
 ## Kart-Rennen mit Items
 
-Hauptmenü → **Kart-Rennen mit Items**. Gefahren wird auf allen Strassen- und Offroad-Strecken (ausser dem Flughafen, der hat mit **Flughafen Kart** eine eigene kurvige Kartstrecke), allein oder zu zweit bis zu viert im Splitscreen, gegen bis zu 7 KI-Karts – oder im [Netzwerkspiel](#netzwerkspiel) mit allen im Haus.
+Hauptmenü → **Kart-Rennen mit Items**. Gefahren wird auf allen Strassen- und Offroad-Strecken (ausser dem Lauberhorn und dem Flughafen, der hat mit **Flughafen Kart** eine eigene kurvige Kartstrecke), allein oder zu zweit bis zu viert im Splitscreen, gegen bis zu 7 KI-Karts – oder im [Netzwerkspiel](#netzwerkspiel) mit allen im Haus.
 
 | Was | Details |
 |---|---|
@@ -358,7 +361,8 @@ node ../scripts/android-smoke.mjs   # Test auf einem laufenden Emulator
 Die Testversion lässt sich neben der richtigen App installieren. Signierte APKs für Releases baut GitHub Actions. Den Schlüssel dafür legt `scripts/android-key.sh` einmal an.
 
 **Neue Strecke anlegen:**
-1. In `shared/src/tracks.ts` eine Liste von Kontrollpunkten `[x, z, höhe, breite?]` hinzufügen. Dazu ein Theme wählen (`alpine`, `coast`, `city`, `speedway`, `desert`, `forest`, `table`, `airport`). Mit `modes: ['race']` bzw. `modes: ['kart']` erscheint eine Strecke nur im Autorennen bzw. nur im Kart-Rennen (ohne Angabe: alle im Autorennen, alle ausser Micro im Kart-Rennen). Optional kommen dazu: Galerien/Unterführungen, eine Kurvenüberhöhung (`banking`) für Micro `class: 'micro'` (mit `camera: 'topdown'`) und für Offroad `class: 'offroad'`, Untergründe (`surface`, `surfaces`) sowie Sprünge (`jumps`).
+1. In `shared/src/tracks.ts` eine Liste von Kontrollpunkten `[x, z, höhe, breite?]` hinzufügen. Dazu ein Theme wählen (`alpine`, `coast`, `city`, `speedway`, `desert`, `forest`, `table`, `airport`, `snow`). Mit `modes: ['race']` bzw. `modes: ['kart']` erscheint eine Strecke nur im Autorennen bzw. nur im Kart-Rennen (ohne Angabe: alle im Autorennen, alle ausser Micro im Kart-Rennen). Optional kommen dazu: Galerien/Unterführungen, eine Kurvenüberhöhung (`banking`) für Micro `class: 'micro'` (mit `camera: 'topdown'`) und für Offroad `class: 'offroad'`, Untergründe (`surface`, `surfaces`) sowie Sprünge (`jumps`).
+   Eine Strecke von A nach B bekommt `open: { start, finish }` (Start- und Ziellinie in Kontrollpunkten), dazu wahlweise `gates` (Tore), `sections` (Namen der Abschnitte) und `heightmap` (gemessene Höhen). Beispiel: `shared/src/lauberhorn.ts`.
 2. `npm test` ausführen. Der Test prüft, dass sich die Strecke nicht selbst schneidet und dass KI-Fahrer sie komplett befahren können.
 3. Mit `http://localhost:5173/?view=<strecken-id>@<meter>` fährt die Kamera langsam ab der gewünschten Stelle über die Strecke, das ist praktisch zum Begutachten der Szenerie.
 
@@ -376,6 +380,8 @@ Alle Modelle und Texturen stehen unter **CC0 (Public Domain)** und liegen in [`c
 | [ambientCG](https://ambientcg.com) | Asphalt031, Grass004, Rock064, Snow010A, Ground080, Gravel043, Concrete034 | Strasse, Gelände, Bankett, Mauern |
 | [ambientCG](https://ambientcg.com) | Ground106, Ground037, Ground071, Ground093C, Rock029, Ground097 | Offroad: Waldweg, Waldboden, Schlamm, Dünen, roter Fels, Wüstenpiste |
 | [ambientCG](https://ambientcg.com) | Wood049 | Micro: Holztisch |
+
+**Lauberhorn:** Die Linie der Strecke stammt aus OpenStreetMap (© [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL 1.0), die Höhen von [swisstopo](https://www.swisstopo.admin.ch/de/hoehenmodell-swissalti3d) (swissALTI3D). Die Daten in `shared/src/lauberhornGeo.ts` stehen ebenfalls unter der ODbL.
 
 `npm run assets` ([scripts/fetch-assets.mjs](scripts/fetch-assets.mjs)) lädt die Original-Pakete herunter und kopiert nur die benötigten Dateien nach `client/public/cc0/`. Dabei entsteht auch die Datei `CREDITS.md` neu.
 
@@ -400,7 +406,9 @@ client/   Vite + Three.js
   src/render/airportScenery.ts   Flughafen-Kulisse (drei gekreuzte Pisten, Docks, Tower, Hangars, Fracht, Rollwegbrücke, prozedurale Jets, startende Flugzeuge)
   src/render/townAirport.ts      Flugplatz der Übungsstadt (Piste, Rollweg, Vorfeld, Terminal, Fracht, Tower, Flugzeuge)
   src/render/helicopter.ts       Rettungshelikopter (aus Spidi Ski), sein Flug steht in shared/src/townHelicopter.ts
-  src/render/lorry.ts            Sattelschlepper mit Container
+  src/render/lorry.ts            Sattelschlepper
+  src/render/containers.ts       Container: auf dem Sattelschlepper und gestapelt
+  src/render/snowTrack.ts        Lauberhorn: Tore, Starthaus, verschneiter Wald, Bergpanorama
 server/   Node + ws: app.ts (HTTP, Statik, API, WebSocket-Upgrade), room.ts (Lobby, Rennstatus, KI), leaderboard.ts
 desktop/  Windows-App (Electron, eigenes package.json, kein Workspace): main.ts startet den Server im App-Prozess
           und öffnet das Spielfenster; preload.ts reicht nur die LAN-Adresse für die Lobby ans Spiel weiter

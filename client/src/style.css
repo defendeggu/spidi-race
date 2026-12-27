@@ -151,6 +151,7 @@ input.name {
 .track b { font-family: var(--race); font-style: italic; font-size: 18px; text-transform: uppercase; }
 .track span { font-size: 12px; color: #dfe4ff; }
 .track.alpine { background: linear-gradient(135deg, #2f5a7a, #1d3550); }
+.track.snow { background: linear-gradient(135deg, #3f78b8, #b9d3ea); }
 .track.coast { background: linear-gradient(135deg, #2b7da6, #b88a43); }
 .track.city { background: linear-gradient(135deg, #3a3f55, #a8673a); }
 .track.speedway { background: linear-gradient(135deg, #1f6fb8, #3f8a3a); }

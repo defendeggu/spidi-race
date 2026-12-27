@@ -210,6 +210,7 @@ export class Room {
             const p = this.track.project(car.state.x, car.state.z, car.state.idx);
             car.state.idx = p.idx;
             car.state.s = p.s;
+            car.state.lat = p.lat;
           }
           car.seen = true;
         }
@@ -377,7 +378,7 @@ export class Room {
     race.update(TICK, (id) => {
       const c = this.cars.find((k) => k.slot.id === id);
       return c && (c.ai || c.seen) ? c.state.s : undefined;
-    });
+    }, (id) => this.cars.find((k) => k.slot.id === id)?.state.lat ?? 0);
     if (++this.ticks % 2 === 0) {
       this.broadcast({
         type: 'snap', cars: this.cars.map((c) => toNetCar(c.state)), race: race.toNet(),
