@@ -6,7 +6,11 @@ services:
     container_name: spidi-race
     restart: unless-stopped
     ports:
-      - "${SPIDI_PORT:-8090}:8090"
+      # nur IPv4: über IPv6 sähe der Server statt des Besuchers die Adresse von Docker, die Sperre fürs Internet griffe nicht
+      - "0.0.0.0:${SPIDI_PORT:-8090}:8090"
+    environment:
+      # «off» bedient auch Besucher aus dem Internet (siehe README)
+      LAN_ONLY: ${LAN_ONLY:-on}
     volumes:
       # permanente Rangliste: data/leaderboard.json (git-ignoriert, Vorlage im Repo)
       - ./data:/app/data

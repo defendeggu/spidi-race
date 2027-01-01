@@ -4,6 +4,9 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 
 ## [Unreleased]
 
+### Geändert
+- **Der Server antwortet nur noch im Heimnetz.** Besucher aus dem Internet bekommen eine Absage. Wer das Spiel bewusst im Internet anbietet, setzt `LAN_ONLY=off`. Der Docker-Port ist nur noch über IPv4 offen
+
 ### Intern
 - Personen, Schnee und der Helikopter mit Rumpf und Aussenhaut der Flugzeuge kommen neu als Kopie aus dem Spidi Kit (`client/src/kit/`), der Sammlung der gemeinsamen Modelle aller Spidi-Spiele. Am Aussehen ändert sich nichts. `npm run kit:check` prüft die Kopien, auch in der CI
 
