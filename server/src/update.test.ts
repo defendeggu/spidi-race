@@ -52,8 +52,9 @@ it('has no update without a password, as in the Windows app', async () => {
 
 // scripts/ and docker-compose.yml must fit together: otherwise the helper waits in the wrong place
 it('the helper knows the container', () => {
-  const root = join(import.meta.dirname, '../..'), compose = readFileSync(join(root, 'docker-compose.yml'), 'utf8');
-  const script = readFileSync(join(root, 'scripts/update-docker.sh'), 'utf8');
+  // Windows checks files out with other line ends
+  const read = (file: string) => readFileSync(join(import.meta.dirname, '../..', file), 'utf8').replace(/\r\n/g, '\n');
+  const compose = read('docker-compose.yml'), script = read('scripts/update-docker.sh');
   const value = (name: string) => new RegExp(`^${name}='?([^'\n]*)'?$`, 'm').exec(script)?.[1];
   const [hostVar, hostPort] = value('HOST_PORT')!.split(' ');
   expect(compose).toContain(`container_name: ${value('NAME')}\n`);
