@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FREIGHT_CARS, KART_CARS, SBAHN_CARS, TRAIN_HALF_WIDTH } from '@spidi/shared';
+import { EXTRAS, FREIGHT_CARS, KART_CARS, SBAHN_CARS, TRAIN_HALF_WIDTH } from '@spidi/shared';
 import { describe, expect, it } from 'vitest';
 import { buildKart, isKart, kartParts } from './kart';
 import { trainCars } from './trains';
@@ -44,6 +44,20 @@ describe('karts', () => {
       for (const w of built.wheels) expect(new THREE.Box3().setFromObject(w).min.y).toBeCloseTo(0, 2);
     }
     expect(shapes.size).toBe(5);
+  });
+
+  it('extras change the looks only, and never another kart', () => {
+    const build = (extras = {}) => buildKart('#3a7ad8', new THREE.MeshBasicMaterial(), 'kart-oodi', extras);
+    const plain = build(), colour = (k: typeof plain) => (k.materials[0] as THREE.MeshPhongMaterial).color.getHexString();
+    for (const [item, { slot }] of Object.entries(EXTRAS)) {
+      const k = build({ [slot]: item }), b = new THREE.Box3().setFromObject(k.body);
+      expect([k.height, k.wheelRadius, k.wheels.map((w) => w.position)]).toEqual([plain.height, plain.wheelRadius, plain.wheels.map((w) => w.position)]);
+      // the crown stays below the name
+      expect(b.max.y).toBeLessThan(2.2);
+      expect(k.body.children.length - plain.body.children.length).toBe(slot === 'top' ? 1 : 0);
+      if (slot === 'paint') expect([colour(k), !!(k.materials[0] as THREE.MeshPhongMaterial).map]).not.toEqual([colour(plain), false]);
+    }
+    expect([colour(build()), colour(build({ paint: 'aus-der-zukunft', top: 'lack-gold' }))]).toEqual(['3a7ad8', '3a7ad8']);
   });
 
   it('the fairings face outwards', () => {

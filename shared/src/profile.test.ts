@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sanitizeSubmission } from './leaderboard';
-import { emptyLog, logRace, mergeLogs, parseProfile } from './profile';
+import { emptyLog, hubFacts, logRace, mergeLogs, parseProfile } from './profile';
 
 const id = 'abcdef0123456789';
 
@@ -41,4 +41,10 @@ it('the leaderboard takes entries with and without a profile', () => {
   expect(sanitizeSubmission(sub)).toEqual(sub);
   expect(sanitizeSubmission({ ...sub, profile: id })).toEqual({ ...sub, profile: id });
   expect(sanitizeSubmission({ ...sub, profile: '<script>' })).toEqual(sub);
+});
+
+it('reports what a driver has done to the Spidi Hub', () => {
+  const log = { ...emptyLog(), races: 4, karts: 2, podiums: 3, stars: 5, parking: 10, best: { a: 20 } };
+  logRace(log, { board: 'kart:speedway', position: 1, field: 4, bestLap: 30 });
+  expect(hubFacts(log)).toEqual({ races: 5, tracks: 1, podiums: 4, karts: 3, stars: 5, parking: 10 });
 });

@@ -16,6 +16,7 @@ import { ChaseCamera, TOPDOWN_MODE, viewForSpec } from './render/cameras';
 import { ItemVisuals } from './render/itemVisuals';
 import { Particles } from './render/particles';
 import { carColor, CarVisual } from './render/carModel';
+import { shownName, wornExtras } from './ui/extras';
 import { getWorld, type World } from './render/world';
 import { renderViewports, type Viewport } from './renderer';
 import { viewPan, viewRect, viewVolume } from './splitLayout';
@@ -137,7 +138,7 @@ export class Game {
       const g = gridPosition(this.track, slot.grid);
       const state = createCarState(slot.id, this.track, g.x, g.z, g.heading);
       const simulated = !opts.net || (slot.ownerId === myId && !slot.isAI);
-      const visual = new CarVisual(spec, slot.name, hue);
+      const visual = new CarVisual(spec, shownName({ id: slot.profile, name: slot.name }), hue, wornExtras(slot.profile));
       this.world.dynamic.add(visual.group);
       this.cars.push({
         slot, spec, state, visual, simulated, buffer: [], color: carColor(spec, hue), renderHeading: state.heading,
@@ -154,11 +155,13 @@ export class Game {
     }
 
     const views = opts.locals.length;
+    // only to be shown: results and leaderboard get the plain names
+    const names = new Map(opts.slots.map((s) => [s.id, shownName({ id: s.profile, name: s.name })]));
     opts.locals.forEach((cfg, k) => {
       const car = this.cars.find((c) => c.slot.id === cfg.slotId)!;
       const holder = hudView(hudLayer, k, views);
       this.holders.push(holder);
-      const hud = new Hud(holder, this.track, cfg.slotId, views);
+      const hud = new Hud(holder, this.track, cfg.slotId, views, names);
       const pitch = car.spec.class === 'micro' ? 1.7 : car.spec.class === 'kart' ? 1.35 : 1;
       const voice = audio.ctx ? new EngineVoice(viewPan(k, views), viewVolume(views), pitch) : null;
       // karts: the driver's big helmet would block the normal chase view; the camper is tall
@@ -168,7 +171,7 @@ export class Game {
     const free = freeView(hudLayer, views);
     if (free) {
       this.holders.push(free);
-      this.overview = new RaceOverview(free, this.track);
+      this.overview = new RaceOverview(free, this.track, names);
     }
 
     if (opts.net) {

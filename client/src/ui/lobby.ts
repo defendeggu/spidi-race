@@ -5,6 +5,7 @@ import { isAndroidApp, serverSocket } from '../androidApp';
 import { shareHost } from '../desktop';
 import { Net } from '../net';
 import type { App } from './app';
+import { refreshExtras, shownName, wornExtras } from './extras';
 import { html } from './html';
 import { driverPicker, playerActions, playerPanels, settingsActions, settingsBlock } from './widgets';
 
@@ -102,6 +103,8 @@ function onNet(app: App, m: ServerMsg) {
   if (m.type === 'lobby') {
     const before = app.lobby;
     app.lobby = m;
+    // somebody joined: their kart may have got new extras in the meantime
+    if (m.clients.some((c) => !before?.clients.some((x) => x.id === c.id))) void refreshExtras().then((news) => news && app.screen === 'lobby' && app.showLobby());
     // the host learns in the race that somebody is waiting in the lobby
     if (m.phase === 'race' && m.hostId === app.net!.clientId && app.game && 'notify' in app.game) {
       const known = new Set(before?.clients.map((c) => c.id));
@@ -126,7 +129,7 @@ function onNet(app: App, m: ServerMsg) {
     const locals: LocalPlayerCfg[] = mine.map((s, k) => ({ slotId: s.id, ...controls[k] }));
     if (m.battle) {
       app.runGame(new BattleGame(app.hudLayer, {
-        players: mine.map((s, k) => ({ name: s.name, carId: s.carId, ...locals[k] })),
+        players: mine.map((s, k) => ({ name: s.name, profile: s.profile, carId: s.carId, ...locals[k] })),
         bots: 0, net: app.net!, slots: m.slots,
       }));
       return;
@@ -153,7 +156,8 @@ export function showLobby(app: App) {
   const guests = l.clients.filter((c) => c.id !== l.hostId);
   const readyGuests = guests.filter((c) => c.ready).length;
   const racing = l.phase === 'race';
-  app.backdrop.show(l.settings.trackId, app.lobbyPlayers(cls).map((p) => p.carId));
+  const own = app.lobbyPlayers(cls);
+  app.backdrop.show(l.settings.trackId, own.map((p) => p.carId), own.map((p) => wornExtras(p.profile)));
 
   const status = (c: (typeof l.clients)[number]) =>
     racing
@@ -162,7 +166,7 @@ export function showLobby(app: App) {
         : c.ready ? html`<em class="st ready">✔ bereit</em>` : html`<em class="st wait">noch nicht bereit</em>`;
   const list = l.clients.map((c) => c.players.map((p, k) => html`
     <li class="${c.id === net.clientId ? 'me' : ''}"><i style="background:${getCar(p.carId).color}"></i>
-      <span style="${p.colour ? `border-bottom:2px solid ${colourHex(p.colour)}` : ''}">${p.name}</span> <small>${getCar(p.carId).name}${p.taken ? ' · Profil fährt schon mit, darum als Gast' : ''}</small>${k === 0 ? status(c) : ''}</li>`));
+      <span style="${p.colour ? `border-bottom:2px solid ${colourHex(p.colour)}` : ''}">${shownName({ id: p.profile, name: p.name })}</span> <small>${getCar(p.carId).name}${p.taken ? ' · Profil fährt schon mit, darum als Gast' : ''}</small>${k === 0 ? status(c) : ''}</li>`));
 
   const kindLabel = battle ? 'Kart-Battle' : kart ? 'Kart-Rennen' : cls === 'offroad' ? 'Offroad-Rennen' : cls === 'micro' ? 'Micro-Rennen' : 'Autorennen';
   const startLabel = battle ? 'Battle starten' : 'Rennen starten';

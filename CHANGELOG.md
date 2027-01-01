@@ -2,6 +2,13 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionierung nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.15.0] – 2027-01-01
+
+### Neu
+- **Verbindung zum Spidi Hub**, freiwillig und nur mit Docker (`SPIDI_HUB_URL` und `SPIDI_HUB_KEY`): Der Server meldet aus dem Fahrtenbuch Rennen, Strecken, Podestplätze, Sterne und Parkfelder. Ohne Hub ändert sich nichts, mit `LAN_ONLY=off` bleibt der Hub aus
+- **Extras fürs Kart** aus den anderen Spidi-Spielen: **Gold** für drei Goldmedaillen in Spidi Ski, das **Inselmuster** für zwei geschaffte Welten in Spidi Islands und die **Krone** auf dem Helm für einen besiegten Boss in Spidi Run. Anziehen unter **Fahrer**, zu sehen im Kart-Rennen und im Battle, auch für die Mitspieler im Netzwerk. Sie ändern nur das Aussehen
+- **Spidi-Badges** über alle Spiele stehen beim Fahrer, der Lieblings-Badge neben dem Namen. Die Rangliste zeigt weiterhin nur den Namen
+
 ## [2.14.0] – 2027-01-01
 
 ### Neu

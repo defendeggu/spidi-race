@@ -10,6 +10,7 @@ import { input, type KeyMap } from './input';
 import type { Net } from './net';
 import { ChaseCamera, viewForSpec } from './render/cameras';
 import { carColor, CarVisual } from './render/carModel';
+import { shownName, wornExtras } from './ui/extras';
 import { ItemVisuals } from './render/itemVisuals';
 import { Particles } from './render/particles';
 import { getTownWorld, type TownWorld } from './render/townWorld';
@@ -25,6 +26,8 @@ const ITEM_NAMES: Record<ItemKind, string> = { blaster: 'Blaster', homing: 'Ziel
 
 export interface BattlePlayerCfg {
   name: string;
+  /** profile of the driver (none: guest) */
+  profile?: string;
   carId: string;
   keymap: KeyMap;
   /** local player from 0: gamepad and touch controls belong to the seat (see input.assign) */
@@ -122,9 +125,9 @@ export class BattleGame {
     const town = this.world.town;
     const views = opts.players.length;
     const net = opts.net;
-    let entries: { id: string; name: string; carId: string; cfg?: BattlePlayerCfg; spawn: number }[];
+    let entries: { id: string; name: string; profile?: string; carId: string; cfg?: BattlePlayerCfg; spawn: number }[];
     if (net && opts.slots) {
-      entries = opts.slots.map((s) => ({ id: s.id, name: s.name, carId: s.carId, cfg: opts.players.find((p) => p.slotId === s.id), spawn: s.grid }));
+      entries = opts.slots.map((s) => ({ id: s.id, name: s.name, profile: s.profile, carId: s.carId, cfg: opts.players.find((p) => p.slotId === s.id), spawn: s.grid }));
     } else {
       const bots = Math.max(0, Math.min(BATTLE_BOT_NAMES.length, opts.bots));
       const kartPool = ['kart-oobi', 'kart-oodi', 'kart-ooli', 'kart-oopi', 'kart-oozi'];
@@ -132,17 +135,17 @@ export class BattleGame {
       const taken = new Set(opts.players.map((p) => p.carId));
       const botKarts = [...kartPool.filter((k) => !taken.has(k)), ...kartPool.filter((k) => taken.has(k))];
       entries = [
-        ...opts.players.map((p, k) => ({ id: `p${k + 1}`, name: p.name, carId: p.carId, cfg: p })),
+        ...opts.players.map((p, k) => ({ id: `p${k + 1}`, name: p.name, profile: p.profile, carId: p.carId, cfg: p })),
         ...Array.from({ length: bots }, (_, k) => ({ id: `bot${k}`, name: BATTLE_BOT_NAMES[k], carId: botKarts[k % botKarts.length], cfg: undefined })),
       ].map((e, k) => ({ ...e, spawn: k }));
     }
     for (const e of entries) {
-      const spec = getCar(e.carId);
+      const spec = getCar(e.carId), name = shownName({ id: e.profile, name: e.name });
       const state = createTownCar(e.id, battleSpawn(e.spawn));
-      const visual = new CarVisual(spec, e.cfg ? undefined : e.name);
+      const visual = new CarVisual(spec, e.cfg ? undefined : name, 0, wornExtras(e.profile));
       this.world.dynamic.add(visual.group);
       const kart: Kart = {
-        id: e.id, name: e.name, spec, state, visual, color: carColor(spec),
+        id: e.id, name, spec, state, visual, color: carColor(spec),
         prev: { x: state.x, y: state.y, z: state.z, heading: state.heading }, renderHeading: state.heading,
         bot: e.cfg || net ? undefined : new BattleBot(e.spawn + 1),
         remote: !!net && !e.cfg, buffer: [], wet: false,

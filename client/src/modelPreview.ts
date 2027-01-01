@@ -85,7 +85,8 @@ export async function preview(what: string) {
   }
   else if (what === 'karts') {
     KART_CARS.forEach((spec, i) => {
-      const k = new CarVisual(spec);
+      // &paint=lack-gold|lack-insel&top=krone: extras from the other Spidi games
+      const k = new CarVisual(spec, undefined, 0, { paint: q.get('paint') ?? undefined, top: q.get('top') ?? undefined });
       k.group.position.x = (i - 2) * -2.6;
       scene.add(k.group);
     });

@@ -92,7 +92,7 @@ export class RaceOverview {
   private map: TrackMap;
   private list = document.createElement('div');
 
-  constructor(parent: HTMLElement, track: Track) {
+  constructor(parent: HTMLElement, track: Track, private names: ShownNames = new Map()) {
     this.map = new TrackMap(parent, track, 480);
     this.list.className = 'hud-standings';
     parent.appendChild(this.list);
@@ -100,14 +100,17 @@ export class RaceOverview {
 
   update(race: Race, dots: MapDot[], own: string[]) {
     this.map.draw(dots);
-    setHtml(this.list, standings(race, own));
+    setHtml(this.list, standings(race, own, this.names));
   }
 }
 
-function standings(race: Race, own: string[]) {
+/** Names as they are shown, with the favourite badge, by id of the entry. */
+export type ShownNames = ReadonlyMap<string, string>;
+
+function standings(race: Race, own: string[], names: ShownNames) {
   const rows = [...race.entries].sort((a, b) => a.position - b.position).slice(0, 8);
   return html`${rows.map((r) =>
-    html`<div class="${own.includes(r.id) ? 'me' : ''}"><b>${r.position}</b><i style="background:${getCar(r.carId).color}"></i>${r.name}${r.finished ? ' ✔' : ''}</div>`)}`;
+    html`<div class="${own.includes(r.id) ? 'me' : ''}"><b>${r.position}</b><i style="background:${getCar(r.carId).color}"></i>${names.get(r.id) ?? r.name}${r.finished ? ' ✔' : ''}</div>`)}`;
 }
 
 /** HTML overlay for one viewport. */
@@ -119,7 +122,7 @@ export class Hud {
   private lastCount = '';
   private item: ItemSlot;
 
-  constructor(parent: HTMLElement, track: Track, private entryId: string, views: number) {
+  constructor(parent: HTMLElement, track: Track, private entryId: string, views: number, private names: ShownNames = new Map()) {
     this.root = document.createElement('div');
     this.root.className = 'hud' + hudSize(views);
     const { sections, raceLength } = track;
@@ -197,7 +200,7 @@ export class Hud {
       if (this.msgTimer <= 0) this.el.msg.classList.remove('show');
     }
 
-    setHtml(this.el.standings, standings(race, [this.entryId]));
+    setHtml(this.el.standings, standings(race, [this.entryId], this.names));
     this.map.draw(dots);
   }
 

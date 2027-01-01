@@ -4,6 +4,7 @@ import { Game, type LocalPlayerCfg } from '../game';
 import { setPadThrottle } from '../input';
 import type { PadThrottle } from '../padMapping';
 import type { App, Mode } from './app';
+import { newExtras, shortNews, wornExtras } from './extras';
 import { html } from './html';
 import { VOLUMES, type GraphicsLevel } from './prefs';
 import { suggestions } from './profiles';
@@ -13,12 +14,14 @@ import { deviceCheck, playerActions, playerCounts, playerPanels, settingsActions
 export function showMain(app: App, error = '') {
   app.leaveNet();
   void app.syncProfiles();
+  app.news.push(...newExtras(app.profiles.all));
   app.backdrop.show(app.prefs.trackId, [app.carOf(0, app.classOf(app.prefs.trackId))]);
   app.setScreen('main', html`
     <div class="menu main">
       <h1 class="logo">SPIDI<span>RACE</span></h1>
       <div class="tagline">Arcade-Rennen wie in den 90ern</div>
       ${error ? html`<div class="error">${error}</div>` : ''}
+      ${app.news.length ? html`<div class="notice">${shortNews(app.news)}</div>` : ''}
       <button class="big" data-a="single">Einzelrennen</button>
       <button class="big" data-a="split">Splitscreen · 2–4 Spieler</button>
       <button class="big" data-a="online">Netzwerkspiel</button>
@@ -198,7 +201,7 @@ export function showKartSetup(app: App) {
   const s = { trackId: pr.kartTrackId, laps: pr.laps, aiCount: pr.aiCount, aiSkill: pr.aiSkill };
   const refresh = () => app.showKartSetup();
   const city = TRACK_DEFS.find((t) => t.theme === 'city')?.id ?? pr.kartTrackId;
-  app.backdrop.show(pr.kartMode === 'battle' ? city : pr.kartTrackId, Array.from({ length: humans }, (_, k) => app.carOf(k, 'kart')));
+  app.backdrop.show(pr.kartMode === 'battle' ? city : pr.kartTrackId, Array.from({ length: humans }, (_, k) => app.carOf(k, 'kart')), Array.from({ length: humans }, (_, k) => wornExtras(app.driver(k)?.id)));
   const battle = pr.kartMode === 'battle';
   const bots = Math.max(0, Math.min(4, pr.kartBots));
   const check = deviceCheck(app, humans);

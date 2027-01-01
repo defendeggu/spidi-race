@@ -8,6 +8,7 @@ import { Game } from '../game';
 import { input, padCount, type PlayerControls } from '../input';
 import { isTouchDevice, TouchControls } from '../touch';
 import type { Net } from '../net';
+import { refreshExtras } from './extras';
 import { TownGame } from '../townGame';
 import { BattleGame } from '../battleGame';
 import { showBattleResults, startBattle } from './battle';
@@ -37,6 +38,8 @@ export class App {
   lobby: { hostId: string; phase: 'lobby' | 'race'; settings: LobbySettings; clients: LobbyClient[] } | null = null;
   lobbyNotice = '';
   screen = '';
+  /** new extras and badges, shown until the main menu is left */
+  news: string[] = [];
   lastLocal: { mode: Mode; kart?: boolean } | null = null;
   /** starts the current local session again (pause menu) */
   restart: (() => void) | null = null;
@@ -92,6 +95,7 @@ export class App {
 
   setScreen(name: string, content: SafeHtml) {
     this.screen = name;
+    if (name !== 'main') this.news = [];
     this.onChange = null;
     this.ui.className = '';
     setHtml(this.ui, content);
@@ -147,9 +151,10 @@ export class App {
     this.savePrefs();
   }
 
-  /** Fetches the profiles of the other devices; the screen is drawn again if something is new. */
+  /** Fetches the profiles of the other devices and the extras of the Spidi Hub; the screen is drawn again if something is new. */
   async syncProfiles() {
-    if (await this.profiles.sync()) this.redraw();
+    const news = await Promise.all([this.profiles.sync(), refreshExtras()]);
+    if (news.some(Boolean)) this.redraw();
   }
 
   /** the car player k drives in the given class (falls back to a car of that class) */

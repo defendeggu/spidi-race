@@ -160,6 +160,7 @@ Danach im Browser **http://localhost:8090** öffnen.
 | Anderer Host-Port | `SPIDI_PORT=9000 docker compose up -d` |
 | Anderes Image | `SPIDI_IMAGE=…` (Standard: `ghcr.io/defendeggu/spidi-race:latest`) |
 | Nur Heimnetz | an. `LAN_ONLY=off` bedient auch Besucher aus dem Internet |
+| Spidi Hub (freiwillig) | `SPIDI_HUB_URL` und `SPIDI_HUB_KEY` in der `.env`: Der Server meldet das Fahrtenbuch an den [Spidi Hub](https://github.com/defendeggu/spidi-kit) und holt Extras fürs Kart. Leer (Standard) läuft das Spiel für sich allein, mit `LAN_ONLY=off` bleibt der Hub aus |
 | Healthcheck | `GET /health` |
 | Rangliste, Fahrer | `./data/leaderboard.json` und `./data/profiles.json` (als Volume eingebunden) |
 

@@ -5,6 +5,7 @@ import {
 import { Game } from '../game';
 import { fetchLeaderboard, submitResults } from '../leaderboardApi';
 import type { App } from './app';
+import { shownName } from './extras';
 import { html, setHtml } from './html';
 import { logResults } from './profiles';
 
@@ -26,7 +27,7 @@ export function showResults(app: App, results: ResultRow[], ranks?: Record<strin
   const myIds = new Set(game ? game.race.entries.filter((e) => !e.isAI && (!online || e.ownerId === app.net!.clientId)).map((e) => e.id) : []);
   const rows = results.map((r) => html`
     <tr class="${myIds.has(r.id) ? 'me' : ''}">
-      <td>${r.position}</td><td>${r.name}${r.isAI ? html` <small>KI</small>` : ''}</td><td>${getCar(r.carId).name}</td>
+      <td>${r.position}</td><td>${shownName({ id: game?.profileOf(r.id), name: r.name })}${r.isAI ? html` <small>KI</small>` : ''}</td><td>${getCar(r.carId).name}</td>
       <td>${r.finished ? formatTime(r.time) : html`<small>${open ? 'unterwegs' : html`${r.lapsDone} Rd.`}</small>`}</td><td>${open ? r.missed : formatTime(r.bestLap)}</td>
     </tr>`);
   app.setScreen('results', html`

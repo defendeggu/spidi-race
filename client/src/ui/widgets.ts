@@ -2,6 +2,7 @@ import { carRatings, colourHex, getCar, MAX_PROFILES, RACE_TRACKS, type CarClass
 import { chooseDevice, DEVICE_CHOICES, type DeviceChoice, type PlayerDevice } from '../devices';
 import { padCount } from '../input';
 import type { App } from './app';
+import { shownName } from './extras';
 import { html } from './html';
 import { SKILLS } from './prefs';
 import { newProfile } from './profiles';
@@ -67,7 +68,7 @@ export function driverPicker(app: App, k: number) {
   const { all } = app.profiles;
   return html`<select class="driver-select" data-a="driver" data-k="${k}" aria-label="Fahrer auf Platz ${k + 1}">
       <option value="" ${me ? '' : html`selected`}>Gast</option>
-      ${all.map((p) => html`<option value="${p.id}" ${p === me ? html`selected` : ''}>${p.name}</option>`)}
+      ${all.map((p) => html`<option value="${p.id}" ${p === me ? html`selected` : ''}>${shownName(p)}</option>`)}
       ${all.length < MAX_PROFILES ? html`<option value="new">+ Neuer Fahrer …</option>` : ''}
     </select>
     ${me ? '' : html`<input class="name" data-a="name" data-k="${k}" maxlength="16" aria-label="Name des Gastes" value="${app.prefs.players[k].name}" />`}`;
