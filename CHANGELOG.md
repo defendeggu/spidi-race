@@ -2,7 +2,7 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionierung nach [Semantic Versioning](https://semver.org/lang/de/).
 
-## [Unreleased]
+## [2.13.0] – 2027-01-01
 
 ### Geändert
 - **Update-Knopf**: Der Ablauf ist jetzt in allen Spidi-Spielen gleich und kommt als Kopie aus dem Spidi Kit. Die Windows-App prüft den Installer selbst mit der Prüfsumme von GitHub

@@ -15,3 +15,7 @@ desktop/release
 # Stand des Updates (schreibt scripts/update-docker.sh)
 update/*
 !update/.gitkeep
+
+# lokale Umgebung (Port und Update-Passwort für docker compose)
+.env
+.env.*
