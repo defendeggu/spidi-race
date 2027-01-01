@@ -217,6 +217,11 @@ export class Game {
     }
   }
 
+  /** Profile of the driver of a car, as chosen at the start. */
+  profileOf(carId: string) {
+    return this.opts.slots.find((s) => s.id === carId)?.profile;
+  }
+
   private finish(results: ResultRow[], ranks?: Record<string, number>) {
     if (this.finishedNotified) return;
     this.finishedNotified = true;

@@ -2,6 +2,17 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionierung nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.14.0] – Unveröffentlicht
+
+### Neu
+- **Fahrer**: Jeder hat ein Profil mit Name, Farbe und seinen zuletzt gewählten Fahrzeugen. Vor dem Rennen wählt man auf jedem Platz einen Fahrer oder fährt wie bisher als Gast, auch im Splitscreen zu viert, in der Übungsstadt und im Netzwerkspiel
+- **Fahrtenbuch** pro Fahrer: beendete Rennen, Kart-Rennen, Podestplätze, gefahrene Strecken, Sterne und Parkfelder in der Übungsstadt und die schnellste Runde pro Strecke
+- Die Fahrer stehen **auf allen Geräten** zur Wahl, die das Spiel vom gleichen Server laden. Ohne Verbindung geht nichts verloren, der Abgleich folgt beim nächsten Besuch. In der Android-App bleiben sie auf dem Gerät
+- Namen und Fahrzeuge aus den bisherigen Einstellungen lassen sich unter **Fahrer** mit einem Klick übernehmen
+
+### Geändert
+- Neue Einträge in der Rangliste merken sich den Fahrer. Bestehende Einträge bleiben, wie sie sind
+
 ## [2.13.0] – 2027-01-01
 
 ### Geändert

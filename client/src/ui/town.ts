@@ -36,7 +36,7 @@ export function showTownSetup(app: App) {
       ${check.hint}
       <div class="row"><button data-a="back">Zurück</button><button class="go" data-a="start" ${check.ok ? '' : html`disabled`}>Losfahren ▶</button></div>
     </div>`);
-  app.onPads = refresh;
+  app.onChange = refresh;
   const set = (fn: () => void) => () => { fn(); app.savePrefs(); refresh(); };
   app.bind({
     ...playerActions(app, refresh, () => 'town'),
@@ -55,7 +55,7 @@ export function startTown(app: App) {
   app.lastLocal = null;
   app.restart = () => app.startTown();
   app.runGame(new TownGame(app.hudLayer, {
-    players: app.takeControls(humans).map((c, k) => ({ name: pr.players[k].name, carId: app.carOf(k, 'town'), ...c })),
+    players: app.takeControls(humans).map((c, k) => ({ name: app.nameOf(k), profile: app.driver(k)?.id, carId: app.carOf(k, 'town'), ...c })),
     task: pr.townTask,
     traffic: TRAFFIC.find((t) => t.id === pr.townTraffic)?.cars ?? 10,
     goals: townGoals(app),
@@ -112,10 +112,17 @@ export function showTownResults(app: App, game: TownGame, r: TownResult) {
     menu: () => app.quitGame(),
   });
   // runs that ended early do not count
-  if (r.mode !== 'solo' || anyOut || game.cheated || submitted.has(r)) return;
+  if (r.mode === 'free' || game.cheated || submitted.has(r)) return;
   submitted.add(r);
+  game.opts.players.forEach((d, k) => {
+    const driver = r.out[k] ? null : app.profiles.get(d.profile);
+    if (!driver || !r.scores[k]) return;
+    driver.log[r.task === 'stars' ? 'stars' : 'parking'] += r.scores[k];
+    app.profiles.save(driver);
+  });
+  if (r.mode !== 'solo' || anyOut) return;
   const p = game.opts.players[0];
-  submitResults([{ name: p.name, carId: p.carId, trackId: board.id, laps: game.opts.goals, time: r.time, bestLap: r.fastest[0], mode: 'solo' }])
+  submitResults([{ name: p.name, carId: p.carId, trackId: board.id, laps: game.opts.goals, time: r.time, bestLap: r.fastest[0], mode: 'solo', profile: p.profile }])
     .then(([rank]) => {
       const el = document.getElementById('lb-info');
       if (el && rank > 0) setHtml(el, html`🏆 <b>${p.name}</b>: Platz ${rank} der Rangliste (${game.opts.goals} ${unit})`);

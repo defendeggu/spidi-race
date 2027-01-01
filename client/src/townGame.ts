@@ -40,6 +40,8 @@ const GOAL_COLORS = ['#ffd400', '#36d1ff', '#ff6ad5', '#7dff5a'];
 const PRAISE = ['Super!', 'Toll gemacht!', 'Klasse!', 'Prima!', 'Weiter so!'];
 
 export interface TownPlayerCfg {
+  /** profile of the driver (none: guest) */
+  profile?: string;
   name: string;
   carId: string;
   keymap: KeyMap;
