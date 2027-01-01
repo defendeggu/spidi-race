@@ -5,8 +5,5 @@
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
-  "exports": {
-    ".": "./src/index.ts",
-    "./ski": "./src/ski/index.ts"
-  }
+  "exports": { ".": "./src/index.ts", "./ski": "./src/ski/index.ts" }
 }
