@@ -6,6 +6,7 @@ import { createGzip } from 'node:zlib';
 import { WebSocketServer } from 'ws';
 import { APP_ORIGIN } from '@spidi/shared';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { fromLan } from './lan';
 import { Leaderboard } from './leaderboard';
 import { Room } from './room';
 import type { Updates } from './update';
@@ -43,10 +44,12 @@ export interface AppOptions {
   dataDir: string;
   /** update button of the Docker version */
   updates?: Updates;
+  /** refuse visitors from outside the home network (default) */
+  lanOnly?: boolean;
 }
 
 /** HTTP server (static client, leaderboard API) with the WebSocket lobby attached; not yet listening. */
-export function createApp({ staticDir, dataDir, updates }: AppOptions) {
+export function createApp({ staticDir, dataDir, updates, lanOnly = true }: AppOptions) {
   const leaderboard = new Leaderboard(join(dataDir, 'leaderboard.json'));
   const room = new Room(leaderboard);
   const posts = new Map<string, { count: number; reset: number }>();
@@ -202,6 +205,11 @@ export function createApp({ staticDir, dataDir, updates }: AppOptions) {
   }
 
   const server = createServer((req, res) => {
+    if (lanOnly && !fromLan(req)) {
+      res.writeHead(403, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', connection: 'close' })
+        .end('Spidi Race läuft nur im Heimnetz.');
+      return;
+    }
     let url: URL, pathname: string;
     try {
       url = new URL(req.url ?? '/', 'http://localhost');
@@ -227,6 +235,11 @@ export function createApp({ staticDir, dataDir, updates }: AppOptions) {
 
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   server.on('upgrade', (req, socket, head) => {
+    socket.on('error', () => socket.destroy());
+    if (lanOnly && !fromLan(req)) {
+      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      return;
+    }
     if (!req.url?.startsWith('/ws')) {
       socket.destroy();
       return;

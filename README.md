@@ -157,6 +157,7 @@ Danach im Browser **http://localhost:8090** öffnen.
 | Port im Container | 8090 |
 | Anderer Host-Port | `SPIDI_PORT=9000 docker compose up -d` |
 | Anderes Image | `SPIDI_IMAGE=…` (Standard: `ghcr.io/defendeggu/spidi-race:latest`) |
+| Nur Heimnetz | an. `LAN_ONLY=off` bedient auch Besucher aus dem Internet |
 | Healthcheck | `GET /health` |
 | Rangliste | `./data/leaderboard.json` (als Volume eingebunden) |
 
@@ -180,7 +181,8 @@ Das Skript fragt nach einem neuen **Update-Passwort** und richtet einen kleinen 
 
 **Sicherheit und Betrieb**
 - Der Container läuft als Benutzer `node`, mit schreibgeschütztem Dateisystem (nur `./data` ist beschreibbar), ohne Linux-Capabilities und mit höchstens 512 MB Speicher (`docker-compose.yml`). Der Ordner `./data` muss für die Benutzer-ID 1000 beschreibbar sein.
-- Gedacht ist der Server fürs Heimnetz: ohne Anmeldung und ohne TLS. Wer ihn im Internet betreibt, setzt einen Reverse-Proxy mit TLS davor (z. B. Caddy).
+- **Nur im Heimnetz:** Der Server antwortet nur Geräten mit privater Adresse (`192.168.…`, `10.…`, `172.16.…` bis `172.31.…`) und IPv6-Geräten im gleichen Netz. Besucher aus dem Internet bekommen eine Absage (403), auch über einen Reverse-Proxy oder Tunnel, der ihre Adresse in `X-Forwarded-For` mitgibt.
+- Wer das Spiel trotzdem im Internet anbieten will, setzt `LAN_ONLY=off` und einen Reverse-Proxy mit TLS davor (z. B. Caddy). Der Server hat keine Anmeldung.
 - Der Server prüft alle Netzwerknachrichten, begrenzt die Bewegung der Autos auf das, was das Auto fahren kann, nimmt WebSocket-Verbindungen nur von der eigenen Seite an (Origin-Prüfung) und trennt stumme Verbindungen nach etwa 30 s.
 - Statische Dateien kommen mit ETag, gzip und Sicherheits-Headern (u. a. Content-Security-Policy).
 
