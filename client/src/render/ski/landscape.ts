@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Track } from '@spidi/shared/ski';
 import { fallDirection, mountainHeight, smooth } from './landscapeShape';
 import { graphics } from './graphics';
-import { NOISE_GLSL, noiseTexture } from './noiseTexture';
+import { NOISE_GLSL, noiseTexture } from '../../kit/noiseTexture';
 
 /** Light and air of a clear winter day. */
 export const DAY = {
