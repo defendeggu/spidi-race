@@ -1,3 +1,4 @@
+// Spidi Kit | snow 1.0.0 | sha256 37c0c2c50987d2460a7d95362e2531810c3756b874f793447f1dc528a8d97e11 | copy: change it in spidi-kit, or run "kit publish" afterwards
 import * as THREE from 'three';
 
 /** Texture size and number of noise cells across it (4 octaves: 16, 32, 64, 128 cells). */
