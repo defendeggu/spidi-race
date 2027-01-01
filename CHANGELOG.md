@@ -2,7 +2,7 @@
 
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionierung nach [Semantic Versioning](https://semver.org/lang/de/).
 
-## [2.14.0] – Unveröffentlicht
+## [2.14.0] – 2027-01-01
 
 ### Neu
 - **Fahrer**: Jeder hat ein Profil mit Name, Farbe und seinen zuletzt gewählten Fahrzeugen. Vor dem Rennen wählt man auf jedem Platz einen Fahrer oder fährt wie bisher als Gast, auch im Splitscreen zu viert, in der Übungsstadt und im Netzwerkspiel
