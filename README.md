@@ -122,7 +122,7 @@ Für Windows gibt es Spidi Race auch als normale App mit Installer: Spiel und Se
 - `F11` schaltet den Vollbildmodus ein und aus. Gamepads funktionieren wie im Browser.
 - **Netzwerkspiel:** Die App ist gleich auch der Server. Beim ersten Start fragt die Windows-Firewall, ob Spidi Race im Netzwerk erreichbar sein darf – für das Heimnetz (privates Netzwerk) zulassen. Die Lobby zeigt die Adresse, die die Mitspieler im Browser öffnen (oder sie starten die App selbst und öffnen die Adresse über den Browser). Ist Port 8090 schon belegt, nimmt die App einen freien Port.
 - Die **Rangliste** und die Einstellungen liegen unter `%APPDATA%\Spidi Race` und bleiben bei Updates und beim Deinstallieren erhalten.
-- **Update:** Hauptmenü → **Credits** → **Nach Update suchen**. Gibt es eine neue Version, lädt und installiert sie ein zweiter Klick, danach startet das Spiel neu. Von selbst sucht oder installiert die App nichts. Alternativ die neue Setup-Datei herunterladen und drüber installieren.
+- **Update:** Hauptmenü → **Credits** → **Nach Update suchen**. Gibt es eine neue Version, lädt sie ein zweiter Klick, prüft die Prüfsumme und installiert sie, danach startet das Spiel neu. Von selbst sucht oder installiert die App nichts. Alternativ die neue Setup-Datei herunterladen und drüber installieren.
 
 Gebaut wird der Installer automatisch von GitHub Actions auf einem Windows-Rechner, sobald eine neue Version getaggt wird. Selbst bauen und lokal ausprobieren: siehe [Entwicklung](#entwicklung).
 
@@ -165,19 +165,23 @@ Das Image ist zweistufig aufgebaut (Node 24). Beim Build laufen die Tests und de
 
 ### Update-Knopf für Docker
 
-Auf einem Linux-Server mit systemd lässt sich das Spiel direkt aus dem Browser aktualisieren: Hauptmenü → **Credits** → **Nach Update suchen**. Dafür einmal auf dem Server einrichten:
+**Update aus den Credits** (Linux mit systemd, in allen Spidi-Spielen gleich): Der Container darf sich nicht selbst ersetzen und bekommt
+keinen Zugriff auf Docker. Das macht ein kleiner Helfer auf dem Host, einmal einrichten:
 
 ```bash
-scripts/docker-update.sh setup
+scripts/update-docker.sh install   # legt Port und Passwort in .env ab und richtet einen Dienst des Benutzers ein
+docker compose up -d               # der Server lernt das Passwort (UPDATE_PASSWORD in .env)
 ```
 
-Das Skript fragt nach einem neuen **Update-Passwort** und richtet einen kleinen Helfer ein (systemd-Dienst des Benutzers). Nur wer das Passwort kennt, kann das Update auslösen.
+Danach fragt **Nach Update suchen** nach dem Passwort. Der Helfer holt das neueste Release von GitHub mit seinem
+fertigen Image und startet den Server neu.
+Startet die neue Version nicht, läuft die alte weiter. Nach zehn falschen Passwörtern ist der Knopf eine Viertelstunde gesperrt.
+Ohne Passwort oder ohne Helfer zeigt er nur, ob es eine neue Version gibt. `scripts/update-docker.sh run` aktualisiert von der
+Kommandozeile, `… uninstall` entfernt den Helfer. Das Passwort geht im Heimnetz unverschlüsselt über die Leitung, nimm also keines,
+das du auch anderswo brauchst. Der Arbeitsordner selbst bleibt auf seinem Stand; vor einem Build von Hand `git pull`.
 
-- **Ablauf:** Nach dem richtigen Passwort holt der Helfer das neueste Image und startet den Container neu. Wer gerade mitspielt, wird dabei getrennt. Startet die neue Version nicht, läuft danach wieder die bisherige.
-- **Sicherheit:** Der Container hat keinen Zugriff auf Docker. Er legt nur eine leere Auftragsdatei in `data/update` ab, der Helfer kann nichts anderes als das offizielle Image holen. Nach zehn falschen Passwörtern ist der Knopf eine Viertelstunde gesperrt. Das Passwort ist nur als Hash gespeichert, geht im Heimnetz aber ohne TLS über die Leitung: also keines nehmen, das du auch anderswo brauchst.
-- **Voraussetzungen:** Benutzer-ID 1000 mit Zugriff auf Docker. Damit der Helfer auch ohne Anmeldung läuft: `sudo loginctl enable-linger $USER`.
-- **Passwort ändern:** `setup` nochmals ausführen. **Abschalten:** `scripts/docker-update.sh remove`. **Protokoll:** `journalctl --user -u spidi-race-update`.
-- **Von Hand aktualisieren** geht immer: `docker compose pull && docker compose up -d`.
+Wer den Knopf schon bis 2.12.0 mit `scripts/docker-update.sh setup` eingerichtet hat: einmal `git pull`, dann die zwei Befehle oben. Das
+neue Passwort steht in `.env`, der alte Helfer wird dabei ersetzt. Ohne Helfer geht es immer mit `git pull && docker compose pull && docker compose up -d`.
 
 **Sicherheit und Betrieb**
 - Der Container läuft als Benutzer `node`, mit schreibgeschütztem Dateisystem (nur `./data` ist beschreibbar), ohne Linux-Capabilities und mit höchstens 512 MB Speicher (`docker-compose.yml`). Der Ordner `./data` muss für die Benutzer-ID 1000 beschreibbar sein.
@@ -404,7 +408,7 @@ client/   Vite + Three.js
   src/render/buildingKit.ts   Gebäude der Übungsstadt: Farbvarianten per Shader, Industriehallen, Supermarkt
   src/render/nature.ts     Bäume, Büsche, Felsen, Kakteen und Lagerplatz (Vorschau: nature-preview.html)
   src/render/ownBuildings.ts  Häuser, Läden und Hochhäuser aus den Grundrissen in shared/src/buildingPlans.ts
-  src/androidApp.ts, localBoard.ts   Android-App: Serveradresse, Update, Rangliste auf dem Gerät
+  src/androidApp.ts, localBoard.ts   Android-App: Serveradresse, Rangliste auf dem Gerät
   src/render/airportScenery.ts   Flughafen-Kulisse (drei gekreuzte Pisten, Docks, Tower, Hangars, Fracht, Rollwegbrücke, geparkte und startende Flugzeuge)
   src/render/townAirport.ts      Flugplatz der Übungsstadt (Piste, Rollweg, Vorfeld, Terminal, Fracht, Tower, Flugzeuge)
   src/render/helicopter.ts       Rettungshelikopter (aus Spidi Flight), sein Flug steht in shared/src/townHelicopter.ts
@@ -414,7 +418,7 @@ client/   Vite + Three.js
   src/render/ski/                Lauberhorn: die Welt der Piste aus Spidi Ski (pisteView.ts setzt sie zusammen), Geometrie in shared/src/ski/
 server/   Node + ws: app.ts (HTTP, Statik, API, WebSocket-Upgrade), room.ts (Lobby, Rennstatus, KI), leaderboard.ts
 desktop/  Windows-App (Electron, eigenes package.json, kein Workspace): main.ts startet den Server im App-Prozess
-          und öffnet das Spielfenster; preload.ts reicht nur die LAN-Adresse für die Lobby ans Spiel weiter
+          und öffnet das Spielfenster; preload.ts reicht nur die LAN-Adresse für die Lobby und das Update ans Spiel weiter
 android/  Android-App (eigenes Gradle-Projekt ohne weitere Bibliotheken): WebView im Vollbild mit den Dateien aus client/dist
 .github/  CI: Typecheck, Tests und Build bei jedem Push, dazu Typecheck und Bundle der Windows-App ·
           Windows-App: Installer, Docker-Image und APK bei jedem Versions-Tag · Android-App: Test auf einem Emulator · Dependabot (ohne Major-Updates von TypeScript, @types/node, Node)
@@ -429,7 +433,7 @@ scripts/  Asset-Download
 
 Das Projekt folgt [Semantic Versioning](https://semver.org/lang/de/). Änderungen stehen im [CHANGELOG](CHANGELOG.md), Releases sind als Git-Tags `vX.Y.Z` markiert. Die Version steht auch unten rechts im Hauptmenü.
 
-Die Version steht in allen `package.json` (Root, `shared`, `client`, `server`, `desktop`). Jeder gepushte Tag `vX.Y.Z` startet den Workflow **Windows-App**: Er baut auf Windows den Installer und baut das Docker-Image und die signierte APK und legt das GitHub-Release mit dem passenden CHANGELOG-Abschnitt, `Spidi-Race-Setup-X.Y.Z.exe`, `Spidi-Race-X.Y.Z.apk` und `latest.yml` an (daraus liest der Update-Knopf der Windows-App die neueste Version).
+Die Version steht in allen `package.json` (Root, `shared`, `client`, `server`, `desktop`). Jeder gepushte Tag `vX.Y.Z` startet den Workflow **Windows-App**: Er baut auf Windows den Installer und baut das Docker-Image und die signierte APK und legt das GitHub-Release mit dem passenden CHANGELOG-Abschnitt, `Spidi-Race-Setup-X.Y.Z.exe`, `Spidi-Race-X.Y.Z.apk` und `latest.yml` an (daraus lesen die Windows-Apps bis 2.12.0 die neueste Version).
 
 ## Lizenz und Credits
 

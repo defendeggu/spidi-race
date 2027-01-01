@@ -9,7 +9,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fromLan } from './lan';
 import { Leaderboard } from './leaderboard';
 import { Room } from './room';
-import type { Updates } from './update';
+import { version } from '../package.json';
+import { ServerUpdater, type UpdateOptions } from './kit/updateServer';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -31,7 +32,7 @@ const SECURITY_HEADERS = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'same-origin',
   'content-security-policy':
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss: https://api.github.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
 };
 
 /** POSTs to the leaderboard per IP and minute. */
@@ -42,14 +43,15 @@ const MAX_ENTRIES = 4;
 export interface AppOptions {
   staticDir: string;
   dataDir: string;
-  /** update button of the Docker version */
-  updates?: Updates;
+  /** update from the credits (Docker only) */
+  update?: UpdateOptions;
   /** refuse visitors from outside the home network (default) */
   lanOnly?: boolean;
 }
 
 /** HTTP server (static client, leaderboard API) with the WebSocket lobby attached; not yet listening. */
-export function createApp({ staticDir, dataDir, updates, lanOnly = true }: AppOptions) {
+export function createApp({ staticDir, dataDir, update, lanOnly = true }: AppOptions) {
+  const updater = new ServerUpdater(dataDir, version, update);
   const leaderboard = new Leaderboard(join(dataDir, 'leaderboard.json'));
   const room = new Room(leaderboard);
   const posts = new Map<string, { count: number; reset: number }>();
@@ -118,28 +120,14 @@ export function createApp({ staticDir, dataDir, updates, lanOnly = true }: AppOp
     }
   }
 
-  /** GET /api/update: status, with ?check also the newest version – POST /api/update { password }: start the update */
-  async function updateApi(req: IncomingMessage, res: ServerResponse, url: URL) {
-    if (!updates) return json(res, 200, { enabled: false, docker: false });
-    if (req.method === 'GET') {
-      const status = updates.status();
-      if (!url.searchParams.has('check') || !status.enabled) return json(res, 200, status);
-      try {
-        return json(res, 200, { ...status, available: await updates.available() });
-      } catch {
-        return json(res, 502, { error: 'github not reachable' });
-      }
-    }
+  /** GET /api/update – POST /api/update { password }: start the update (Docker only) */
+  function updateApi(req: IncomingMessage, res: ServerResponse) {
+    if (req.method === 'GET') return json(res, 200, updater.info());
     if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' });
-    if (!sameOrigin(req)) return json(res, 403, { error: 'foreign origin' });
+    if (!sameOrigin(req)) return json(res, 403, { error: 'Fremde Herkunft' });
     readJson(req, res, (data) => {
-      updates.start(typeof data?.password === 'string' ? data.password : '').then(
-        (result) => json(res, 200, { result }),
-        (e) => {
-          console.error('Update:', e);
-          json(res, 502, { error: 'update failed' });
-        },
-      );
+      const { status, body } = updater.ask(data?.password);
+      json(res, status, body);
     });
   }
 
@@ -223,7 +211,7 @@ export function createApp({ staticDir, dataDir, updates, lanOnly = true }: AppOp
       return;
     }
     if (url.pathname === '/api/update') {
-      void updateApi(req, res, url);
+      updateApi(req, res);
       return;
     }
     if (url.pathname === '/health') {

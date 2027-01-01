@@ -11,9 +11,15 @@ services:
     environment:
       # «off» bedient auch Besucher aus dem Internet (siehe README)
       LAN_ONLY: ${LAN_ONLY:-on}
+      # Update-Knopf in den Credits: Passwort (mind. 8 Zeichen, leer: ausgeschaltet).
+      # Braucht den Helfer auf dem Host: scripts/update-docker.sh install
+      UPDATE_PASSWORD: ${UPDATE_PASSWORD:-}
+      UPDATE_DIR: /app/update
     volumes:
       # permanente Rangliste: data/leaderboard.json (git-ignoriert, Vorlage im Repo)
       - ./data:/app/data
+      # Stand des Updates, schreibt nur der Helfer auf dem Host
+      - ./update:/app/update:ro
     # Härtung: nur ./data ist beschreibbar, keine Linux-Capabilities, keine Rechteausweitung
     read_only: true
     tmpfs:

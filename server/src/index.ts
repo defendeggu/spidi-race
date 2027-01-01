@@ -1,9 +1,8 @@
 import { networkInterfaces } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DEFAULT_PORT } from '@spidi/shared';
-import { version } from '../package.json';
 import { createApp } from './app';
-import { Updates } from './update';
+import { updateOptions } from './kit/updateServer';
 
 const PORT = Number(process.env.PORT) || DEFAULT_PORT;
 const dataDir = resolve(process.env.DATA_DIR ?? join(process.cwd(), 'data'));
@@ -12,7 +11,7 @@ const lanOnly = process.env.LAN_ONLY !== 'off';
 const { server, leaderboard } = createApp({
   staticDir: resolve(process.env.STATIC_DIR ?? join(process.cwd(), 'client/dist')),
   dataDir,
-  updates: new Updates({ dir: join(dataDir, 'update'), version, docker: !!process.env.IN_DOCKER }),
+  update: updateOptions(process.env),
   lanOnly,
 });
 

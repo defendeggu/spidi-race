@@ -1,87 +1,66 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { version } from '../package.json';
 import { createApp } from './app';
-import { newer } from '@spidi/shared';
-import { hashPassword, Updates } from './update';
+import type { UpdateOptions } from './kit/updateServer';
 
-let dir = '', now = 0, asked = 0;
-const make = (version = '2.2.0', docker = true) => new Updates({ dir, version, docker, now: () => now, latest: async () => { asked++; return '2.10.0'; } });
-
-beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'spidi-update-'));
-  now = 1e6;
-  asked = 0;
-  writeFileSync(join(dir, 'password'), (await hashPassword('richtig-geheim')) + '\n');
+// the rules of the update itself are tested in the Spidi Kit; here only the way through this server
+let dir = '';
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'spidi-race-update-'));
+  mkdirSync(join(dir, 'data'));
+  writeFileSync(join(dir, 'status.json'), JSON.stringify({ state: 'ready', version: '', text: 'da' }));
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
+const request = () => existsSync(join(dir, 'data/update-request'));
 
-const request = () => existsSync(join(dir, 'request'));
+async function withServer(update: UpdateOptions | undefined, fn: (url: string) => Promise<void>) {
+  const app = createApp({ staticDir: dir, dataDir: join(dir, 'data'), update });
+  await new Promise<void>((r) => app.server.listen(0, '127.0.0.1', r));
+  try {
+    await fn(`http://127.0.0.1:${(app.server.address() as { port: number }).port}/api/update`);
+  } finally {
+    app.room.close();
+    app.wss.close();
+    await new Promise((r) => app.server.close(r));
+  }
+}
+const ask = (url: string, password: unknown, headers = {}) =>
+  fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ password }) });
 
-describe('update of the Docker version', () => {
-  it('compares versions by number', () => {
-    expect(newer('2.10.0', '2.9.9')).toBe(true);
-    expect(newer('2.2.0', '2.2.0')).toBe(false);
-    expect(newer('2.1.9', '2.2.0')).toBe(false);
-  });
-
-  it('asks the helper only after the right password', async () => {
-    const u = make();
-    expect(await u.start('falsch')).toBe('wrong');
-    expect(await u.start('')).toBe('wrong');
+it('takes an update request only with the password and only from its own page', async () => {
+  await withServer({ password: 'sehr-geheim', statusDir: dir }, async (url) => {
+    expect(await (await fetch(url)).json()).toMatchObject({ current: version, canUpdate: true });
+    expect((await ask(url, 'sehr-geheim', { origin: 'http://evil.example' })).status).toBe(403);
+    const wrong = await ask(url, 'falsch');
+    expect([wrong.status, await wrong.json()]).toEqual([403, { error: 'Das Passwort stimmt nicht' }]);
     expect(request()).toBe(false);
-    expect(await u.start('richtig-geheim')).toBe('started');
+    expect(await (await ask(url, 'sehr-geheim')).json()).toMatchObject({ status: { state: 'waiting' } });
     expect(request()).toBe(true);
-    expect(u.status()).toEqual({ enabled: true, docker: true, version: '2.2.0', pending: true });
   });
+});
 
-  it('does nothing when the newest version runs already, and asks GitHub only now and then', async () => {
-    const u = make('2.10.0');
-    expect(await u.available()).toBeNull();
-    expect(await u.start('richtig-geheim')).toBe('latest');
-    expect(request()).toBe(false);
-    expect(asked).toBe(1);
-    now += 6 * 60_000;
-    await u.available();
-    expect(asked).toBe(2);
-  });
-
-  it('locks the button after ten wrong passwords, also when they come at once', async () => {
-    const u = make();
-    const r = await Promise.all(Array.from({ length: 14 }, () => u.start('falsch')));
-    expect(r.filter((x) => x === 'wrong')).toHaveLength(10);
-    expect(await u.start('richtig-geheim')).toBe('locked');
-    now += 16 * 60_000;
-    expect(await u.start('richtig-geheim')).toBe('started');
-  });
-
-  it('is off without the helper, outside Docker and with a broken password file', async () => {
-    expect(await make('2.2.0', false).start('richtig-geheim')).toBe('disabled');
-    writeFileSync(join(dir, 'password'), 'kaputt');
-    expect(await make().start('richtig-geheim')).toBe('wrong');
-    rmSync(join(dir, 'password'));
-    expect(await make().start('richtig-geheim')).toBe('disabled');
+it('has no update without a password, as in the Windows app', async () => {
+  await withServer(undefined, async (url) => {
+    expect(await (await fetch(url)).json()).toEqual({ current: version, canUpdate: false, status: null });
+    expect((await ask(url, 'sehr-geheim')).status).toBe(403);
     expect(request()).toBe(false);
   });
+});
 
-  it('answers over HTTP, but not to foreign web pages', async () => {
-    const app = createApp({ staticDir: dir, dataDir: join(dir, 'data'), updates: make() });
-    await new Promise<void>((r) => app.server.listen(0, '127.0.0.1', r));
-    const url = `http://127.0.0.1:${(app.server.address() as { port: number }).port}/api/update`;
-    const post = (password: unknown, headers = {}) => fetch(url, { method: 'POST', headers, body: JSON.stringify({ password }) });
-    try {
-      expect(await (await fetch(url)).json()).toMatchObject({ enabled: true, version: '2.2.0' });
-      expect(await (await fetch(`${url}?check`)).json()).toMatchObject({ available: '2.10.0' });
-      expect((await post('richtig-geheim', { origin: 'http://evil.example' })).status).toBe(403);
-      expect(await (await post(42)).json()).toEqual({ result: 'wrong' });
-      expect(request()).toBe(false);
-      expect(await (await post('richtig-geheim')).json()).toEqual({ result: 'started' });
-      expect(request()).toBe(true);
-    } finally {
-      app.room.close();
-      app.wss.close();
-      await new Promise((r) => app.server.close(r));
-    }
-  });
+// scripts/ and docker-compose.yml must fit together: otherwise the helper waits in the wrong place
+it('the helper knows the container', () => {
+  const root = join(import.meta.dirname, '../..'), compose = readFileSync(join(root, 'docker-compose.yml'), 'utf8');
+  const script = readFileSync(join(root, 'scripts/update-docker.sh'), 'utf8');
+  const value = (name: string) => new RegExp(`^${name}='?([^'\n]*)'?$`, 'm').exec(script)?.[1];
+  const [hostVar, hostPort] = value('HOST_PORT')!.split(' ');
+  expect(compose).toContain(`container_name: ${value('NAME')}\n`);
+  expect(compose).toContain(`${value('IMAGE') ?? value('NAME')}:latest`);
+  expect(compose).toContain(`:\${${hostVar}:-${hostPort}}:${value('PORT')}"`);
+  expect(compose).toContain('UPDATE_PASSWORD: ${UPDATE_PASSWORD:-}\n');
+  expect(compose).toContain('UPDATE_DIR: /app/update\n');
+  expect(compose).toContain('- ./update:/app/update:ro\n');
+  expect(value('REQUEST')).toBeUndefined();
 });

@@ -1,16 +1,7 @@
-export type UpdateCheck = { state: 'latest' } | { state: 'available'; version: string } | { state: 'unsupported' };
-
-/** Updates of the Windows app from the GitHub releases (desktop/src/updater.ts). */
-export interface DesktopUpdate {
-  check(): Promise<UpdateCheck>;
-  /** download, install and restart; rejects when the download fails */
-  install(onProgress: (percent: number) => void): Promise<void>;
-}
-
 /** Set by the Windows app (Electron preload): the address other players in the home network open, and its updates. */
 declare global {
   interface Window {
-    spidiDesktop?: { lanHost: string | null; update?: DesktopUpdate };
+    spidiDesktop?: { lanHost: string | null; update(onProgress: (share: number) => void): Promise<string | null> };
   }
 }
 
@@ -18,3 +9,6 @@ declare global {
 export function shareHost() {
   return window.spidiDesktop?.lanHost ?? location.host;
 }
+
+/** Windows app: loads and starts the installer of the newest version, resolves to an error text or null; null in the browser. */
+export const desktopUpdate = () => window.spidiDesktop?.update ?? null;

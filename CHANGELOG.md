@@ -5,6 +5,8 @@ Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog]
 ## [Unreleased]
 
 ### Geändert
+- **Update-Knopf**: Der Ablauf ist jetzt in allen Spidi-Spielen gleich und kommt als Kopie aus dem Spidi Kit. Die Windows-App prüft den Installer selbst mit der Prüfsumme von GitHub
+- **Update-Knopf für Docker neu einrichten:** Wer `scripts/docker-update.sh setup` benutzt hat, führt nach `git pull` einmal `scripts/update-docker.sh install` und `docker compose up -d` aus. Das Passwort steht neu in `.env`. Startet die neue Version nicht, läuft wie bisher die alte weiter
 - **Der Server antwortet nur noch im Heimnetz.** Besucher aus dem Internet bekommen eine Absage. Wer das Spiel bewusst im Internet anbietet, setzt `LAN_ONLY=off`. Der Docker-Port ist nur noch über IPv4 offen
 
 ### Intern

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { newerApk, serverSocket } from './androidApp';
+import { serverSocket } from './androidApp';
 import { addLocal, localBoard } from './localBoard';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -15,22 +15,6 @@ describe('address of the game server', () => {
 
   it('refuses what is no address', () => {
     for (const t of ['', '   ', 'zwei worte', 'user@host', 'nas/pfad', 'http://']) expect(serverSocket(t), t).toBeNull();
-  });
-});
-
-describe('update of the app', () => {
-  const release = (tag: string, name: string, url: string) =>
-    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ tag_name: tag, assets: [{ name, browser_download_url: url }] })));
-  const url = 'https://github.com/defendeggu/spidi-race/releases/download/v2.6.0/Spidi-Race-2.6.0.apk';
-
-  it('offers only a newer release with an APK of this project', async () => {
-    release('v2.6.0', 'Spidi-Race-2.6.0.apk', url);
-    expect(await newerApk('2.5.0')).toEqual({ version: '2.6.0', url });
-    expect(await newerApk('2.6.0')).toBeNull();
-    release('v2.6.0', 'Setup.exe', url);
-    expect(await newerApk('2.5.0')).toBeNull();
-    release('v2.6.0', 'x.apk', 'https://evil.example/x.apk');
-    expect(await newerApk('2.5.0')).toBeNull();
   });
 });
 
