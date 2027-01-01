@@ -1,10 +1,11 @@
-import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, net, shell } from 'electron';
 import type { Server } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { DEFAULT_PORT } from '@spidi/shared';
 import { createApp } from '../../server/src/app';
-import { registerUpdater } from './updater';
+import { createUpdater } from './kit/updater';
+import { releaseRules } from './kit/updateRules';
 
 /**
  * Spidi Race as a Windows app: starts the game server inside the app (the same code as the Docker
@@ -92,7 +93,17 @@ app.whenReady().then(async () => {
   const ip = lanAddress();
   lanHost = ip ? `${ip}:${port}` : null;
   ipcMain.on('spidi:lan-host', (e) => (e.returnValue = lanHost));
-  registerUpdater();
+  const update = createUpdater({
+    rules: releaseRules('spidi-race', 'Spidi-Race'),
+    installed: app.getVersion(),
+    possible: app.isPackaged && process.platform === 'win32',
+    dir: join(app.getPath('userData'), 'update'),
+    get: (url, init) => net.fetch(url, init),
+    quit: () => app.quit(),
+  });
+  ipcMain.handle('spidi:update', (e) => update((share) => {
+    if (!e.sender.isDestroyed()) e.sender.send('spidi:update-progress', share);
+  }));
   // pending leaderboard entries must not get lost when the app closes
   app.on('before-quit', () => leaderboard.flushSync());
   createWindow(port);

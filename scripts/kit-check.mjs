@@ -1,17 +1,18 @@
-// Spidi Kit: checks the copies of the shared models in this game. Every copy carries its element, version and
+// Spidi Kit: checks the copies of the shared code and models in this game. Every copy carries its element, version and
 // checksum in the first line; no network needed. This file is a copy itself: change it in spidi-kit (tools/).
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const KIT_DIR = 'client/src/kit';
-const HEAD = /^\/\/ Spidi Kit \| ([a-z0-9-]+) (\d+\.\d+\.\d+) \| sha256 ([0-9a-f]{64}) \|[^\n]*\n/;
+/** only copies live here */
+export const KIT_DIRS = ['client/src/kit', 'server/src/kit', 'desktop/src/kit', 'scripts/kit'];
+const HEAD = /^(?:\/\/|#) Spidi Kit \| ([a-z0-9-]+) (\d+\.\d+\.\d+) \| sha256 ([0-9a-f]{64}) \|[^\n]*\n/;
 
 /** Windows may check files out with other line ends: they do not count. */
 export const normal = (text) => text.replace(/\r\n/g, '\n');
 export const sum = (body) => createHash('sha256').update(normal(body)).digest('hex');
-export const withHead = (id, version, body) => `// Spidi Kit | ${id} ${version} | sha256 ${sum(body)} | copy: change it in spidi-kit, or run "kit publish" afterwards\n${normal(body)}`;
+export const withHead = (id, version, body, mark = '//') => `${mark} Spidi Kit | ${id} ${version} | sha256 ${sum(body)} | copy: change it in spidi-kit, or run "kit publish" afterwards\n${normal(body)}`;
 
 /** Takes a copy apart; null without the first line of the kit. */
 export function readCopy(text) {
@@ -22,10 +23,11 @@ export function readCopy(text) {
 }
 
 /** All problems with the copies in the folder of a game, as sentences. */
-export function problems(game, dir = KIT_DIR) {
-  const root = join(game, dir), found = [], versions = new Map();
-  const files = existsSync(root) ? readdirSync(root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()) : [];
-  if (!files.length) return [`${dir} ist leer`];
+export function problems(game) {
+  const found = [], versions = new Map();
+  const files = KIT_DIRS.map((dir) => join(game, dir)).filter((root) => existsSync(root))
+    .flatMap((root) => readdirSync(root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()));
+  if (!files.length) return ['Keine Kopien aus dem Kit gefunden'];
   for (const f of files) {
     const copy = readCopy(readFileSync(join(f.parentPath, f.name), 'utf8'));
     if (!copy) {

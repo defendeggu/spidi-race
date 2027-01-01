@@ -11,3 +11,7 @@ desktop/release
 
 # Berichte von vitest
 .vitest
+
+# Stand des Updates (schreibt scripts/update-docker.sh)
+update/*
+!update/.gitkeep

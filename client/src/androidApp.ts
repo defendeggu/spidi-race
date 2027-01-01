@@ -1,4 +1,4 @@
-import { APP_ORIGIN, DEFAULT_PORT, newer } from '@spidi/shared';
+import { APP_ORIGIN, DEFAULT_PORT } from '@spidi/shared';
 
 /** The page runs in the Android app (android/): no game server of its own. */
 export const isAndroidApp = typeof location !== 'undefined' && location.origin === APP_ORIGIN;
@@ -26,16 +26,4 @@ export function serverSocket(typed: string): string | null {
   } catch {
     return null;
   }
-}
-
-const REPO = 'defendeggu/spidi-race';
-
-/** Newest release with an APK: its version and download address, or null if this one is the newest. */
-export async function newerApk(current: string): Promise<{ version: string; url: string } | null> {
-  const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`GitHub: ${res.status}`);
-  const release = (await res.json()) as { tag_name?: string; assets?: { name: string; browser_download_url: string }[] };
-  const version = /^v(\d+\.\d+\.\d+)$/.exec(release.tag_name ?? '')?.[1];
-  const apk = release.assets?.find((a) => a.name.endsWith('.apk') && a.browser_download_url.startsWith(`https://github.com/${REPO}/`));
-  return version && apk && newer(version, current) ? { version, url: apk.browser_download_url } : null;
 }
