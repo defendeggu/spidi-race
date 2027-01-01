@@ -8,6 +8,8 @@ COPY client/package.json client/
 COPY server/package.json server/
 RUN npm ci --no-audit --no-fund
 COPY . .
+# extras of the Spidi Hub: only in this build, never in the apps
+ENV SPIDI_LINK=1
 RUN npm test && npm run build
 
 # --- runtime stage: plain Node, no node_modules needed (server is a single bundle)

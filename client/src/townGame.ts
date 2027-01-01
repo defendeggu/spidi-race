@@ -15,6 +15,7 @@ import { Particles } from './render/particles';
 import { CaravanVisual, towBar } from './render/caravan';
 import { AmbulanceVisual } from './render/hospital';
 import { carColor, CarVisual } from './render/carModel';
+import { shownName } from './ui/extras';
 import { streetColor, streetLength } from './render/streetCars';
 import { getTownWorld, type TownWorld } from './render/townWorld';
 import { renderViewports, type Viewport } from './renderer';
@@ -576,7 +577,7 @@ export class TownGame {
       p.hud.update(v, s.gear, this.status(k), arrow, dist, p.tasks.parkProgress, p.lastInput, input.padKind(p.cfg.seat), myDots, dt);
       updateRocketHud(p.hud.root, this.driveSpec(k), s, p.cfg);
       if (se.mode === 'duel' && this.players.length > 2) {
-        p.hud.updateScores(this.players.map((o, i) => ({ name: o.cfg.name, color: o.color, score: se.scores[i], out: !se.playing(i), me: o === p })));
+        p.hud.updateScores(this.players.map((o, i) => ({ name: shownName({ id: o.cfg.profile, name: o.cfg.name }), color: o.color, score: se.scores[i], out: !se.playing(i), me: o === p })));
       }
 
       // the engine sound rumbles on rough ground like on the offroad tracks (tracks, grass, offroad park)

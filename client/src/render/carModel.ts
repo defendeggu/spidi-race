@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type CarSpec, type CarState, forwardSpeed } from '@spidi/shared';
+import { type CarSpec, type CarState, type Extras, forwardSpeed } from '@spidi/shared';
 import { glassMat as tintedGlass, paintMat, plasticMat } from './carPaint';
 import { isStreetCar, streetCar } from './streetCars';
 import { buildKart, isKart } from './kart';
@@ -194,7 +194,7 @@ function paintTexture(model: string, body: THREE.Object3D, color: string) {
 
 // ------------------------------------------------------------------ car visual
 
-const kartBuilder = (model: Parameters<typeof buildKart>[2]) => (color: string, tail: THREE.Material) => buildKart(color, tail, model);
+const kartBuilder = (model: Parameters<typeof buildKart>[2], extras: Extras) => (color: string, tail: THREE.Material) => buildKart(color, tail, model, extras);
 
 export class CarVisual {
   readonly group = new THREE.Group();
@@ -213,13 +213,14 @@ export class CarVisual {
   private rocketPlumes = new THREE.Group();
   private rollPivot = new THREE.Group();
 
-  constructor(readonly spec: CarSpec, name?: string, variant = 0) {
+  /** extras from the other Spidi games only show on karts */
+  constructor(readonly spec: CarSpec, name?: string, variant = 0, extras: Extras = {}) {
     this.tailMat = new THREE.MeshLambertMaterial({ color: '#7a0d0d', emissive: '#300000' });
     this.ownedMaterials.push(this.tailMat);
     this.height = spec.shape.roof;
     const color = carColor(spec, variant);
     const model = assetsReady() ? getModel(spec.model) : undefined;
-    const builder = isKart(spec.model) ? kartBuilder(spec.model) : { 'toyota-hilux': buildPickup, 'lamborghini-aventador': buildAventador, roki: buildRoki, 'vw-t6-california': buildCamper }[spec.model];
+    const builder = isKart(spec.model) ? kartBuilder(spec.model, extras) : { 'toyota-hilux': buildPickup, 'lamborghini-aventador': buildAventador, roki: buildRoki, 'vw-t6-california': buildCamper }[spec.model];
     if (builder) {
       const pickup = builder(color, this.tailMat);
       this.body.add(pickup.body);
@@ -426,9 +427,10 @@ export class CarVisual {
     g.textBaseline = 'middle';
     g.lineWidth = 6;
     g.strokeStyle = 'rgba(0,0,0,0.7)';
-    g.strokeText(name, 128, 24);
+    // long names with a badge get narrower
+    g.strokeText(name, 128, 24, 248);
     g.fillStyle = '#ffffff';
-    g.fillText(name, 128, 24);
+    g.fillText(name, 128, 24, 248);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     this.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true, fog: true }));

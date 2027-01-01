@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getCar, gridPosition, type Track } from '@spidi/shared';
+import { type Extras, getCar, gridPosition, type Track } from '@spidi/shared';
 import { CarVisual } from '../render/carModel';
 import { getTownWorld } from '../render/townWorld';
 import { getWorld, type World } from '../render/world';
@@ -16,17 +16,19 @@ export class Backdrop {
   private last = 0;
   private center = new THREE.Vector3();
   private trackId = '';
-  private carIds: string[] = [];
+  private cars = '';
 
-  show(trackId: string, carIds: string[]) {
-    if (trackId !== this.trackId || carIds.join() !== this.carIds.join()) {
+  /** extras: what the karts wear, in the order of the cars */
+  show(trackId: string, carIds: string[], extras: Extras[] = []) {
+    const cars = JSON.stringify([carIds, extras]);
+    if (trackId !== this.trackId || cars !== this.cars) {
       this.clear();
       this.trackId = trackId;
-      this.carIds = [...carIds];
+      this.cars = cars;
       this.world = getWorld(trackId);
       const track = this.world.track;
       carIds.forEach((id, k) => {
-        const v = new CarVisual(getCar(id));
+        const v = new CarVisual(getCar(id), undefined, 0, extras[k]);
         const g = gridPosition(track, carIds.length > 1 ? k : 0);
         const s = createCarState('menu', track, g.x, g.z, g.heading);
         v.update(g.x, g.y, g.z, g.heading, s, 1, track.upAt(s.idx, { x: 0, y: 1, z: 0 }), 0);
@@ -111,6 +113,6 @@ export class Backdrop {
     this.raf = 0;
     this.clear();
     this.trackId = '';
-    this.carIds = [];
+    this.cars = '';
   }
 }

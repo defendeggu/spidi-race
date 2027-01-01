@@ -99,3 +99,6 @@ export function logRace(log: DriverLog, r: { board: string; position: number; fi
   if (!log.tracks.includes(track)) log.tracks.push(track);
   if (r.bestLap > 0 && !(Object.hasOwn(log.best, r.board) && log.best[r.board] <= r.bestLap)) log.best[r.board] = Math.round(r.bestLap * 1000) / 1000;
 }
+
+/** What the Spidi Hub learns about a driver; every figure only ever grows. */
+export const hubFacts = (log: DriverLog) => ({ races: log.races, tracks: log.tracks.length, podiums: log.podiums, karts: log.karts, stars: log.stars, parking: log.parking });

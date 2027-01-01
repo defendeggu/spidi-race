@@ -2,6 +2,7 @@ import { formatTime, TOWN_BOARDS, TOWN_GOAL_COUNTS, TRACK_DEFS, type OutReason, 
 import { submitResults } from '../leaderboardApi';
 import { TownGame } from '../townGame';
 import type { App } from './app';
+import { shownName } from './extras';
 import { html, setHtml } from './html';
 import { TASKS, TRAFFIC, type TrafficLevel } from './prefs';
 import { deviceCheck, playerActions, playerCounts, playerPanels } from './widgets';
@@ -65,7 +66,7 @@ export function startTown(app: App) {
 /** End of a solo run (time, leaderboard) or a duel (winner). */
 export function showTownResults(app: App, game: TownGame, r: TownResult) {
   game.setEngineVolume(0.25);
-  const names = game.opts.players.map((p) => p.name);
+  const names = game.opts.players.map((p) => shownName({ id: p.profile, name: p.name }));
   const unit = r.task === 'stars' ? 'Sterne' : 'Parkfelder';
   const board = TOWN_BOARDS.find((b) => b.task === r.task)!;
   const outIdx = r.out.findIndex(Boolean);

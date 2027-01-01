@@ -1,7 +1,9 @@
+import type { Extras } from '@spidi/shared';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Parts as CarParts } from './bodywork';
-import { glassMat, paintMat, plasticMat } from './carPaint';
+import { glassMat, plasticMat } from './carPaint';
+import { crownMesh, kartPaint, patternUv } from './kartExtras';
 import { collect } from './streetCars';
 
 /**
@@ -248,6 +250,7 @@ export function kartParts(style: Style): KartParts {
     paint: collect(root, (m) => m === PAINT), visor: collect(root, (m) => m === VISOR), detail: collect(root, (m) => m !== PAINT && m !== VISOR),
     front: wheel(FRONT.r, FRONT.w), rear: wheel(REAR.r, REAR.w),
   };
+  patternUv(k.paint);
   root.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
   cache.set(style, k);
   return k;
@@ -256,8 +259,8 @@ export function kartParts(style: Style): KartParts {
 let detail: THREE.Material | null = null, visor: THREE.Material | null = null;
 
 /** Body with driver and the four wheel holders (front left, front right, rear left, rear right; children[0] spins). */
-export function buildKart(color: string, tail: THREE.Material, style: Style) {
-  const k = kartParts(style), paint = paintMat(color), body = new THREE.Group();
+export function buildKart(color: string, tail: THREE.Material, style: Style, extras: Extras = {}) {
+  const k = kartParts(style), paint = kartPaint(color, extras), body = new THREE.Group();
   if (!detail) {
     detail = plasticMat('#ffffff');
     (detail as THREE.MeshPhongMaterial).vertexColors = true;
@@ -265,6 +268,7 @@ export function buildKart(color: string, tail: THREE.Material, style: Style) {
   visor ??= glassMat('#0d1422');
   const dull = detail;
   body.add(new THREE.Mesh(k.paint, paint), new THREE.Mesh(k.visor, visor), new THREE.Mesh(k.detail, dull));
+  if (extras.top === 'krone') body.add(crownMesh());
   // brake lights on both sides of the rear bumper
   const lamp = new THREE.BoxGeometry(0.2, 0.09, 0.05);
   for (const s of [-1, 1]) {

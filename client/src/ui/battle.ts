@@ -8,7 +8,7 @@ export function startBattle(app: App) {
   app.lastLocal = null;
   app.restart = () => app.startBattle();
   app.runGame(new BattleGame(app.hudLayer, {
-    players: app.takeControls(pr.kartPlayers).map((c, k) => ({ name: app.nameOf(k), carId: app.carOf(k, 'kart'), ...c })),
+    players: app.takeControls(pr.kartPlayers).map((c, k) => ({ name: app.nameOf(k), profile: app.driver(k)?.id, carId: app.carOf(k, 'kart'), ...c })),
     bots: Math.max(0, Math.min(4, pr.kartBots)),
   }));
 }

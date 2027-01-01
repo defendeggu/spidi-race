@@ -1,7 +1,8 @@
 import {
-  CARS, cleanName, colourHex, formatTime, KART_PREFIX, kartBoardTrack, logRace, MAX_PROFILES, NAME_LENGTH, PROFILE_COLOURS, TRACK_DEFS, type Profile, type ProfileColour,
+  CARS, carsForClass, cleanName, colourHex, formatTime, KART_PREFIX, KART_TRACKS, kartBoardTrack, logRace, MAX_PROFILES, NAME_LENGTH, PROFILE_COLOURS, TRACK_DEFS, type Profile, type ProfileColour,
 } from '@spidi/shared';
 import type { App } from './app';
+import { badgeRow, extraButtons, shownName, toggleExtra, wornExtras } from './extras';
 import { html } from './html';
 import { CAR_PREF, type Prefs } from './prefs';
 
@@ -35,7 +36,7 @@ export function showProfiles(app: App) {
       ${offers.length && !full ? html`<div class="notice"><p>Diese Namen stehen in deinen bisherigen Einstellungen. Als Fahrer übernehmen?</p>
         <div class="toggle">${offers.map((o) => html`<button data-a="adopt" data-seat="${o.seat}">+ ${o.name}</button>`)}<button data-a="never">Nein danke</button></div></div>` : ''}
       <div class="tracks">
-        ${all.map((p) => html`<button class="track driver" data-a="edit" data-id="${p.id}"><b>${dot(p)}${p.name}</b><span>${races(p.log.races)} · ${p.log.podiums} Podestplätze</span></button>`)}
+        ${all.map((p) => html`<button class="track driver" data-a="edit" data-id="${p.id}"><b>${dot(p)}${shownName(p)}</b><span>${races(p.log.races)} · ${p.log.podiums} Podestplätze</span></button>`)}
         ${full ? '' : html`<button class="track driver" data-a="new"><b>+ Neuer Fahrer</b><span>Für jedes Familienmitglied einen</span></button>`}
       </div>
       <div class="row"><button data-a="back">Zurück</button></div>
@@ -80,11 +81,16 @@ function showProfile(app: App, id: string, back: () => void, sure = false) {
     return def ? [{ name: def.name + (board.startsWith(KART_PREFIX) ? ' (Kart)' : ''), t }] : [];
   });
   const fact = (label: string, v: number | string) => html`<div><b>${v}</b><span>${label}</span></div>`;
+  const extras = extraButtons(id);
+  // the kart of this driver behind the menu
+  if (extras) app.backdrop.show(KART_TRACKS[0].id, [p.cars.kart ?? carsForClass('kart')[0].id], [wornExtras(id)]);
   app.setScreen('profile', html`
     <div class="menu panel wide">
-      <h2>${dot(p)}${p.name}</h2>
+      <h2>${dot(p)}<span>${shownName(p)}</span></h2>
       <label class="name-field"><span>Name</span><input class="name" data-a="name" maxlength="${NAME_LENGTH}" value="${p.name}" /></label>
       <div class="toggle colours"><span>Farbe</span>${PROFILE_COLOURS.map((c) => html`<button class="${c.id === p.colour ? 'sel' : ''}" data-a="colour" data-id="${c.id}" title="${c.name}" aria-label="${c.name}"><i class="player-dot" style="background:${c.hex}"></i></button>`)}</div>
+      ${extras}
+      ${badgeRow(id)}
       <h3>Fahrtenbuch</h3>
       <div class="facts">${fact('Rennen', log.races)}${fact('davon mit dem Kart', log.karts)}${fact('Podestplätze', log.podiums)}${fact('Strecken', log.tracks.length)}${fact('Sterne in der Stadt', log.stars)}${fact('Parkfelder', log.parking)}</div>
       ${best.length ? html`<h3>Schnellste Runden</h3><div class="best">${best.map((b) => html`<div><span>${b.name}</span><b>${formatTime(b.t)}</b></div>`)}</div>` : html`<p class="hint">Nach dem ersten beendeten Rennen stehen hier die schnellsten Runden.</p>`}
@@ -98,12 +104,16 @@ function showProfile(app: App, id: string, back: () => void, sure = false) {
     app.profiles.save(p);
   };
   app.bind({
-    name: () => { keepName(); app.ui.querySelector('h2')!.lastChild!.textContent = p.name; },
+    name: () => { keepName(); app.ui.querySelector('h2 span')!.textContent = shownName(p); },
     colour: (el) => {
       keepName();
       p.colour = el.dataset.id as ProfileColour;
       app.profiles.save(p);
       again();
+    },
+    extra: (el) => {
+      keepName();
+      void toggleExtra(id, el.dataset.id!).then((ok) => ok && app.screen === 'profile' && showProfile(app, id, back));
     },
     delete: () => {
       if (!sure) return showProfile(app, id, back, true);

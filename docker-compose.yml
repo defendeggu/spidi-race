@@ -15,6 +15,9 @@ services:
       # Braucht den Helfer auf dem Host: scripts/update-docker.sh install
       UPDATE_PASSWORD: ${UPDATE_PASSWORD:-}
       UPDATE_DIR: /app/update
+      # Spidi Hub (github.com/defendeggu/spidi-kit), freiwillig. Leer: das Spiel läuft für sich allein
+      SPIDI_HUB_URL: ${SPIDI_HUB_URL:-}
+      SPIDI_HUB_KEY: ${SPIDI_HUB_KEY:-}
     volumes:
       # permanente Rangliste: data/leaderboard.json (git-ignoriert, Vorlage im Repo)
       - ./data:/app/data
