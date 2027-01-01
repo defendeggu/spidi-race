@@ -8,6 +8,7 @@ import { APP_ORIGIN } from '@spidi/shared';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fromLan } from './lan';
 import { Leaderboard } from './leaderboard';
+import { ProfileStore } from './profiles';
 import { Room } from './room';
 import { version } from '../package.json';
 import { ServerUpdater, type UpdateOptions } from './kit/updateServer';
@@ -37,6 +38,8 @@ const SECURITY_HEADERS = {
 
 /** POSTs to the leaderboard per IP and minute. */
 const POSTS_PER_MINUTE = 10;
+/** changes of profiles per IP and minute (behind Docker all devices can share one address) */
+const PROFILE_CHANGES_PER_MINUTE = 120;
 /** results per POST: one per local player of a splitscreen race */
 const MAX_ENTRIES = 4;
 
@@ -53,6 +56,7 @@ export interface AppOptions {
 export function createApp({ staticDir, dataDir, update, lanOnly = true }: AppOptions) {
   const updater = new ServerUpdater(dataDir, version, update);
   const leaderboard = new Leaderboard(join(dataDir, 'leaderboard.json'));
+  const profiles = new ProfileStore(join(dataDir, 'profiles.json'));
   const room = new Room(leaderboard);
   const posts = new Map<string, { count: number; reset: number }>();
 
@@ -60,8 +64,8 @@ export function createApp({ staticDir, dataDir, update, lanOnly = true }: AppOpt
     res.writeHead(status, { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(body));
   }
 
-  function rateLimited(req: IncomingMessage) {
-    const ip = req.socket.remoteAddress ?? '?';
+  function rateLimited(req: IncomingMessage, kind = '', limit = POSTS_PER_MINUTE) {
+    const ip = kind + (req.socket.remoteAddress ?? '?');
     const now = Date.now();
     let e = posts.get(ip);
     if (!e || e.reset < now) {
@@ -70,7 +74,7 @@ export function createApp({ staticDir, dataDir, update, lanOnly = true }: AppOpt
       // forget old addresses now and then
       if (posts.size > 1000) for (const [k, v] of posts) if (v.reset < now) posts.delete(k);
     }
-    return ++e.count > POSTS_PER_MINUTE;
+    return ++e.count > limit;
   }
 
   /** GET /api/leaderboard[?track=id] – POST /api/leaderboard { entries: LeaderboardSubmission[] } */
@@ -94,8 +98,24 @@ export function createApp({ staticDir, dataDir, update, lanOnly = true }: AppOpt
     });
   }
 
+  /** GET /api/profiles – POST /api/profiles Profile – DELETE /api/profiles { id } */
+  function profilesApi(req: IncomingMessage, res: ServerResponse) {
+    if (req.method === 'GET') return json(res, 200, profiles.state());
+    if (req.method !== 'POST' && req.method !== 'DELETE') return json(res, 405, { error: 'method not allowed' });
+    if (!sameOrigin(req)) return json(res, 403, { error: 'Fremde Herkunft' });
+    // a foreign page cannot send this type without asking first
+    if (!/^application\/json\b/.test(String(req.headers['content-type']))) return json(res, 415, { error: 'JSON erwartet' });
+    if (rateLimited(req, 'profiles ', PROFILE_CHANGES_PER_MINUTE)) return json(res, 429, { error: 'too many requests' });
+    readJson(req, res, (data) => {
+      const { status, body } = req.method === 'POST' ? profiles.put(data) : profiles.remove(data?.id);
+      json(res, status, body);
+    });
+  }
+
   function readJson(req: IncomingMessage, res: ServerResponse, done: (data: any) => void) {
     let body = '';
+    // a letter like ü may be split between two chunks
+    req.setEncoding('utf8');
     req.on('data', (chunk) => {
       body += chunk;
       if (body.length > 16 * 1024) req.destroy();
@@ -208,6 +228,10 @@ export function createApp({ staticDir, dataDir, update, lanOnly = true }: AppOpt
     }
     if (url.pathname === '/api/leaderboard') {
       leaderboardApi(req, res, url);
+      return;
+    }
+    if (url.pathname === '/api/profiles') {
+      profilesApi(req, res);
       return;
     }
     if (url.pathname === '/api/update') {

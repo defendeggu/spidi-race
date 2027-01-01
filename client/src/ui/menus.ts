@@ -6,11 +6,13 @@ import type { PadThrottle } from '../padMapping';
 import type { App, Mode } from './app';
 import { html } from './html';
 import { VOLUMES, type GraphicsLevel } from './prefs';
+import { suggestions } from './profiles';
 import { bindUpdate } from './update';
 import { deviceCheck, playerActions, playerCounts, playerPanels, settingsActions, settingsBlock } from './widgets';
 
 export function showMain(app: App, error = '') {
   app.leaveNet();
+  void app.syncProfiles();
   app.backdrop.show(app.prefs.trackId, [app.carOf(0, app.classOf(app.prefs.trackId))]);
   app.setScreen('main', html`
     <div class="menu main">
@@ -22,6 +24,7 @@ export function showMain(app: App, error = '') {
       <button class="big" data-a="online">Netzwerkspiel</button>
       <button class="big kart" data-a="kart">Kart-Rennen mit Items</button>
       <button class="big practice" data-a="town">Übungsfahrt in der Stadt</button>
+      <button class="big" data-a="profiles">Fahrer${suggestions(app.prefs, app.profiles.all).length ? html` <em class="badge">NEU</em>` : ''}</button>
       <button class="big" data-a="board">Rangliste</button>
       <button class="big secondary" data-a="controls">Steuerung</button>
       <button class="big secondary" data-a="credits">Credits</button>
@@ -32,12 +35,14 @@ export function showMain(app: App, error = '') {
       ${soundToggle(app)}
     </div>
     <div class="version">v${__APP_VERSION__}</div>`);
+  app.onChange = () => showMain(app, error);
   app.bind({
     single: () => app.showSetup('single'),
     split: () => app.showSetup('split'),
     online: () => app.showOnlineSetup(),
     town: () => app.showTownSetup(),
     kart: () => app.showKartSetup(),
+    profiles: () => app.showProfiles(),
     board: () => app.showLeaderboard({ trackId: app.prefs.trackId, sort: 'bestLap' }, () => app.showMain()),
     controls: () => showControls(app),
     credits: () => showCredits(app),
@@ -173,7 +178,7 @@ export function showSetup(app: App, mode: Mode) {
       ${check.hint}
       <div class="row"><button data-a="back">Zurück</button><button class="go" data-a="start" ${check.ok ? '' : html`disabled`}>Rennen starten ▶</button></div>
     </div>`);
-  app.onPads = refresh;
+  app.onChange = refresh;
   app.bind({
     ...playerActions(app, refresh, () => cls),
     ...settingsActions(app.prefs, maxAi, () => { app.savePrefs(); refresh(); }),
@@ -215,7 +220,7 @@ export function showKartSetup(app: App) {
       ${check.hint}
       <div class="row"><button data-a="back">Zurück</button><button class="go" data-a="start" ${check.ok ? '' : html`disabled`}>${battle ? 'Battle starten ▶' : 'Rennen starten ▶'}</button></div>
     </div>`);
-  app.onPads = refresh;
+  app.onChange = refresh;
   app.bind({
     ...playerActions(app, refresh, () => 'kart'),
     ...settingsActions(s, maxAi, () => {
@@ -246,7 +251,7 @@ export function startKart(app: App) {
   }
   const locals: LocalPlayerCfg[] = [];
   for (let k = 0; k < humans; k++) {
-    slots.push({ id: `p${k + 1}`, name: pr.players[k].name, carId: app.carOf(k, 'kart'), isAI: false, ownerId: '', grid: ai + k });
+    slots.push({ id: `p${k + 1}`, name: app.nameOf(k), carId: app.carOf(k, 'kart'), isAI: false, ownerId: '', grid: ai + k, profile: app.driver(k)?.id });
     locals.push({ slotId: `p${k + 1}`, ...controls[k] });
   }
   app.runGame(new Game(app.hudLayer, {
@@ -268,8 +273,7 @@ export function startLocal(app: App, mode: Mode) {
   }
   const locals: LocalPlayerCfg[] = [];
   for (let k = 0; k < humans; k++) {
-    const p = app.prefs.players[k];
-    slots.push({ id: `p${k + 1}`, name: p.name, carId: app.carOf(k, cls), isAI: false, ownerId: '', grid: ai + k });
+    slots.push({ id: `p${k + 1}`, name: app.nameOf(k), carId: app.carOf(k, cls), isAI: false, ownerId: '', grid: ai + k, profile: app.driver(k)?.id });
     locals.push({ slotId: `p${k + 1}`, ...controls[k] });
   }
   app.runGame(new Game(app.hudLayer, {

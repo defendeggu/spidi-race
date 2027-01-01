@@ -1,4 +1,5 @@
 import { CARS } from './cars';
+import { isProfileId } from './profile';
 import { TOWN_GOAL_COUNTS } from './townTasks';
 import { getTrack, TRACK_DEFS, trackInMode } from './tracks';
 
@@ -17,6 +18,8 @@ export interface LeaderboardSubmission {
   time: number;
   bestLap: number;
   mode: RaceMode;
+  /** profile of the driver; missing for guests and in entries from before 2.14.0 */
+  profile?: string;
 }
 
 export interface LeaderboardEntry extends LeaderboardSubmission {
@@ -49,6 +52,8 @@ export function kartBoardTrack(id: string | undefined) {
 /** Karts can be faster than their top speed while boosting. */
 const KART_BOOST_MARGIN = 1.35;
 
+const driver = (s: Partial<LeaderboardSubmission>) => (isProfileId(s.profile) ? { profile: s.profile } : {});
+
 /** Town boards rank by total time, race tracks by best lap. */
 export function boardSort(trackId: string): LeaderboardSort {
   return townBoard(trackId) ? 'time' : 'bestLap';
@@ -79,7 +84,7 @@ export function sanitizeSubmission(s: Partial<LeaderboardSubmission>, trusted = 
   if (!name) return null;
   if (s.mode === 'online' && !trusted) return null;
   const mode: RaceMode = s.mode === 'split' || s.mode === 'online' ? s.mode : 'solo';
-  return { name, carId: s.carId!, trackId: kartTrack ? KART_PREFIX + track.id : track.id, laps, time: Math.round(time * 1000) / 1000, bestLap: Math.round(bestLap * 1000) / 1000, mode };
+  return { name, carId: s.carId!, trackId: kartTrack ? KART_PREFIX + track.id : track.id, laps, time: Math.round(time * 1000) / 1000, bestLap: Math.round(bestLap * 1000) / 1000, mode, ...driver(s) };
 }
 
 /** A practice-town run: known goal count, town car, plausible times (a goal takes at least a few seconds). */
@@ -93,7 +98,7 @@ function sanitizeTown(s: Partial<LeaderboardSubmission>): LeaderboardSubmission 
   if (fastest < board.minGoal || time < fastest * goals - 0.05 || time > 3600) return null;
   const name = String(s.name ?? '').replace(/[<>]/g, '').trim().slice(0, 16);
   if (!name) return null;
-  return { name, carId: car.id, trackId: board.id, laps: goals, time: Math.round(time * 1000) / 1000, bestLap: Math.round(fastest * 1000) / 1000, mode: 'solo' };
+  return { name, carId: car.id, trackId: board.id, laps: goals, time: Math.round(time * 1000) / 1000, bestLap: Math.round(fastest * 1000) / 1000, mode: 'solo', ...driver(s) };
 }
 
 /** Ranking of a track: by best lap, or by total time among races with the same number of laps. */

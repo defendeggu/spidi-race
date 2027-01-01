@@ -2,6 +2,7 @@ import { carsForClass, getCar, getTrack, type CarClass, type LobbyClient, type L
 import { isAndroidApp } from '../androidApp';
 import { audio } from '../audio';
 import { raceSpec, typeCheat } from '../cheats';
+import { Profiles } from '../profiles';
 import { assignDevices } from '../devices';
 import { Game } from '../game';
 import { input, padCount, type PlayerControls } from '../input';
@@ -15,6 +16,7 @@ import { html, setHtml, type SafeHtml } from './html';
 import { leaveNet, showLobby, showOnlineSetup } from './lobby';
 import { bindSound, showKartSetup, showMain, showSetup, soundToggle, startKart, startLocal } from './menus';
 import { CAR_PREF, loadPrefs, savePrefs } from './prefs';
+import { showProfiles } from './profiles';
 import { showLeaderboard, showResults, type BoardView } from './results';
 import { showTownResults, showTownSetup, startTown } from './town';
 
@@ -29,6 +31,7 @@ export class App {
   readonly hudLayer = document.getElementById('hud')!;
   readonly backdrop = new Backdrop();
   readonly prefs = loadPrefs();
+  readonly profiles = new Profiles();
   game: Game | TownGame | BattleGame | null = null;
   net: Net | null = null;
   lobby: { hostId: string; phase: 'lobby' | 'race'; settings: LobbySettings; clients: LobbyClient[] } | null = null;
@@ -37,8 +40,8 @@ export class App {
   lastLocal: { mode: Mode; kart?: boolean } | null = null;
   /** starts the current local session again (pause menu) */
   restart: (() => void) | null = null;
-  /** the current screen shows the gamepads: called when one is plugged in or dropped */
-  onPads: (() => void) | null = null;
+  /** draws the current screen again: a gamepad was plugged in or dropped, or profiles came from the server */
+  onChange: (() => void) | null = null;
   /** players whose gamepad dropped out during the game */
   private lostPads: number[] = [];
 
@@ -89,7 +92,7 @@ export class App {
 
   setScreen(name: string, content: SafeHtml) {
     this.screen = name;
-    this.onPads = null;
+    this.onChange = null;
     this.ui.className = '';
     setHtml(this.ui, content);
   }
@@ -113,6 +116,10 @@ export class App {
   startTown() { startTown(this); }
   showResults(results: ResultRow[], ranks?: Record<string, number>) { showResults(this, results, ranks); }
   showLeaderboard(view: BoardView, back: () => void) { showLeaderboard(this, view, back); }
+  showProfiles() {
+    showProfiles(this);
+    void this.syncProfiles();
+  }
   showOnlineSetup(error = '') { showOnlineSetup(this, error); }
   showLobby() { showLobby(this); }
   leaveNet() { leaveNet(this); }
@@ -123,9 +130,31 @@ export class App {
     return getTrack(trackId).carClass;
   }
 
+  /** the profile on seat k, null for a guest */
+  driver(k: number) {
+    return this.profiles.get(this.prefs.seats[k]);
+  }
+
+  nameOf(k: number) {
+    return this.driver(k)?.name ?? this.prefs.players[k].name;
+  }
+
+  /** Puts a profile (null: a guest) on seat k. Everybody sits only once: two drivers swap their seats. */
+  setDriver(k: number, id: string | null) {
+    const { seats } = this.prefs, other = id ? seats.indexOf(id) : -1;
+    if (other >= 0) seats[other] = seats[k];
+    seats[k] = id;
+    this.savePrefs();
+  }
+
+  /** Fetches the profiles of the other devices; the screen is drawn again if something is new. */
+  async syncProfiles() {
+    if (await this.profiles.sync()) this.redraw();
+  }
+
   /** the car player k drives in the given class (falls back to a car of that class) */
   carOf(k: number, cls: CarClass) {
-    const id = this.prefs.players[k][CAR_PREF[cls]];
+    const p = this.driver(k), id = p?.cars[cls] ?? this.prefs.players[k][CAR_PREF[cls]];
     const pool = carsForClass(cls);
     return pool.some((c) => c.id === id) ? id! : pool[k % pool.length].id;
   }
@@ -133,14 +162,20 @@ export class App {
   cycleCar(k: number, cls: CarClass, d: number) {
     const pool = carsForClass(cls);
     const i = pool.findIndex((c) => c.id === this.carOf(k, cls));
-    this.prefs.players[k][CAR_PREF[cls]] = pool[(i + d + pool.length) % pool.length].id;
+    const p = this.driver(k), id = pool[(i + d + pool.length) % pool.length].id;
+    if (p) {
+      p.cars[cls] = id;
+      this.profiles.save(p);
+      return;
+    }
+    this.prefs.players[k][CAR_PREF[cls]] = id;
     this.savePrefs();
   }
 
   lobbyPlayers(cls: CarClass): LobbyPlayer[] {
-    return this.prefs.players.slice(0, this.prefs.onlineLocal).map((p, k) => {
-      const carId = this.carOf(k, cls);
-      return { name: p.name, carId, ...(raceSpec(getCar(carId)) !== getCar(carId) ? { cheat: true } : {}) };
+    return Array.from({ length: this.prefs.onlineLocal }, (_, k) => {
+      const carId = this.carOf(k, cls), p = this.driver(k);
+      return { name: this.nameOf(k), carId, ...(p ? { profile: p.id, colour: p.colour } : {}), ...(raceSpec(getCar(carId)) !== getCar(carId) ? { cheat: true } : {}) };
     });
   }
 
@@ -164,10 +199,14 @@ export class App {
       // never drive on without a gamepad unnoticed
       if (lost.length || this.screen === 'pause') this.pauseGame();
     }
-    if (!this.onPads) return;
+    this.redraw();
+  }
+
+  private redraw() {
+    if (!this.onChange) return;
     // a name being typed is saved before the screen is drawn again
     (document.activeElement as HTMLElement | null)?.blur();
-    this.onPads?.();
+    this.onChange?.();
   }
 
   private padNotice() {

@@ -1,9 +1,10 @@
-import { carRatings, getCar, RACE_TRACKS, type CarClass, type TrackDef } from '@spidi/shared';
+import { carRatings, colourHex, getCar, MAX_PROFILES, RACE_TRACKS, type CarClass, type TrackDef } from '@spidi/shared';
 import { chooseDevice, DEVICE_CHOICES, type DeviceChoice, type PlayerDevice } from '../devices';
 import { padCount } from '../input';
 import type { App } from './app';
 import { html } from './html';
 import { SKILLS } from './prefs';
+import { newProfile } from './profiles';
 
 export interface RaceSettings {
   trackId: string;
@@ -46,7 +47,7 @@ function devicePicker(app: App, k: number, n: number) {
 export function deviceCheck(app: App, n: number) {
   const { missing } = app.devices(n);
   if (!missing.length) return { ok: true, hint: html`` };
-  const who = missing.map((k) => app.prefs.players[k].name).join(' und ');
+  const who = missing.map((k) => app.nameOf(k)).join(' und ');
   const pads = padCount();
   return {
     ok: false,
@@ -60,16 +61,27 @@ export function playerCounts(counts: number[], cur: number) {
   return html`<div class="toggle town-row">${counts.map((n) => html`<button class="${n === cur ? 'sel' : ''}" data-a="players" data-id="${n}">${n} Spieler</button>`)}</div>`;
 }
 
+/** Who sits on seat k: a profile, or a guest with a free name. */
+export function driverPicker(app: App, k: number) {
+  const me = app.driver(k);
+  const { all } = app.profiles;
+  return html`<select class="driver-select" data-a="driver" data-k="${k}" aria-label="Fahrer auf Platz ${k + 1}">
+      <option value="" ${me ? '' : html`selected`}>Gast</option>
+      ${all.map((p) => html`<option value="${p.id}" ${p === me ? html`selected` : ''}>${p.name}</option>`)}
+      ${all.length < MAX_PROFILES ? html`<option value="new">+ Neuer Fahrer …</option>` : ''}
+    </select>
+    ${me ? '' : html`<input class="name" data-a="name" data-k="${k}" maxlength="16" aria-label="Name des Gastes" value="${app.prefs.players[k].name}" />`}`;
+}
+
 /** Name, car (with its ratings) and device of player k of n. */
 function playerPanel(app: App, k: number, cls: CarClass, n: number) {
-  const p = app.prefs.players[k];
   const car = getCar(app.carOf(k, cls));
   const r = carRatings(car);
   const bar = (label: string, v: number) => html`<div class="stat"><span>${label}</span><div class="bar"><i style="width:${v * 100}%"></i></div></div>`;
   return html`
-    <div class="player-panel">
+    <div class="player-panel" style="${app.driver(k) ? `border-left:5px solid ${colourHex(app.driver(k)!.colour)}` : ''}">
       <h3>Spieler ${k + 1}</h3>
-      <input class="name" data-a="name" data-k="${k}" maxlength="16" value="${p.name}" />
+      ${driverPicker(app, k)}
       <div class="car-select">
         <button class="arrow" data-a="carPrev" data-k="${k}">◀</button>
         <div class="car-name"><i style="background:${car.color}"></i>${car.name}</div>
@@ -92,6 +104,12 @@ export function playerActions(app: App, refresh: () => void, cls: () => CarClass
       const k = Number(el.dataset.k);
       app.prefs.players[k].name = (el as HTMLInputElement).value.trim().slice(0, 16) || `Spieler ${k + 1}`;
       app.savePrefs();
+    },
+    driver: (el: HTMLElement) => {
+      const k = Number(el.dataset.k), id = (el as HTMLSelectElement).value;
+      if (id === 'new') return newProfile(app, k, refresh);
+      app.setDriver(k, id || null);
+      refresh();
     },
     device: (el: HTMLElement) => {
       app.prefs.devices = chooseDevice(app.prefs.devices, Number(el.dataset.k), (el as HTMLSelectElement).value as DeviceChoice);

@@ -6,6 +6,7 @@ import { Game } from '../game';
 import { fetchLeaderboard, submitResults } from '../leaderboardApi';
 import type { App } from './app';
 import { html, setHtml } from './html';
+import { logResults } from './profiles';
 
 export interface BoardView {
   trackId: string;
@@ -54,6 +55,10 @@ export function showResults(app: App, results: ResultRow[], ranks?: Record<strin
   // record my finished drivers in the permanent leaderboard (online: the server already did)
   const mine = results.filter((r) => myIds.has(r.id) && r.finished);
   if (mine.length === 0 || game?.cheated) return;
+  if (!submitted.has(results)) {
+    submitted.add(results);
+    logResults(app, mine.map((r) => ({ ...r, profile: game?.profileOf(r.id) })), trackId, results.length);
+  } else if (!ranks) return;
   const show = (rk: number[]) => {
     const el = document.getElementById('lb-info');
     if (!el) return;
@@ -67,10 +72,8 @@ export function showResults(app: App, results: ResultRow[], ranks?: Record<strin
     show(mine.map((r) => known[r.id] ?? 0));
     return;
   }
-  if (submitted.has(results)) return;
-  submitted.add(results);
   const mode = app.lastLocal?.mode === 'split' ? 'split' : 'solo';
-  submitResults(mine.map((r) => ({ name: r.name, carId: r.carId, trackId, laps: game?.race.laps ?? 1, time: r.time, bestLap: r.bestLap, mode })))
+  submitResults(mine.map((r) => ({ name: r.name, carId: r.carId, trackId, laps: game?.race.laps ?? 1, time: r.time, bestLap: r.bestLap, mode, profile: game?.profileOf(r.id) })))
     .then((rk) => {
       ranks = Object.fromEntries(mine.map((r, i) => [r.id, rk[i]]));
       show(rk);

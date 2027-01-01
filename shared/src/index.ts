@@ -7,6 +7,7 @@ export * from './race';
 export * from './ai';
 export * from './protocol';
 export * from './leaderboard';
+export * from './profile';
 export * from './buildingPlans';
 export * from './town';
 export * from './traffic';

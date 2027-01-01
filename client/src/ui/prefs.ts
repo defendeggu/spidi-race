@@ -1,4 +1,4 @@
-import { TRACK_DEFS, type CarClass, type LobbyPlayer, type TownTask } from '@spidi/shared';
+import { isProfileId, TRACK_DEFS, type CarClass, type LobbyPlayer, type TownTask } from '@spidi/shared';
 import { DEVICE_CHOICES, type DeviceChoice } from '../devices';
 import type { PadThrottle } from '../padMapping';
 import { MAX_LOCAL } from '../splitLayout';
@@ -17,6 +17,10 @@ export type GraphicsLevel = 'auto' | 'high' | 'low';
 export interface Prefs {
   /** always MAX_LOCAL entries */
   players: PlayerPref[];
+  /** profile on each seat, null: guest with the name and cars from `players` */
+  seats: (string | null)[];
+  /** the names from before the profiles are not offered any more */
+  profilesAsked: boolean;
   /** chosen device per player */
   devices: DeviceChoice[];
   /** players of a splitscreen car race (2–4) */
@@ -84,6 +88,7 @@ export function completePrefs(saved: Partial<Prefs> = {}): Prefs {
       { name: 'Spieler 3', carId: 'aventador', offroadCarId: 'baron', microCarId: 'rakete', townCarId: 'feuerwehr', kartCarId: 'kart-oodi' },
       { name: 'Spieler 4', carId: 'sturmvogel', offroadCarId: 'hilux', microCarId: 'flitzer', townCarId: 'taxi', kartCarId: 'kart-oozi' },
     ],
+    seats: Array(MAX_LOCAL).fill(null), profilesAsked: false,
     devices: Array(MAX_LOCAL).fill('auto'), splitPlayers: 2,
     trackId: TRACK_DEFS[0].id, laps: 2, aiCount: 4, aiSkill: 0.93, onlineLocal: 1,
     townPlayers: 1, townTask: 'stars', townTraffic: 'few', townGoals: 10,
@@ -95,6 +100,7 @@ export function completePrefs(saved: Partial<Prefs> = {}): Prefs {
   return {
     ...p,
     players: def.players.map((d, k) => ({ ...d, ...saved.players?.[k] })),
+    seats: def.seats.map((_, k) => (isProfileId(saved.seats?.[k]) ? saved.seats[k] : null)),
     devices: def.devices.map((d, k) => DEVICE_CHOICES.find((c) => c === saved.devices?.[k]) ?? d),
     splitPlayers: count(p.splitPlayers, 2), townPlayers: count(p.townPlayers, 1), kartPlayers: count(p.kartPlayers, 1),
     onlineLocal: count(p.onlineLocal, 1, 2),

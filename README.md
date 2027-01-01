@@ -48,6 +48,7 @@ Und die Häuser in der Übungsstadt und an den Strecken:
 - [Kart-Rennen mit Items](#kart-rennen-mit-items)
 - [Übungsfahrt in der Stadt](#übungsfahrt-in-der-stadt)
 - [Netzwerkspiel](#netzwerkspiel)
+- [Fahrer](#fahrer)
 - [Rangliste](#rangliste)
 - [Entwicklung](#entwicklung)
 - [Grafik-Assets](#grafik-assets)
@@ -105,6 +106,7 @@ Und die Häuser in der Übungsstadt und an den Strecken:
 - **KI-Gegner**: 0 bis 7, in den Stärken Leicht, Mittel und Schwer
 - **Splitscreen** für 2 bis 4 Spieler in allen Spielarten (Autorennen, Kart-Rennen, Kart-Battle, Übungsstadt): zwei an der Tastatur, weitere mit Gamepads, oder alle mit Gamepads
 - **LAN-Multiplayer** mit bis zu 8 Autos, auch zusammen mit Splitscreen
+- **Fahrer mit Fahrtenbuch**: Profile mit Farbe, Fahrzeugen, Rennen, Podestplätzen und schnellsten Runden, auf allen Geräten gleich
 - **Permanente Rangliste** pro Strecke (beste Runde oder Rennzeit), aufrufbar im Hauptmenü
 - **HUD** mit Platzierung, Runden- und Bestzeiten, Tacho, Drehzahl und Minimap
 - **Arcade-Fahrphysik** mit Drift, Handbremse, Automatikgetriebe, Steigungen und Abprall an Leitplanken
@@ -121,7 +123,7 @@ Für Windows gibt es Spidi Race auch als normale App mit Installer: Spiel und Se
 
 - `F11` schaltet den Vollbildmodus ein und aus. Gamepads funktionieren wie im Browser.
 - **Netzwerkspiel:** Die App ist gleich auch der Server. Beim ersten Start fragt die Windows-Firewall, ob Spidi Race im Netzwerk erreichbar sein darf – für das Heimnetz (privates Netzwerk) zulassen. Die Lobby zeigt die Adresse, die die Mitspieler im Browser öffnen (oder sie starten die App selbst und öffnen die Adresse über den Browser). Ist Port 8090 schon belegt, nimmt die App einen freien Port.
-- Die **Rangliste** und die Einstellungen liegen unter `%APPDATA%\Spidi Race` und bleiben bei Updates und beim Deinstallieren erhalten.
+- Die **Rangliste**, die Fahrer und die Einstellungen liegen unter `%APPDATA%\Spidi Race` und bleiben bei Updates und beim Deinstallieren erhalten.
 - **Update:** Hauptmenü → **Credits** → **Nach Update suchen**. Gibt es eine neue Version, lädt sie ein zweiter Klick, prüft die Prüfsumme und installiert sie, danach startet das Spiel neu. Von selbst sucht oder installiert die App nichts. Alternativ die neue Setup-Datei herunterladen und drüber installieren.
 
 Gebaut wird der Installer automatisch von GitHub Actions auf einem Windows-Rechner, sobald eine neue Version getaggt wird. Selbst bauen und lokal ausprobieren: siehe [Entwicklung](#entwicklung).
@@ -137,7 +139,7 @@ Für Handys und Tablets ab Android 8 gibt es Spidi Race als APK. Einzelrennen, K
 
 - Gelenkt wird mit den Knöpfen auf dem Bildschirm oder mit einem Gamepad. Die **Zurück-Taste** pausiert das Spiel und führt in den Menüs zurück.
 - **Netzwerkspiel:** Die App ist selbst kein Server. Unter **Netzwerkspiel** die Adresse eines Spidi-Race-Servers im Heimnetz eingeben (Docker oder [Windows-App](#windows-app), mindestens Version 2.5.0).
-- Die **Rangliste** und die Einstellungen liegen auf dem Gerät. Netzwerkrennen stehen in der Rangliste des Servers.
+- Die **Rangliste**, die Fahrer und die Einstellungen liegen auf dem Gerät. Netzwerkrennen stehen in der Rangliste des Servers.
 - **Update:** Hauptmenü → **Credits** → **Nach Update suchen**. Der Browser lädt die neue APK, Android fragt vor der Installation nach. Von selbst sucht die App nichts.
 
 ## Schnellstart mit Docker
@@ -159,7 +161,7 @@ Danach im Browser **http://localhost:8090** öffnen.
 | Anderes Image | `SPIDI_IMAGE=…` (Standard: `ghcr.io/defendeggu/spidi-race:latest`) |
 | Nur Heimnetz | an. `LAN_ONLY=off` bedient auch Besucher aus dem Internet |
 | Healthcheck | `GET /health` |
-| Rangliste | `./data/leaderboard.json` (als Volume eingebunden) |
+| Rangliste, Fahrer | `./data/leaderboard.json` und `./data/profiles.json` (als Volume eingebunden) |
 
 Das Image ist zweistufig aufgebaut (Node 24). Beim Build laufen die Tests und der Produktionsbuild. Zur Laufzeit braucht das Image nur Node, ohne `node_modules`. Die Assets liegen im Repo, der Build braucht also kein Internet ausser für npm.
 
@@ -291,7 +293,7 @@ Hauptmenü → **Übungsfahrt in der Stadt**. Gedacht für Kinder und alle, die 
 
 1. Den Server starten: Docker, `npm start` oder einfach die [Windows-App](#windows-app) öffnen (sie ist gleich auch der Server).
 2. Alle Mitspieler öffnen `http://<IP-des-Servers>:8090` und wählen **Netzwerkspiel**. In der [Android-App](#android-app) gibt man die Adresse dort ein. Die genaue Adresse zeigt die Seite **Netzwerkspiel** bzw. die Lobby an.
-3. Pro Gerät meldet man 1 oder 2 Spieler mit Namen an. Bei 2 Spielern fahren beide im Splitscreen. Ein Fahrzeug wählt man hier noch nicht.
+3. Pro Gerät meldet man 1 oder 2 Spieler an, als [Fahrer](#fahrer) oder als Gast mit Namen. Ein Fahrer fährt nur einmal mit: Wählen ihn zwei Geräte, behält ihn das erste, auf dem zweiten zählt das Rennen nicht für ihn. Bei 2 Spielern fahren beide im Splitscreen. Ein Fahrzeug wählt man hier noch nicht.
 4. Wer zuerst in der Lobby ist, ist **Host**. Er stellt die Rennart ein (**Autorennen**, **Kart-Rennen mit Items** oder **Kart-Battle in der Stadt**), dazu Strecke, Runden und KI-Gegner.
 5. In der Lobby wählt jeder sein Fahrzeug, und zwar immer aus der Klasse, die gerade eingestellt ist (Strasse, Offroad, Micro oder Kart). Wechselt der Host die Rennart, wechselt das Fahrzeug automatisch mit.
 6. Die Gäste melden sich mit **Bereit ✔**. Der Host sieht „Rennen starten (2/3 bereit)“ und startet, wenn alle da sind. Ist er noch allein oder sind nicht alle bereit, fragt der Knopf einmal nach.
@@ -305,6 +307,21 @@ So funktioniert es technisch:
 - Der Server simuliert die KI-Gegner, entscheidet über Runden, Platzierungen und Zieleinlauf und verteilt den Spielstand an alle.
 - Fremde Autos werden mit etwa 110 ms Verzögerung interpoliert, damit sie flüssig fahren.
 - Kart-Rennen: Der Server führt die Items aller Karts – Boxen, Würfeln, Projektile, Minen und Treffer – und die KI-Karts samt ihrer Item-Taktik. Die Clients schicken nur „Item benutzen“ und den Drift- und Boost-Zustand ihrer Karts mit; Treffer, Schild und Turbo kommen vom Server zurück. Beim Battle führt der Server zusätzlich die Ballons und erkennt, wer ins Hafenbecken gefallen ist. Eigene Schüsse, Minen, Schild und Turbo erscheinen sofort beim Drücken; der Server bestätigt sie, und sein Schuss übernimmt den angezeigten.
+
+## Fahrer
+
+Unter **Fahrer** im Hauptmenü legt man Profile an, für jedes Familienmitglied eines (höchstens 50). Vor dem Rennen wählt man auf jedem Platz einen Fahrer oder **Gast**. Gäste fahren mit freiem Namen und sammeln nichts.
+
+| Im Fahrtenbuch | Zählt |
+|---|---|
+| Rennen, Kart-Rennen | beendete Rennen, allein, im Splitscreen und im Netzwerk. Abgebrochene Rennen und das Kart-Battle zählen nicht |
+| Podestplätze | Plätze 1 bis 3, wenn mindestens ein Auto dahinter liegt |
+| Strecken, schnellste Runden | jede beendete Strecke, Auto und Kart mit eigener Bestzeit |
+| Sterne, Parkfelder | aus beendeten Fahrten in der Übungsstadt, auch im Duell |
+
+- Der Server speichert die Fahrer in `data/profiles.json`, jedes Gerät hat dazu eine Kopie im Browser. Beim Abgleich gilt immer der höhere Stand und die schnellere Runde.
+- Ein gelöschter Fahrer verschwindet auf allen Geräten. Geht dagegen nur der Datenordner des Servers verloren, bringen die Geräte ihre Fahrer zurück.
+- Die API ist `GET`, `POST` und `DELETE /api/profiles`. Änderungen nimmt der Server nur von der eigenen Seite an.
 
 ## Rangliste
 
@@ -409,6 +426,7 @@ client/   Vite + Three.js
   src/render/nature.ts     Bäume, Büsche, Felsen, Kakteen und Lagerplatz (Vorschau: nature-preview.html)
   src/render/ownBuildings.ts  Häuser, Läden und Hochhäuser aus den Grundrissen in shared/src/buildingPlans.ts
   src/androidApp.ts, localBoard.ts   Android-App: Serveradresse, Rangliste auf dem Gerät
+  src/profiles.ts, ui/profiles.ts    Fahrer: Abgleich mit dem Server, Auswahl und Fahrtenbuch (Regeln in shared/src/profile.ts)
   src/render/airportScenery.ts   Flughafen-Kulisse (drei gekreuzte Pisten, Docks, Tower, Hangars, Fracht, Rollwegbrücke, geparkte und startende Flugzeuge)
   src/render/townAirport.ts      Flugplatz der Übungsstadt (Piste, Rollweg, Vorfeld, Terminal, Fracht, Tower, Flugzeuge)
   src/render/helicopter.ts       Rettungshelikopter (aus Spidi Flight), sein Flug steht in shared/src/townHelicopter.ts
@@ -416,7 +434,8 @@ client/   Vite + Three.js
   src/render/lorry.ts            Sattelschlepper
   src/render/containers.ts       Container: auf dem Sattelschlepper und gestapelt
   src/render/ski/                Lauberhorn: die Welt der Piste aus Spidi Ski (pisteView.ts setzt sie zusammen), Geometrie in shared/src/ski/
-server/   Node + ws: app.ts (HTTP, Statik, API, WebSocket-Upgrade), room.ts (Lobby, Rennstatus, KI), leaderboard.ts
+server/   Node + ws: app.ts (HTTP, Statik, API, WebSocket-Upgrade), room.ts (Lobby, Rennstatus, KI), leaderboard.ts,
+          profiles.ts
 desktop/  Windows-App (Electron, eigenes package.json, kein Workspace): main.ts startet den Server im App-Prozess
           und öffnet das Spielfenster; preload.ts reicht nur die LAN-Adresse für die Lobby und das Update ans Spiel weiter
 android/  Android-App (eigenes Gradle-Projekt ohne weitere Bibliotheken): WebView im Vollbild mit den Dateien aus client/dist

@@ -8,6 +8,8 @@ export interface Slot {
   /** client id that simulates this car ('' = local / server) */
   ownerId: string;
   grid: number;
+  /** profile of the driver (none: guest or computer) */
+  profile?: string;
 }
 
 export type RacePhase = 'countdown' | 'racing' | 'finished';

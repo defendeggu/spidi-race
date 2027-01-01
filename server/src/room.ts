@@ -3,7 +3,7 @@ import type { Leaderboard } from './leaderboard';
 import { BattleMatch } from './battleMatch';
 import {
   AIDriver, applyKartDrive, BATTLE_BOT_NAMES, BATTLE_MAX_KARTS, applyNetCar, CARS, carsForClass, collideCars, createCarState, getCar, getTrack, gridPosition,
-  idleCar, ItemWorld, KART_PREFIX, KartBrain, MAX_CARS, NO_INPUT, Race, sanitizeNetCar, stepCar, stepKart, tickKartTimers,
+  idleCar, isProfileColour, isProfileId, ItemWorld, KART_PREFIX, KartBrain, MAX_CARS, NO_INPUT, Race, sanitizeNetCar, stepCar, stepKart, tickKartTimers,
   toNetCar, toNetItems, TRACK_DEFS, trackInMode, KART_TRACKS, RACE_TRACKS,
   type CarState, type ClientMsg, type ItemEvent, type LobbyPlayer, type LobbySettings, type ServerMsg, type Slot, type Track,
 } from '@spidi/shared';
@@ -124,13 +124,30 @@ export class Room {
     return [...this.clients.values()].filter((c) => c.players.length > 0).sort((a, b) => a.joinedAt - b.joinedAt);
   }
 
+  /** The players of everybody who joined. A profile drives only once: whoever was here first keeps it. */
+  private drivers() {
+    const used = new Set<string>();
+    return this.joined().map((client) => ({
+      client,
+      players: client.players.map((p): LobbyPlayer => {
+        if (!p.profile) return p;
+        if (used.has(p.profile)) {
+          const { profile: _, colour: __, ...guest } = p;
+          return { ...guest, taken: true };
+        }
+        used.add(p.profile);
+        return p;
+      }),
+    }));
+  }
+
   private broadcastLobby() {
-    const joined = this.joined();
+    const drivers = this.drivers(), joined = drivers.map((d) => d.client);
     if (!this.clients.has(this.hostId) || !this.clients.get(this.hostId)!.players.length) this.hostId = joined[0]?.id ?? '';
     this.broadcast({
       type: 'lobby', hostId: this.hostId, phase: this.phase, settings: this.settings,
-      clients: joined.map((c) => ({
-        id: c.id, players: c.players, ready: c.ready,
+      clients: drivers.map(({ client: c, players }) => ({
+        id: c.id, players, ready: c.ready,
         racing: this.phase === 'race' && this.cars.some((k) => k.slot.ownerId === c.id),
       })),
     });
@@ -146,6 +163,7 @@ export class Room {
           name: String(p.name ?? '').replace(/[<>]/g, '').trim().slice(0, 16) || `Spieler ${k + 1}`,
           carId: CARS.some((car) => car.id === p.carId) ? p.carId : CARS[0].id,
           ...(p.cheat === true ? { cheat: true } : {}),
+          ...(isProfileId(p.profile) ? { profile: p.profile, ...(isProfileColour(p.colour) ? { colour: p.colour } : {}) } : {}),
         }));
         this.broadcastLobby();
         break;
@@ -245,13 +263,13 @@ export class Room {
   }
 
   private startRace() {
-    const joined = this.joined();
+    const joined = this.drivers();
     if (joined.length === 0) return;
     if (this.settings.battle) {
       this.startBattle();
       return;
     }
-    const humans = joined.flatMap((c) => c.players.map((p, k) => ({ client: c, p, k })));
+    const humans = joined.flatMap(({ client, players }) => players.map((p, k) => ({ client, p, k })));
     const aiCount = Math.max(0, Math.min(this.settings.aiCount, MAX_CARS - humans.length));
     // only cars of the track's class may start (road, offroad or micro) – or karts in a kart race
     const kart = !!this.settings.kart;
@@ -262,7 +280,7 @@ export class Room {
     }
     humans.slice(0, MAX_CARS).forEach((h, k) => {
       const carId = pool.some((c) => c.id === h.p.carId) ? h.p.carId : pool[k % pool.length].id;
-      slots.push({ id: `${h.client.id}-${h.k + 1}`, name: h.p.name, carId, isAI: false, ownerId: h.client.id, grid: aiCount + k });
+      slots.push({ id: `${h.client.id}-${h.k + 1}`, name: h.p.name, carId, isAI: false, ownerId: h.client.id, grid: aiCount + k, ...(h.p.profile ? { profile: h.p.profile } : {}) });
     });
 
     this.track = getTrack(this.settings.trackId);
@@ -403,6 +421,7 @@ export class Room {
       const finished = results.filter((r) => !r.isAI && r.finished && !cheater(r.id));
       const ranks = this.leaderboard.add(finished.map((r) => ({
         name: r.name, carId: r.carId, trackId: (this.items ? KART_PREFIX : '') + this.track!.def.id, laps: this.race!.laps, time: r.time, bestLap: r.bestLap, mode: 'online',
+        profile: this.cars.find((k) => k.slot.id === r.id)?.slot.profile,
       })), { trusted: true });
       this.broadcast({ type: 'end', results, ranks: Object.fromEntries(finished.map((r, i) => [r.id, ranks[i]])) });
     }

@@ -1,4 +1,4 @@
-import { BATTLE_BOT_NAMES, BATTLE_MAX_KARTS, getCar, KART_TRACKS, MAX_CARS, RACE_TRACKS, type CarClass, type LobbySettings, type ServerMsg } from '@spidi/shared';
+import { BATTLE_BOT_NAMES, BATTLE_MAX_KARTS, colourHex, getCar, KART_TRACKS, MAX_CARS, RACE_TRACKS, type CarClass, type LobbySettings, type ServerMsg } from '@spidi/shared';
 import { BattleGame } from '../battleGame';
 import { Game, type LocalPlayerCfg } from '../game';
 import { isAndroidApp, serverSocket } from '../androidApp';
@@ -6,7 +6,7 @@ import { shareHost } from '../desktop';
 import { Net } from '../net';
 import type { App } from './app';
 import { html } from './html';
-import { playerActions, playerPanels, settingsActions, settingsBlock } from './widgets';
+import { driverPicker, playerActions, playerPanels, settingsActions, settingsBlock } from './widgets';
 
 
 /** The car class of the lobby: karts in a kart race, otherwise the track's class. */
@@ -19,9 +19,7 @@ const host = (app: App) => (isAndroidApp ? app.prefs.server : shareHost());
 
 /** Name field of local player k (the vehicle is chosen in the lobby, once the kind of race is known). */
 function nameField(app: App, k: number) {
-  return html`
-    <label class="name-field"><span>Spieler ${k + 1}</span>
-      <input class="name" data-a="name" data-k="${k}" maxlength="16" value="${app.prefs.players[k].name}" /></label>`;
+  return html`<div class="name-field"><span>Spieler ${k + 1}</span><div>${driverPicker(app, k)}</div></div>`;
 }
 
 export function showOnlineSetup(app: App, error = '') {
@@ -46,6 +44,7 @@ export function showOnlineSetup(app: App, error = '') {
       <div class="names">${nameField(app, 0)}${n > 1 ? nameField(app, 1) : ''}</div>
       <div class="row"><button data-a="back">Zurück</button><button class="go" data-a="connect">Lobby betreten ▶</button></div>
     </div>`);
+  app.onChange = refresh;
   app.bind({
     ...playerActions(app, refresh, () => 'road'),
     one: () => { app.prefs.onlineLocal = 1; app.savePrefs(); refresh(); },
@@ -116,7 +115,7 @@ function onNet(app: App, m: ServerMsg) {
     if (m.phase === 'lobby') {
       const want = app.lobbyPlayers(lobbyClass(app, m.settings));
       const mine = m.clients.find((c) => c.id === app.net!.clientId)?.players;
-      if (mine && JSON.stringify(mine) !== JSON.stringify(want)) app.net!.send({ type: 'join', players: want });
+      if (mine && want.some((p, k) => p.carId !== mine[k]?.carId)) app.net!.send({ type: 'join', players: want });
     }
     if (app.screen === 'lobby' || app.screen === 'connecting') app.showLobby();
   } else if (m.type === 'start') {
@@ -163,7 +162,7 @@ export function showLobby(app: App) {
         : c.ready ? html`<em class="st ready">✔ bereit</em>` : html`<em class="st wait">noch nicht bereit</em>`;
   const list = l.clients.map((c) => c.players.map((p, k) => html`
     <li class="${c.id === net.clientId ? 'me' : ''}"><i style="background:${getCar(p.carId).color}"></i>
-      ${p.name} <small>${getCar(p.carId).name}</small>${k === 0 ? status(c) : ''}</li>`));
+      <span style="${p.colour ? `border-bottom:2px solid ${colourHex(p.colour)}` : ''}">${p.name}</span> <small>${getCar(p.carId).name}${p.taken ? ' · Profil fährt schon mit, darum als Gast' : ''}</small>${k === 0 ? status(c) : ''}</li>`));
 
   const kindLabel = battle ? 'Kart-Battle' : kart ? 'Kart-Rennen' : cls === 'offroad' ? 'Offroad-Rennen' : cls === 'micro' ? 'Micro-Rennen' : 'Autorennen';
   const startLabel = battle ? 'Battle starten' : 'Rennen starten';
@@ -210,7 +209,7 @@ export function showLobby(app: App) {
               <button class="${me?.ready ? 'sel' : 'go'}" data-a="ready">${me?.ready ? '✔ Bereit – zurücknehmen' : 'Bereit ✔'}</button>`}
       </div>
     </div>`);
-  app.onPads = () => showLobby(app);
+  app.onChange = () => showLobby(app);
   // name changes and vehicle choice go to the server right away
   const actions = playerActions(app, () => {
     net.send({ type: 'join', players: app.lobbyPlayers(cls) });

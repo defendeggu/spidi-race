@@ -1,3 +1,4 @@
+import type { ProfileColour } from './profile';
 import type { NetRace, ResultRow, Slot } from './race';
 import type { CarState } from './physics';
 import { ITEM_KINDS, SHIELD_TIME, TURBO_TIME, type ItemKind, type KartState } from './kart';
@@ -29,6 +30,11 @@ export interface LobbyPlayer {
   carId: string;
   /** a cheat changes this player's car: the server keeps the times out of the leaderboard */
   cheat?: boolean;
+  /** profile of the driver and its colour (none: guest) */
+  profile?: string;
+  colour?: ProfileColour;
+  /** from the server: somebody else already drives with this profile, this player takes part as a guest */
+  taken?: boolean;
 }
 
 export interface LobbySettings {

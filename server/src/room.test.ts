@@ -105,6 +105,27 @@ describe('room', () => {
     expect(lastLobby().settings.trackId).not.toBe('flughafen-kart');
   });
 
+  it('a profile drives once, the second one takes part as a guest; the result carries the profile', () => {
+    const { room, inner, join } = setup();
+    const a = join('Anna'), b = join('Ben'), anna = 'a'.repeat(24);
+    const lobby = () => [...a.sent].reverse().find((m) => m.type === 'lobby') as Extract<ServerMsg, { type: 'lobby' }>;
+    a.msg({ type: 'join', players: [{ name: 'Anna', carId: 'falcone', profile: anna, colour: 'blau' }, { name: 'Gast', carId: 'falcone', profile: '<b>' }] });
+    b.msg({ type: 'join', players: [{ name: 'Anna', carId: 'falcone', profile: anna, colour: 'url(x)' }] });
+    expect(lobby().clients.map((c) => c.players)).toEqual([
+      [{ name: 'Anna', carId: 'falcone', profile: anna, colour: 'blau' }, { name: 'Gast', carId: 'falcone' }],
+      [{ name: 'Anna', carId: 'falcone', taken: true }],
+    ]);
+    a.msg({ type: 'start' });
+    expect(inner.cars.filter((c) => !c.slot.isAI).map((c) => c.slot.profile)).toEqual([anna, undefined, undefined]);
+    for (const e of inner.race!.entries.filter((x) => !x.isAI)) Object.assign(e, { finished: true, lapsDone: 2, bestLap: 90, finishTime: 185 });
+    (inner as unknown as { endRace(r: boolean): void }).endRace(true);
+    const board = (room as unknown as { leaderboard: Leaderboard }).leaderboard.all();
+    expect(board.map((e) => e.profile)).toEqual([anna, undefined, undefined]);
+    // the first one leaves: the profile is free again
+    a.terminate();
+    expect(([...b.sent].reverse().find((m) => m.type === 'lobby') as Extract<ServerMsg, { type: 'lobby' }>).clients[0].players[0].profile).toBe(anna);
+  });
+
   it('only the host starts the race', () => {
     const { inner, join } = setup();
     join('Anna');
