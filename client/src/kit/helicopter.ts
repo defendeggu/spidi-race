@@ -1,4 +1,4 @@
-// Spidi Kit | helicopter 1.0.0 | sha256 edae9fddcf73077530b732dbe17f07e48eb696cdabab69e2c2f9ca92011acfea | copy: change it in spidi-kit, or run "kit publish" afterwards
+// Spidi Kit | helicopter 1.1.0 | sha256 9f14db30ad82551e2002db58dee67ccb7c8456894d37d013c02172b927a70fda | copy: change it in spidi-kit, or run "kit publish" afterwards
 import * as THREE from 'three';
 import { S, fuselage, onSide, planform, rod, smoothStations, turnedBody, wing } from './loft';
 import { BuiltModel, M, blade, blurDisc, person, type Pt } from './skin';
@@ -83,7 +83,7 @@ export class Helicopter extends BuiltModel {
     put(new THREE.BoxGeometry(1.4, 0.34, 0.34).translate(0, 1.22, -3.02), '#1d2024', 'matt');
     for (const s of [-1, 1]) person(kit, [s * 0.42, 1.82, -2.22], 'helmet', undefined, '#33373d', '#a8301f');
     put([new THREE.BoxGeometry(1.5, 0.5, 0.1).translate(0, 1.05, -1.6), new THREE.BoxGeometry(0.62, 0.16, 1.9).translate(-0.35, 1.02, -0.6)], '#d8772a', 'matt');
-    put(new THREE.BoxGeometry(1.7, 0.05, 4.2).translate(0, 0.66, -1), '#3a3e44', 'matt');
+    put(new THREE.BoxGeometry(1.3, 0.05, 3.4).translate(0, 0.82, -0.8), '#3a3e44', 'matt');
 
     // rotor head and four blades with swept tips
     this.rotor.position.set(0, HUB.y, HUB.z);
