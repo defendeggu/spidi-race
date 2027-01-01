@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlaneType } from '@spidi/shared';
 import { S, coarse, fuselage, planform, rod, smoothStations, turnedBody, type Station } from './loft';
-import { M, blade, blurDisc, pod, propBlade, wheel } from './parts';
-import { BuiltModel, glazing, keep, type Brush, type Finish, type Pt, type Swap } from './skin';
+import { pod, propBlade, wheel } from './parts';
+import { BuiltModel, M, blade, blurDisc, glazing, keep, type Brush, type Finish, type Pt, type Swap } from './skin';
 import { buildFin, buildStab, buildWing } from './wings';
 
 /**
